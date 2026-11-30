@@ -92,6 +92,7 @@
   addEventListener("hashchange", () => render());
 
   function render(first = false) {
+    if (inPortal) return;
     const next = parse(), prev = cur;
     if (next.view === "login") {
       if (location.hash !== "#/login") history.replaceState(null, "", "#/login");
@@ -142,6 +143,21 @@
   const tokenGet = () => { try { return localStorage.getItem(TK) || sessionStorage.getItem(TK) || ""; } catch { return ""; } };
   const tokenSet = (v, keep) => { try { localStorage.setItem(TK, ""); sessionStorage.setItem(TK, ""); if (v) (keep ? localStorage : sessionStorage).setItem(TK, v); } catch {} };
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
+  let portalP = null, inPortal = false;
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=106"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  async function enterPortal() {
+    try { const P = await loadPortal(); inPortal = true; const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; history.replaceState(null, "", "#/login"); render(true); }); if (!ok) inPortal = false; return ok; }
+    catch { inPortal = false; toast("We couldn't open the learning portal. Please try again."); return false; }
+  }
+  const hasPortalSession = () => { try { return !!(localStorage.getItem("skilido.lt") || sessionStorage.getItem("skilido.lt")); } catch { return false; } };
+  async function fillDemos() {
+    const box = $("#ob-demos"); if (!box) return; box.innerHTML = `<h3>Demo accounts</h3><p class="fine">Loading…</p>`;
+    let P, list = null; try { P = await loadPortal(); list = await P.accounts(); } catch {}
+    if (!$("#ob-demos")) return; if (!list) { box.innerHTML = `<h3>Demo accounts</h3><p class="fine">${ic("shield")}The demo accounts could not be loaded. Check your connection.</p>`; return; }
+    box.innerHTML = `<h3>Demo accounts · students, teachers, admin</h3>${list.map((a) => `<button type="button" class="ob-demo" data-demo="${esc(a.email)}"><span class="av">${esc(a.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "")[0])}</span><span><b>${esc(a.stage)} ${a.role === "admin" ? "" : esc(a.role)} · ${esc(a.name)}</b><small>${esc(a.email)}</small></span>${ic("chev")}</button>`).join("")}<p class="fine">${ic("shield")}Sample people with saved progress. Password for each: Skilido@2026</p>`;
+    $$("[data-demo]", box).forEach((b) => b.addEventListener("click", async () => { $$("[data-demo]", box).forEach((x) => (x.disabled = true)); const r = await P.login(b.dataset.demo, "Skilido@2026", false); if (!r.ok) { $$("[data-demo]", box).forEach((x) => (x.disabled = false)); return toast(r.data.message || "Sign-in failed. Please try again."); } F = null; await enterPortal(); }));
+  }
   const API = { csrf: "", live: null };
   async function api(method, path, body, tries = method === "GET" ? 2 : 1) {
     for (let n = 0; n < tries; n++) {
@@ -178,6 +194,7 @@
   // sample copy in the designed pages names the sample child; show the signed-in child's details instead
   const personalise = (html) => !ME || ME.demo || !kid() ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
   async function boot() {
+    if (hasPortalSession() && (await enterPortal())) return;
     const r = await api("GET", "/api/me");
     API.live = r.status !== 0;
     if (r.ok) adopt(r.data);
@@ -234,15 +251,15 @@
       <div class="lrow"><label class="chk"><input type="checkbox" id="keep"><span class="box">${ic("check")}</span>Keep me signed in</label><button type="button" class="tlink" data-toast="In the live product this sends a reset link. For the demo, use the demo account below.">Forgot password?</button></div>
       <button class="btn btn-primary btn-block" id="ob-go" type="submit"><span>Sign in</span></button></form>
       <div class="or"><span>or</span></div>
-      <button class="demo" id="demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Continue with the demo account</b><small>${DEMO_LOGIN.id} · ${DEMO_LOGIN.pw}</small></span>${ic("chev")}</button>
-      <p class="fine">${ic("shield")}Demo environment. Your details stay in this browser and are never sent anywhere.</p>`,
+      <button class="demo" id="demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Continue with the demo account</b><small>Opens the Active Student · ${DEMO_LOGIN.pw}</small></span>${ic("chev")}</button>
+      <p class="fine">${ic("shield")}Demo environment. Your details stay in this browser and are never sent anywhere.</p><div class="ob-demos" id="ob-demos"></div>`,
     contact: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in to Skilido</h1><p class="lc-sub">One account for Skilido, FLY and Icons Family Club. Enter your mobile number or email and we'll send a code.</p>
       ${fld("ob-contact", "Mobile number or email", 'autocomplete="username" inputmode="email" autocapitalize="none"', F.contact || "")}
       <label class="chk"><input type="checkbox" id="ob-keep" ${F.keep ? "checked" : ""}><span class="box">${ic("check")}</span>Keep me signed in on this device</label>
       ${cta("Send my code")}</form>
       ${API.live === false ? `<div class="ob-note">${ic("shield")}<span>The sign-in service is not connected on this preview. You can still look around with sample data.</span></div><button class="demo" id="ob-demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Open the sample family</b><small>Sample data only. Nothing is sent anywhere.</small></span>${ic("chev")}</button>`
         : TESTING ? `<details class="ob-test"><summary>Staging test people ${ic("down")}</summary><ul>${TEST_PEOPLE.map(([m, t, h]) => `<li><button type="button" data-fill="${m}"><b>${t}</b><small>${m} · ${h}</small></button></li>`).join("")}</ul></details>` : ""}
-      <p class="fine">${ic("shield")}We never show whether a number is registered until you have proved it is yours.</p>`,
+      <p class="fine">${ic("shield")}We never show whether a number is registered until you have proved it is yours.</p>${TESTING ? `<div class="ob-demos" id="ob-demos"></div>` : ""}`,
     code: () => `<form id="obf" novalidate><h1 tabindex="-1">Enter the 6-digit code</h1><p class="lc-sub">Sent to ${esc(F.sentTo || F.contact)}. It works for 10 minutes.</p>
       ${fld("ob-code", "6-digit code", 'autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]*" class="ob-digits"')}
       ${cta("Verify")}<div class="ob-row"><button type="button" class="tlink" id="ob-resend">Send a new code</button>${TESTING ? `<button type="button" class="tlink" id="ob-peek">Use the staging code</button>` : ""}</div></form>`,
@@ -300,17 +317,20 @@
     const f = $("#obf"), box = $("#ob");
     $$("input", box).forEach((i) => i.addEventListener("input", () => { if (i.id) fail(i.id, ""); if (i.classList.contains("ob-digits")) i.value = i.value.replace(/\D/g, ""); }));
     $$("[data-go]", box).forEach((b) => b.addEventListener("click", () => { F.wantChild = b.dataset.go === "child"; show(b.dataset.go); }));
+    if (step === "demo" || step === "contact") fillDemos();
     if (step === "demo") {
       const id = $("#lid"), pw = $("#lpw");
       const remember = (keep) => { try { localStorage.setItem(KEY, ""); sessionStorage.setItem(KEY, ""); (keep ? localStorage : sessionStorage).setItem(KEY, "demo"); } catch {} };
-      const enter = () => { busy(true); setTimeout(() => { remember($("#keep").checked); adopt(DEMO_ME); F = null; go("#/home"); }, reduce.matches ? 0 : 500); };
+      const offline = () => { remember($("#keep").checked); adopt(DEMO_ME); F = null; go("#/home"); };
+      const enter = async (email = "active.student@demo.skilido.com") => { busy(true); let r = null; try { const P = await loadPortal(); r = await P.login(email, DEMO_LOGIN.pw, $("#keep").checked); } catch {} busy(false); if (r && r.ok) { F = null; return enterPortal(); } if (r && r.status === 401) return fail("lpw", "That email and password do not match a demo account."); if (r && r.status === 429) return toast(r.data.message || "Too many sign-in attempts. Try again in a few minutes."); toast("The learning service is unreachable, so this opens the offline sample."); offline(); };
       pw.addEventListener("input", () => fail("lpw", ""));
       $("#eye").addEventListener("click", (e) => { const on = pw.type === "password"; pw.type = on ? "text" : "password"; e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.setAttribute("aria-label", on ? "Hide password" : "Show password"); e.currentTarget.innerHTML = ic(on ? "eyeoff" : "eye"); });
       f.addEventListener("submit", (e) => { e.preventDefault(); const v = id.value.trim(), d = v.replace(/\D/g, "");
         if (!v) return fail("lid", "Enter your mobile number or email.");
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && !(d.length === 10 || d.length === 12)) return fail("lid", "That doesn't look like a 10-digit mobile number or an email address.");
         if (!pw.value) return fail("lpw", "Enter your password.");
-        if (!((v.toLowerCase() === DEMO_LOGIN.id || d.endsWith(DEMO_LOGIN.phone)) && pw.value === DEMO_LOGIN.pw)) return fail("lpw", `Those details don't match a demo account. Use ${DEMO_LOGIN.id} with ${DEMO_LOGIN.pw}.`);
+        if (/@demo\.skilido\.com$/i.test(v)) { if (pw.value !== DEMO_LOGIN.pw) return fail("lpw", "That password is not right for a demo account."); return enter(v.toLowerCase()); }
+        if (!((v.toLowerCase() === DEMO_LOGIN.id || d.endsWith(DEMO_LOGIN.phone)) && pw.value === DEMO_LOGIN.pw)) return fail("lpw", `Those details don't match a demo account. Use ${DEMO_LOGIN.id} with ${DEMO_LOGIN.pw}, or pick an account below.`);
         enter(); });
       $("#demo").addEventListener("click", async () => { $("#demo").disabled = true; const type = async (el, text) => { el.focus(); el.value = ""; for (const ch of text) { el.value += ch; await new Promise((r) => setTimeout(r, reduce.matches ? 0 : 22)); } };
         await type(id, DEMO_LOGIN.id); await type(pw, DEMO_LOGIN.pw); enter(); });
