@@ -40,3 +40,13 @@ Upload `index.html`, `styles.css`, `reference.css`, `app.js` and `assets/` to th
 Built on current production source commit `1005fd4`, preserving Learn assessments, teacher-only Ayati and LifeLab stars/deadlines. The Home, Learn, Stories and Ayati interfaces are semantic components. The reference images are not pasted into the site. Newly generated transparent student, kits, educators and a 16-icon atlas are composed within coded backgrounds and layouts. Production assets live in `assets/generated`; prompt specifications are in `assets/generated/PROMPTS.md`.
 
 JavaScript syntax, CSS parsing, and DOM interaction checks passed across 14 routes, including sign-in, search, tasks and registration. Browser visual QA covered desktop Home/Learn/Stories/Ayati, phone Home/Ayati, and tablet Stories. Generated assets loaded, with no horizontal page overflow at the checked phone/tablet widths. Hosting publication requires an authenticated Hostinger session; a GitHub push alone is not proof of a live deployment.
+
+## v101 · unified sign-in (staging only)
+
+Sign-in now goes through a small identity service instead of a browser check. Run it locally with synthetic test people:
+
+```bash
+node staging/server.mjs
+```
+
+Open http://localhost:4321 and use "Staging test people" on the sign-in screen. `staging/platforms.mjs` stands in for FLY and Icons Family Club; nothing here connects to a live system. Tests: `node staging/tests/journeys.mjs` (67 checks) and `node staging/tests/load.mjs 500`. Without the service the site still opens with a sample family. `one.css` is a new file to upload with the others.
