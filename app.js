@@ -145,18 +145,19 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=108"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
-  async function enterPortal() {
-    try { const P = await loadPortal(); inPortal = true; const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; history.replaceState(null, "", "#/login"); render(true); }); if (!ok) inPortal = false; return ok; }
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=109"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  async function enterPortal(start) {
+    try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start); const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; history.replaceState(null, "", "#/login"); render(true); }); if (!ok) inPortal = false; return ok; }
     catch { inPortal = false; toast("We couldn't open the learning portal. Please try again."); return false; }
   }
   const hasPortalSession = () => { try { return !!(localStorage.getItem("skilido.lt") || sessionStorage.getItem("skilido.lt")); } catch { return false; } };
-  async function fillDemos() {
+  async function fillDemos(role) {
     const box = $("#ob-demos"); if (!box) return; box.innerHTML = `<h3>Demo accounts</h3><p class="fine">Loading…</p>`;
     let P, list = null; try { P = await loadPortal(); list = await P.accounts(); } catch {}
     if (!$("#ob-demos")) return; if (!list) { box.innerHTML = `<h3>Demo accounts</h3><p class="fine">${ic("shield")}The demo accounts could not be loaded. Check your connection.</p>`; return; }
-    box.innerHTML = `<h3>Demo accounts · students, teachers, admin</h3>${list.map((a) => `<button type="button" class="ob-demo" data-demo="${esc(a.email)}"><span class="av">${esc(a.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "")[0])}</span><span><b>${esc(a.stage)} ${a.role === "admin" ? "" : esc(a.role)} · ${esc(a.name)}</b><small>${esc(a.email)}</small></span>${ic("chev")}</button>`).join("")}<p class="fine">${ic("shield")}Sample people with saved progress. Password for each: Skilido@2026</p>`;
-    $$("[data-demo]", box).forEach((b) => b.addEventListener("click", async () => { $$("[data-demo]", box).forEach((x) => (x.disabled = true)); const r = await P.login(b.dataset.demo, "Skilido@2026", false); if (!r.ok) { $$("[data-demo]", box).forEach((x) => (x.disabled = false)); return toast(r.data.message || "Sign-in failed. Please try again."); } F = null; await enterPortal(); }));
+    list = list.filter((a) => !role || a.role === role);
+    box.innerHTML = `<h3>Or use a demo ${role === "admin" ? "administrator" : role || "account"}</h3>${list.map((a) => `<button type="button" class="ob-demo" data-demo="${esc(a.email)}"><span class="av">${esc(a.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "")[0])}</span><span><b>${esc(a.stage)} ${a.role === "admin" ? "" : esc(a.role)} · ${esc(a.name)}</b><small>${esc(a.email)}</small></span>${ic("chev")}</button>`).join("")}<p class="fine">${ic("shield")}Sample people with saved progress. Password for each: Skilido@2026</p>`;
+    $$("[data-demo]", box).forEach((b) => b.addEventListener("click", async () => { $$("[data-demo]", box).forEach((x) => (x.disabled = true)); const r = await P.login(b.dataset.demo, "Skilido@2026", false); if (!r.ok) { $$("[data-demo]", box).forEach((x) => (x.disabled = false)); return toast(r.data.message || "Sign-in failed. Please try again."); } F = null; await enterPortal("#/p/home"); }));
   }
   const API = { csrf: "", live: null };
   async function api(method, path, body, tries = method === "GET" ? 2 : 1) {
@@ -242,10 +243,20 @@
 
   const fld = (id, label, attrs = "", value = "") => `<div class="fld"><input id="${id}" placeholder=" " value="${esc(value)}" aria-describedby="${id}-err" ${attrs}><label for="${id}">${label}</label></div><span class="ferr" id="${id}-err" role="alert"></span>`;
   const cta = (label, id = "ob-go") => `<button class="btn btn-primary btn-block" id="${id}" type="submit"><span>${label}</span></button>`;
-  const STEP_NO = { demo: 1, contact: 1, code: 2, unlock: 3, confirm: 3, path: 3, child: 3, register: 3, review: 3, consent: 4, pin: 5, done: 5 };
+  const DOORS = ["famin", "famreg", "tin", "treg", "adminin"];
+  const GRADES = [[-1, "LKG"], [0, "UKG"], [1, "Grade 1"], [2, "Grade 2"], [3, "Grade 3"], [4, "Grade 4"], [5, "Grade 5"], [6, "Grade 6"], [7, "Grade 7"], [8, "Grade 8"]];
+  const door = (go, c, icn, t, sub) => `<button type="button" class="ob-choice" data-go="${go}" style="--c:${c}"><span class="gi gi-sm">${ic(icn)}</span><span><b>${t}</b><small>${sub}</small></span>${ic("chev")}</button>`;
+  const pwField = (id, label, ac) => `<div class="fld fld-pw"><input id="${id}" type="password" autocomplete="${ac}" placeholder=" " aria-describedby="${id}-err" maxlength="72"><label for="${id}">${label}</label><button type="button" class="eye" data-eye="${id}" aria-label="Show password" aria-pressed="false">${ic("eye")}</button></div><span class="ferr" id="${id}-err" role="alert"></span>`;
+  const signForm = (step, title, sub, role, regText, regGo) => `<form id="obf" novalidate data-role="${role}"><h1 tabindex="-1">${title}</h1><p class="lc-sub">${sub}</p>
+      ${fld("lid", "Email", 'type="email" name="username" autocomplete="username" autocapitalize="none"')}${pwField("lpw", "Password", "current-password")}
+      <div class="lrow"><label class="chk"><input type="checkbox" id="keep"><span class="box">${ic("check")}</span>Keep me signed in</label><button type="button" class="tlink" data-toast="Password reset by email arrives with the email service. For now, ask the Skilido team.">Forgot password?</button></div>
+      ${cta("Sign in")}${regText ? `<p class="ob-switch">${regText.split("?")[0]}? <button type="button" class="tlink" data-go="${regGo}">${regText.split("? ")[1]}</button></p>` : ""}</form>
+      <div class="ob-demos" id="ob-demos" data-role="${role}"></div>`;
+  const ROLE_NAME = { student: "student", teacher: "teacher", admin: "administrator" };
+  const STEP_NO = { demo: 1, famin: 1, famreg: 1, tin: 1, treg: 1, adminin: 1, contact: 1, code: 2, unlock: 3, confirm: 3, path: 3, child: 3, register: 3, review: 3, consent: 4, pin: 5, done: 5 };
 
   const OB = {
-    demo: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in</h1><p class="lc-sub">Use your Skilido account to continue.</p>
+    _olddemo: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in</h1><p class="lc-sub">Use your Skilido account to continue.</p>
       ${fld("lid", "Mobile number or email", 'name="username" autocomplete="username"')}
       <div class="fld fld-pw"><input id="lpw" name="password" type="password" autocomplete="current-password" placeholder=" " aria-describedby="lpw-err"><label for="lpw">Password</label><button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">${ic("eye")}</button></div><span class="ferr" id="lpw-err" role="alert"></span>
       <div class="lrow"><label class="chk"><input type="checkbox" id="keep"><span class="box">${ic("check")}</span>Keep me signed in</label><button type="button" class="tlink" data-toast="In the live product this sends a reset link. For the demo, use the demo account below.">Forgot password?</button></div>
@@ -253,6 +264,32 @@
       <div class="or"><span>or</span></div>
       <button class="demo" id="demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Continue with the demo account</b><small>Opens the Active Student · ${DEMO_LOGIN.pw}</small></span>${ic("chev")}</button>
       <p class="fine">${ic("shield")}Demo environment. Your details stay in this browser and are never sent anywhere.</p><div class="ob-demos" id="ob-demos"></div>`,
+    demo: () => `<div class="ob-door"><h1 tabindex="-1">Welcome to Skilido</h1><p class="lc-sub">Choose how you'd like to continue.</p>
+      <p class="ob-group">${ic("users")}Parents and students</p>
+      <div class="ob-choices">${door("famin", "#2563EB", "user", "Sign in", "Existing parent or student account")}${door("famreg", "#16A34A", "plus", "New registration", "Register your child in two minutes")}</div>
+      <p class="ob-group">${ic("cap")}Teachers</p>
+      <div class="ob-choices">${door("tin", "#7C3AED", "cap", "Teacher sign-in", "Ayati Academy training and workshops")}${door("treg", "#DB2777", "sparkle", "New teacher registration", "Create your teacher account")}</div>
+      <div class="or"><span>or</span></div>
+      <button class="demo" id="demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Try the demo</b><small>Opens a sample student with saved progress</small></span>${ic("chev")}</button>
+      <p class="ob-admin"><button type="button" class="tlink" data-go="adminin">${ic("shield")}Administrator sign-in</button></p></div>`,
+    famin: () => signForm("famin", "Parent or student sign-in", "Use the email and password from registration.", "student", "New here? Register your child", "famreg"),
+    tin: () => signForm("tin", "Teacher sign-in", "Welcome back to Ayati Academy.", "teacher", "New teacher? Create an account", "treg"),
+    adminin: () => signForm("adminin", "Administrator sign-in", "For the Skilido team.", "admin"),
+    famreg: () => `<form id="obf" novalidate><h1 tabindex="-1">Register your child</h1><p class="lc-sub">A parent or guardian creates the account. We only ask what's needed for learning.</p>
+      <p class="ob-group">About you</p>
+      ${fld("rg-guardian", "Your full name", 'autocomplete="name" maxlength="60"')}${fld("rg-email", "Your email", 'type="email" autocomplete="email" autocapitalize="none" maxlength="120"')}
+      ${pwField("rg-pass", "Create a password", "new-password")}<p class="ob-hint">At least 8 characters with letters and numbers.</p>
+      <p class="ob-group">About your child</p>
+      <div class="ob-kid">${fld("rg-name", "Child's first name", 'autocomplete="off" maxlength="40"')}<div class="fld fld-sel"><select id="rg-grade" aria-label="Class"><option value="">Class</option>${GRADES.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div><span class="ferr" id="rg-grade-err" role="alert"></span>
+      <div class="ob-cons"><label class="chk ob-con"><input type="checkbox" id="rg-c1"><span class="box">${ic("check")}</span><span>I am this child's parent or legal guardian.</span></label><label class="chk ob-con"><input type="checkbox" id="rg-c2"><span class="box">${ic("check")}</span><span>Skilido may save my child's lessons, answers and progress to show us their learning.</span></label></div>
+      <span class="ferr" id="rg-c-err" role="alert"></span>${cta("Create account")}
+      <p class="ob-switch">Already registered? <button type="button" class="tlink" data-go="famin">Sign in</button></p></form>`,
+    treg: () => `<form id="obf" novalidate><h1 tabindex="-1">Create your teacher account</h1><p class="lc-sub">Ayati Academy training, workshops and certificates.</p>
+      ${fld("rg-name", "Your full name", 'autocomplete="name" maxlength="60"')}${fld("rg-email", "School or personal email", 'type="email" autocomplete="email" autocapitalize="none" maxlength="120"')}
+      ${pwField("rg-pass", "Create a password", "new-password")}<p class="ob-hint">At least 8 characters with letters and numbers.</p>
+      ${fld("rg-school", "School name (optional)", 'autocomplete="organization" maxlength="80"')}
+      <div class="fld fld-sel ob-full"><select id="rg-goal" aria-label="What would you like to work on first?"><option value="">What would you like to work on first?</option>${["Classroom management", "Instructional clarity", "Parent communication", "Subject mastery"].map((g) => `<option>${g}</option>`).join("")}</select></div>
+      ${cta("Create account")}<p class="ob-switch">Already have an account? <button type="button" class="tlink" data-go="tin">Sign in</button></p></form>`,
     contact: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in to Skilido</h1><p class="lc-sub">One account for Skilido, FLY and Icons Family Club. Enter your mobile number or email and we'll send a code.</p>
       ${fld("ob-contact", "Mobile number or email", 'autocomplete="username" inputmode="email" autocapitalize="none"', F.contact || "")}
       <label class="chk"><input type="checkbox" id="ob-keep" ${F.keep ? "checked" : ""}><span class="box">${ic("check")}</span>Keep me signed in on this device</label>
@@ -295,7 +332,7 @@
 
   function show(step, back) {
     F.step = step; const box = $("#ob"); if (!box) return;
-    const paint = () => { box.innerHTML = OB[step](); box.dataset.step = step; $("#ob-back").hidden = !["code", "child", "register", "review"].includes(step) && !(step === "consent" && F.pending); $("#ob-step").textContent = step === "demo" ? "" : `Step ${STEP_NO[step]} of 5`; $(".ob-prog").hidden = step === "demo"; $("#ob-bar").style.transform = `scaleX(${STEP_NO[step] / 5})`; bindStep(step); const h = $("h1", box); if (h) h.focus({ preventScroll: true }); };
+    const paint = () => { box.innerHTML = OB[step](); box.dataset.step = step; $("#ob-back").hidden = !["code", "child", "register", "review", ...DOORS].includes(step) && !(step === "consent" && F.pending); const door0 = step === "demo" || DOORS.includes(step); $("#ob-step").textContent = door0 ? "" : `Step ${STEP_NO[step]} of 5`; $(".ob-prog").hidden = door0; $("#ob-bar").style.transform = `scaleX(${STEP_NO[step] / 5})`; bindStep(step); const h = $("h1", box); if (h) h.focus({ preventScroll: true }); };
     if (!box.firstChild || reduce.matches) return paint();
     box.classList.add(back ? "ob-out-b" : "ob-out"); setTimeout(() => { box.classList.remove("ob-out", "ob-out-b"); paint(); box.classList.add(back ? "ob-in-b" : "ob-in"); setTimeout(() => box.classList.remove("ob-in", "ob-in-b"), 260); }, 130);
   }
@@ -317,8 +354,10 @@
     const f = $("#obf"), box = $("#ob");
     $$("input", box).forEach((i) => i.addEventListener("input", () => { if (i.id) fail(i.id, ""); if (i.classList.contains("ob-digits")) i.value = i.value.replace(/\D/g, ""); }));
     $$("[data-go]", box).forEach((b) => b.addEventListener("click", () => { F.wantChild = b.dataset.go === "child"; show(b.dataset.go); }));
-    if (step === "demo" || step === "contact") fillDemos();
-    if (step === "demo") {
+    if (["famin", "tin", "adminin"].includes(step)) fillDemos(step === "tin" ? "teacher" : step === "adminin" ? "admin" : "student");
+    if (DOORS.includes(step)) bindDoor(step, f, box);
+    if (step === "demo") { const db = $("#demo"); db.addEventListener("click", async () => { db.disabled = true; let r = null; try { const P = await loadPortal(); r = await P.login("active.student@demo.skilido.com", DEMO_LOGIN.pw, false); } catch {} if (r && r.ok) { F = null; return enterPortal("#/p/home"); } db.disabled = false; if (r && r.status === 429) return toast(r.data.message); toast("The learning service is unreachable, so this opens the offline sample."); try { sessionStorage.setItem(KEY, "demo"); } catch {} adopt(DEMO_ME); F = null; go("#/home"); }); }
+    if (step === "_olddemo") {
       const id = $("#lid"), pw = $("#lpw");
       const remember = (keep) => { try { localStorage.setItem(KEY, ""); sessionStorage.setItem(KEY, ""); (keep ? localStorage : sessionStorage).setItem(KEY, "demo"); } catch {} };
       const offline = () => { remember($("#keep").checked); adopt(DEMO_ME); F = null; go("#/home"); };
@@ -380,6 +419,38 @@
       if (!/^\d{6}$/.test(a)) return fail("ob-pin", "Use exactly six digits."); if (a !== b) return fail("ob-pin2", "The two PINs don't match.");
       const r = await submit("/api/id/pin", { pin: a }, "ob-pin"); if (r) advance(r.data); });
   }
+  /* the four doors: sign in or register, then open the portal on the tab that fits */
+  function bindDoor(step, f, box) {
+    $$("[data-eye]", box).forEach((b) => b.addEventListener("click", () => { const i = $("#" + b.dataset.eye), on = i.type === "password"; i.type = on ? "text" : "password"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? "Hide password" : "Show password"); b.innerHTML = ic(on ? "eyeoff" : "eye"); }));
+    const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v);
+    const run = async (fn) => { busy(true); let r = null; try { const P = await loadPortal(); r = await fn(P); } catch {} busy(false); if (!r) toast("We couldn't reach Skilido. Check your connection and try again."); return r; };
+    if (["famin", "tin", "adminin"].includes(step)) f.addEventListener("submit", async (e) => {
+      e.preventDefault(); const email = $("#lid").value.trim().toLowerCase(), pw = $("#lpw").value, want = f.dataset.role;
+      if (!emailOk(email)) return fail("lid", "Enter the email you registered with."); if (!pw) return fail("lpw", "Enter your password.");
+      const r = await run((P) => P.login(email, pw, $("#keep").checked)); if (!r) return;
+      if (!r.ok) return r.status === 401 ? fail("lpw", "That email and password do not match.") : toast(r.data.message || "Sign-in failed. Please try again.");
+      const got = r.data.me.role; if (got !== want) toast(`This is a ${ROLE_NAME[got]} account, so the ${ROLE_NAME[got]} portal opened.`);
+      F = null; enterPortal("#/p/home");
+    });
+    if (step === "famreg" || step === "treg") f.addEventListener("submit", async (e) => {
+      e.preventDefault(); const v = (id) => ($("#" + id) ? $("#" + id).value.trim() : ""), pass = $("#rg-pass").value, kid = step === "famreg";
+      if (kid && v("rg-guardian").length < 2) return fail("rg-guardian", "Enter your full name.");
+      if (!kid && v("rg-name").length < 2) return fail("rg-name", "Enter your full name.");
+      if (!emailOk(v("rg-email"))) return fail("rg-email", "Enter a valid email address.");
+      if (pass.length < 8 || !/[a-z]/i.test(pass) || !/\d/.test(pass)) return fail("rg-pass", "Use at least 8 characters with letters and numbers.");
+      if (kid && v("rg-name").length < 2) return fail("rg-name", "Enter your child's first name.");
+      if (kid && $("#rg-grade").value === "") { $("#rg-grade-err").textContent = "Choose your child's class."; return; }
+      if (kid && !($("#rg-c1").checked && $("#rg-c2").checked)) { $("#rg-c-err").textContent = "Please tick both statements to continue."; return; }
+      const body = kid ? { role: "student", guardianName: v("rg-guardian"), email: v("rg-email"), password: pass, name: v("rg-name"), grade: +$("#rg-grade").value, consent: { version: "skilido-learn-2026-11", items: { guardian: true, data: true } } }
+        : { role: "teacher", name: v("rg-name"), email: v("rg-email"), password: pass, school: v("rg-school"), goal: $("#rg-goal").value };
+      const r = await run((P) => P.register(body)); if (!r) return;
+      if (!r.ok) { const m = r.data.message || "We couldn't create the account."; return /email/i.test(m) ? fail("rg-email", m) : /password|characters/i.test(m) ? fail("rg-pass", m) : toast(m); }
+      F = null; toast(kid ? `Welcome, ${r.data.me.name}! Your first lesson is ready.` : "Welcome to Ayati Academy. Start with your mandatory training.");
+      enterPortal("#/p/learn");   // new learners and teachers start on Learn / Training
+    });
+    $$("[data-kg], #rg-grade", box).forEach((s) => s.addEventListener("change", () => { const e = $("#rg-grade-err"); if (e) e.textContent = ""; }));
+    $$("#rg-c1, #rg-c2", box).forEach((c) => c.addEventListener("change", () => { const e = $("#rg-c-err"); if (e) e.textContent = ""; }));
+  }
   function bindLogin() {
     const pop = $("#lnp"), tabs = [...document.querySelectorAll(".sinav [data-p]")];
     const INFO = {
@@ -392,7 +463,7 @@
     pop.addEventListener("click", (e) => e.stopPropagation());
     $(".login").addEventListener("click", closePop);
     $(".login").addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
-    $("#ob-back").addEventListener("click", () => show(F.step === "code" ? "contact" : F.step === "consent" ? "register" : F.view && F.view.stage === "path" ? "path" : "contact", true));
+    $("#ob-back").addEventListener("click", () => DOORS.includes(F.step) ? show("demo", true) : show(F.step === "code" ? "contact" : F.step === "consent" ? "register" : F.view && F.view.stage === "path" ? "path" : "contact", true));
     // resume a half-finished sign-in instead of starting over
     F = { kids: [], consent: {}, view: ME && ME.stage !== "done" ? ME : null };
     if (F.view) show(F.view.stage); else show(API.live === false ? "demo" : "contact");

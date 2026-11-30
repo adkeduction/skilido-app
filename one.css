@@ -243,3 +243,17 @@ dialog.qz .ob { max-width: none; } dialog.qz .ob .lc-sub { margin: 14px 0 16px; 
   .ob-demos { padding-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .login-main { scroll-behavior: auto; } }
+
+/* ---------- v109: sign-in doors ---------- */
+.ob-group { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; font: 700 12.5px/1 var(--font); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); } .ob-group .ic { width: 15px; height: 15px; }
+.ob-door .lc-sub { margin-bottom: 4px; }
+.ob-door .ob-choices { gap: 10px; } .ob-door .ob-choice { min-height: 74px; }
+.ob-admin { margin-top: 14px; text-align: center; } .ob-admin .tlink { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); } .ob-admin .ic { width: 14px; height: 14px; }
+.ob-switch { margin-top: 16px; text-align: center; font-size: 14.5px; color: var(--ink-2); } .ob-switch .tlink { font-weight: 700; }
+.ob-hint { margin: -4px 0 4px; font-size: 13px; color: var(--muted); }
+.ob-full { margin-top: 12px; } .ob-full select { width: 100%; }
+#obf .ob-kid { grid-template-columns: 1fr 128px; margin-top: 0; } #obf .ob-kid .fld + .ferr { display: none; }
+#obf .ob-cons { margin-top: 14px; }
+.login .fld-sel::before { display: none; }
+.login .fld-sel select { min-height: 62px; border-radius: 14px; padding: 0 14px; box-shadow: inset 0 0 0 1.5px #D6D8E6; color: #2A3160; font-size: 16px; }
+.login .fld:has(#rg-guardian), .login .fld:has(#rg-name), .login .fld:has(#rg-school) { --fi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E"); }
