@@ -38,9 +38,17 @@
   const okDots = () => $("#dr-dots", host).classList.add("ok");
 
   /* ---------- screens ---------- */
+  /* welcome art: four app icons around a student, as in the Skilido One sign-in design */
+  const WAPPS = [["learn", 9, 8, 82], ["grow", 71, 1, 78], ["kid", 33, 23, 120], ["fly", 12, 60, 76], ["club", 70, 56, 74]];
+  const GLYPH = {
+    learn: '<svg viewBox="0 0 64 64"><path d="M8 18c8-3 16-3 24 3v30c-8-6-16-6-24-3z" fill="#fff"/><path d="M56 18c-8-3-16-3-24 3v30c8-6 16-6 24-3z" fill="#EAF3FF"/><path d="M13 26h13M13 32h13M13 38h11M38 26h10M38 32h12M38 38h10" stroke="#7BB4FF" stroke-width="2.6" stroke-linecap="round"/><path d="M43 14h8v14l-4-3-4 3z" fill="#FFC72C"/></svg>',
+    grow: '<svg viewBox="0 0 64 64"><rect x="12" y="36" width="10" height="14" rx="3" fill="#fff"/><rect x="27" y="28" width="10" height="22" rx="3" fill="#fff" opacity=".92"/><rect x="42" y="20" width="10" height="30" rx="3" fill="#fff"/><path d="M10 30C22 26 34 20 46 10" stroke="#FFD43B" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M38 9l9-1-2 9" stroke="#FFD43B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    fly: '<svg viewBox="0 0 64 64"><path d="M44 12c-12 2-20 11-24 22l10 10c11-4 20-12 22-24 1-5-3-9-8-8z" fill="#fff"/><circle cx="39" cy="25" r="5" fill="#F0503B"/><path d="M20 34l-8 2 6-10 8-1zM30 44l-2 8 10-6 1-8z" fill="#FFE1D6"/><path d="M19 41c-5 1-8 5-8 12 7 0 11-3 12-8z" fill="#FFC72C"/><path d="M4 58c6-6 14-6 20-2 6-5 16-5 22 0 5-3 11-2 14 2z" fill="#fff" opacity=".35"/></svg>',
+    club: '<svg viewBox="0 0 64 64"><circle cx="32" cy="27" r="7" fill="#fff"/><path d="M19 48c0-8 6-13 13-13s13 5 13 13z" fill="#fff"/><circle cx="17" cy="31" r="5" fill="#fff" opacity=".85"/><path d="M7 48c0-6 4-10 10-10 3 0 5 1 7 3-2 2-3 4-3 7z" fill="#fff" opacity=".85"/><circle cx="47" cy="31" r="5" fill="#fff" opacity=".85"/><path d="M57 48c0-6-4-10-10-10-3 0-5 1-7 3 2 2 3 4 3 7z" fill="#fff" opacity=".85"/><path d="M32 8v6M22 11l3 5M42 11l-3 5" stroke="#FFD43B" stroke-width="3.4" stroke-linecap="round"/></svg>',
+  };
   const SCR = {
     welcome: () => ({ dark: true, html: `<div class="dr-bd"><img class="dr-logo${R(0)}" src="assets/brand/skilido-light.webp" alt="Skilido" width="128" height="38">
-      <div class="dr-orbit" aria-hidden="true">${[["ic-learn", "#FFC72C", 9, 14, 88, -3], ["aarav", "#fff", 38, 30, 116, 3], ["ic-passport", "#E9E5FF", 72, 6, 74, 4], ["ic-club", "#FBF6EC", 70, 58, 66, -2], ["ic-fly", "#1D1B4B", 14, 62, 62, 2]].map(([n, bg, x, y, s, r], i) => `<span class="dr-orb" style="--i:${i};--r:${r}deg;left:${x}%;top:${y}%;width:${s}px;height:${s}px;background:${bg}"><img src="assets/art/${n}.webp" alt=""></span>`).join("")}</div>
+      <div class="dr-orbit dr-apps" aria-hidden="true">${WAPPS.map(([k, x, y, z], i) => `<span class="dr-app dr-app-${k}" style="--i:${i};left:${x}%;top:${y}%;--s:${z}px">${k === "kid" ? `<img src="assets/art/aarav.webp" alt="">` : GLYPH[k]}</span>`).join("")}</div>
       <h2 class="dr-h${R(1)}">One sign-in for your whole family</h2><p class="dr-p${R(2)}">Learning, the Skill Passport, FLY and the Club, in one place.</p></div>
       <div class="dr-ft"><button class="dr-btn sun${R(3)}" data-a="start">Get started</button><button class="dr-btn ghost${R(4)}" data-a="student">I'm a student</button><button class="dr-link${R(5)}" data-a="demos">${ic("spark")}Try a demo account</button></div>` }),
     contact: () => ({ step: 1, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">What's your mobile number?</h2><p class="dr-p${R(1)}">Or your email. We'll send a code to check it's you.</p>

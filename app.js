@@ -54,6 +54,14 @@
     ["FLY", "Opens fly.skilido.com", "ext:fly"], ["FLY Bazaar", "Opens fly.skilido.com/bazaar", "ext:bazaar"],
     ["Spotlight", "Opens spotlight.skilido.com", "ext:spotlight"], ["Family Club", "Opens club.skilido.com", "ext:club"],
   ];
+  /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
+  const ROLE = {
+    parent: { home: "#/home", nav: ["home", "kids", "school", "learn", "passport", "lifelab"], pages: ["home", "school", "learn", "passport", "lifelab"], hide: ["fly", "bazaar", "ayati"] },
+    student: { home: "#/home", nav: ["home", "learn", "lessons", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab"], hide: ["ayati"] },
+    teacher: { home: "#/ayati", nav: ["ayati", "training", "assign", "learn", "passport"], pages: ["ayati", "learn", "passport"], hide: ["fly", "bazaar", "club"] },
+  };
+  const PORTAL_TABS = { kids: ["Children", "users", "#/p/kids"], lessons: ["My lessons", "play", "#/p/learn"], training: ["My training", "award", "#/p/learn"], assign: ["Assignments", "checkbox", "#/p/tasks"] };
+  const roleOf = () => (ME && ME.learn && ROLE[ME.role]) || null;
   const NAV = [["home", "Home", "home"], ["learn", "Learn", "book"], ["ayati", "Ayati", "cap"], ["passport", "Passport", "idcard"], ["lifelab", "LifeLab", "bulb"]];
 
   document.fonts?.ready.then(() => {
@@ -83,6 +91,8 @@
   function parse() {
     if (!S) return { view: "login" };
     const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+    const R = roleOf(), want = p[0] || "home";
+    if (R && !R.pages.includes(want)) { if (want !== "home" || R.home !== "#/home") { const h = R.home; setTimeout(() => { history.replaceState(null, "", h); render(); if (want !== "home") toast("That page isn't part of your account."); }, 0); return { view: "none" }; } }
     if (p[0] === "school") return can("mySchool") ? { view: "school" } : { view: "home", denied: true };
     if (PRODUCTS[p[0]]) { const tabs = PRODUCTS[p[0]].tabs.map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
     return { view: "home" };
@@ -94,7 +104,7 @@
   function render(first = false) {
     if (inPortal) return;
     if (ME && ME.learn && /^#\/p(\/|$)/.test(location.hash)) { enterPortal(location.hash); return; }
-    const next = parse(), prev = cur;
+    const next = parse(), prev = cur; if (next.view === "none") return;
     if (next.view === "login") {
       if (location.hash !== "#/login") history.replaceState(null, "", "#/login");
       const u = () => { root.innerHTML = loginHTML(); bindLogin(); document.title = "Sign in · Skilido"; cur = next; };
@@ -126,6 +136,7 @@
       if (ME.learn && (next.view === "home" || (next.view === "product" && ["learn", "ayati", "passport"].includes(next.p)))) { const t = ME.role === "teacher", first = screen.firstElementChild;
         const strip = `<a class="x-hero sk-live rv" href="#/p/${t ? "learn" : next.p === "passport" ? "growth" : "learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${t ? "Your training, certificates and progress" : next.p === "passport" ? "Your saved skills and certificates" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
         if (first) first.insertAdjacentHTML("afterend", strip); }
+      { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
       next.view === "home" ? bindHome() : next.view === "product" && bindProduct(next.p, next.tab);
       setNav(navKey(next));
       document.title = next.view === "home" ? "Skilido" : next.view === "school" ? "My School · Skilido" : `${PRODUCTS[next.p].name} · Skilido`;
@@ -149,7 +160,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=117"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=119"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -494,14 +505,15 @@
 
   /* ================= SHELL ================= */
   function shellHTML() {
-    const items = can("mySchool") ? [NAV[0], ["school", "My School", "library"], ...NAV.slice(1)] : NAV, p = ME.person;
-    const link = (cls) => items.map(([k, l, i]) => `<a class="${cls}" data-nav="${k}" href="#/${k === "home" ? "home" : k}">${ic(i)}<span>${k === "ayati" && cls === "gl" ? "Ayati Academy" : k === "passport" && cls === "gl" ? "Skill Passport" : l}</span></a>`).join("");
+    const all = can("mySchool") ? [NAV[0], ["school", "My School", "library"], ...NAV.slice(1)] : NAV, p = ME.person, R = roleOf();
+    const items = R ? R.nav.map((k) => (PORTAL_TABS[k] ? [k, PORTAL_TABS[k][0], PORTAL_TABS[k][1], PORTAL_TABS[k][2]] : all.find((n) => n[0] === k) || (k === "school" ? ["school", "My School", "library"] : null))).filter(Boolean) : all;
+    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}" href="${href || `#/${k === "home" ? "home" : k}`}">${ic(i)}<span>${k === "ayati" && cls === "gl" ? "Ayati Academy" : k === "passport" && cls === "gl" ? "Skill Passport" : l}</span></a>`).join("");
     return `
     <div class="shell">
       <header class="gbar">
         <div class="gbar-in">
           <a class="g-back" id="gback" href="#/home" aria-label="Back to home" hidden>${ic("back")}</a>
-          <a class="g-logo" href="#/home" aria-label="Skilido home"><img src="assets/brand/skilido-dark.webp" alt="Skilido" width="104" height="31"></a>
+          <a class="g-logo" href="${(roleOf() || { home: "#/home" }).home}" aria-label="Skilido home"><img src="assets/brand/skilido-dark.webp" alt="Skilido" width="104" height="31"></a>
           <nav class="gnav" aria-label="Main"><span class="gpill" aria-hidden="true"></span>${link("gl")}</nav>
           <div class="g-end">
             <div class="gsearch">
@@ -542,7 +554,7 @@
     const run = () => {
       const v = q.value.trim().toLowerCase();
       if (!v) { box.innerHTML = `<p class="res-none">Try “crow”, “certificate”, “confidence” or “FLY”.</p>`; return; }
-      const hits = INDEX.filter(([t, s]) => (t + " " + s).toLowerCase().includes(v)).slice(0, 7);
+      const hide = (roleOf() || { hide: [] }).hide, hits = INDEX.filter(([, , h]) => !hide.some((k) => h === "ext:" + k || h.startsWith("#/" + k))).filter(([t, s]) => (t + " " + s).toLowerCase().includes(v)).slice(0, 7);
       box.innerHTML = hits.length ? hits.map(([t, s, href]) => {
         const ext = href.startsWith("ext:") ? href.slice(4) : null, k = ext || href.split("/")[1], item = ext ? PLATFORMS[ext] : PRODUCTS[k];
         return `<a class="res" href="${ext ? item.url : href}" ${ext ? `data-x="${ext}"` : ""} style="--c:${item.c}"><span class="res-ic">${ic(item.icon)}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${ext ? ic("ext", "ic res-x") : ""}</a>`;
@@ -750,7 +762,7 @@
       ${ME.person.reviews ? `<div class="card xlink rv" style="--x:#F59E0B">${gi("clock", "#F59E0B")}<span><b>The school office is confirming you</b><small>My School appears here as soon as they approve. Nothing about the student is shown before that.</small></span></div>` : !can("mySchool") ? `<a class="card xlink rv" href="#/home" data-addschool style="--x:#2563EB">${gi("library", "#2563EB")}<span><b>Does your child's school use Skilido?</b><small>Add the class code and Student ID from the school to unlock My School. Your progress stays.</small></span>${ic("arrow")}</a>` : ""}
       <section class="sec3" aria-labelledby="ex-h">
         ${secHead("ex-h", "Explore Skilido", "A complete learning ecosystem for your child's growth.", "", true)}
-        <div class="grid3 g-explore">${EXPLORE.map(([k, obj, sub], i) => {
+        <div class="grid3 g-explore">${EXPLORE.filter(([k]) => !(roleOf() && roleOf().hide.includes(k))).map(([k, obj, sub], i) => {
           const isP = !!PRODUCTS[k], x = isP ? PRODUCTS[k] : PLATFORMS[k];
           return c3({ attrs: isP ? `data-p="${k}" href="#/${k}"` : `data-x="${k}" href="${x.url}" aria-label="${x.name}, opens its own website"`, c: x.c, obj, title: x.name, sub, ext: !isP, i, cls: "c3-tile" }).replace('class="c3-obj"', 'class="c3-obj pc-art"');
         }).join("")}</div>
