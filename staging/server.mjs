@@ -248,6 +248,8 @@ export async function createApp() {
     stats.requests++;
     const url = new URL(req.url, "http://x"), ip = req.socket.remoteAddress || "?";
     try {
+      // staging aid: with the cookie sk_static=1 the service answers like the plain static live host (no API at all)
+      if (url.pathname.startsWith("/api/") && /(?:^|;\s*)sk_static=1/.test(req.headers.cookie || "")) { res.writeHead(404, { "content-type": "text/html" }); return res.end("<h1>404</h1>"); }
       if (url.pathname.startsWith("/api/")) return await api(req, res, url, ip);
       if (url.pathname.startsWith("/sso/")) return sso(req, res, url);
       if (url.pathname === "/staging/outbox") { const c = normContact(url.searchParams.get("contact")); return send(res, 200, { code: (c && outbox.get(c.value)) || null }); }

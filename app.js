@@ -17,6 +17,7 @@
 
   /* ================= demo account ================= */
   const KEY = "skilido.one";
+  const DEMO_LOGIN = { id: "demo@skilido.com", phone: "9848012345", pw: "Skilido@2026" };
   const DEMO = { id: "sample family", name: "Neha", full: "Neha Sharma", child: "Aarav", ctx: "Aarav · Grade 5 · Accord School" };
 
   /* ================= products and platforms ================= */
@@ -172,7 +173,7 @@
     const r = await api("GET", "/api/me");
     API.live = r.status !== 0;
     if (r.ok) adopt(r.data);
-    else if (!API.live) { try { if (sessionStorage.getItem(KEY) === "demo") adopt(DEMO_ME); } catch {} }
+    else if (!API.live) { try { if (localStorage.getItem(KEY) === "demo" || sessionStorage.getItem(KEY) === "demo") adopt(DEMO_ME); } catch {} }
     if (!location.hash || (!S && location.hash !== "#/login")) history.replaceState(null, "", S ? "#/home" : "#/login");
     render(true);
   }
@@ -216,9 +217,17 @@
 
   const fld = (id, label, attrs = "", value = "") => `<div class="fld"><input id="${id}" placeholder=" " value="${esc(value)}" aria-describedby="${id}-err" ${attrs}><label for="${id}">${label}</label></div><span class="ferr" id="${id}-err" role="alert"></span>`;
   const cta = (label, id = "ob-go") => `<button class="btn btn-primary btn-block" id="${id}" type="submit"><span>${label}</span></button>`;
-  const STEP_NO = { contact: 1, code: 2, unlock: 3, confirm: 3, path: 3, child: 3, register: 3, review: 3, consent: 4, pin: 5, done: 5 };
+  const STEP_NO = { demo: 1, contact: 1, code: 2, unlock: 3, confirm: 3, path: 3, child: 3, register: 3, review: 3, consent: 4, pin: 5, done: 5 };
 
   const OB = {
+    demo: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in</h1><p class="lc-sub">Use your Skilido account to continue.</p>
+      ${fld("lid", "Mobile number or email", 'name="username" autocomplete="username"')}
+      <div class="fld fld-pw"><input id="lpw" name="password" type="password" autocomplete="current-password" placeholder=" " aria-describedby="lpw-err"><label for="lpw">Password</label><button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">${ic("eye")}</button></div><span class="ferr" id="lpw-err" role="alert"></span>
+      <div class="lrow"><label class="chk"><input type="checkbox" id="keep"><span class="box">${ic("check")}</span>Keep me signed in</label><button type="button" class="tlink" data-toast="In the live product this sends a reset link. For the demo, use the demo account below.">Forgot password?</button></div>
+      <button class="btn btn-primary btn-block" id="ob-go" type="submit"><span>Sign in</span></button></form>
+      <div class="or"><span>or</span></div>
+      <button class="demo" id="demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Continue with the demo account</b><small>${DEMO_LOGIN.id} · ${DEMO_LOGIN.pw}</small></span>${ic("chev")}</button>
+      <p class="fine">${ic("shield")}Demo environment. Your details stay in this browser and are never sent anywhere.</p>`,
     contact: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in to Skilido</h1><p class="lc-sub">One account for Skilido, FLY and Icons Family Club. Enter your mobile number or email and we'll send a code.</p>
       ${fld("ob-contact", "Mobile number or email", 'autocomplete="username" inputmode="email" autocapitalize="none"', F.contact || "")}
       <label class="chk"><input type="checkbox" id="ob-keep" ${F.keep ? "checked" : ""}><span class="box">${ic("check")}</span>Keep me signed in on this device</label>
@@ -261,7 +270,7 @@
 
   function show(step, back) {
     F.step = step; const box = $("#ob"); if (!box) return;
-    const paint = () => { box.innerHTML = OB[step](); box.dataset.step = step; $("#ob-back").hidden = !["code", "child", "register", "review"].includes(step) && !(step === "consent" && F.pending); $("#ob-step").textContent = `Step ${STEP_NO[step]} of 5`; $("#ob-bar").style.transform = `scaleX(${STEP_NO[step] / 5})`; bindStep(step); const h = $("h1", box); if (h) h.focus({ preventScroll: true }); };
+    const paint = () => { box.innerHTML = OB[step](); box.dataset.step = step; $("#ob-back").hidden = !["code", "child", "register", "review"].includes(step) && !(step === "consent" && F.pending); $("#ob-step").textContent = step === "demo" ? "" : `Step ${STEP_NO[step]} of 5`; $(".ob-prog").hidden = step === "demo"; $("#ob-bar").style.transform = `scaleX(${STEP_NO[step] / 5})`; bindStep(step); const h = $("h1", box); if (h) h.focus({ preventScroll: true }); };
     if (!box.firstChild || reduce.matches) return paint();
     box.classList.add(back ? "ob-out-b" : "ob-out"); setTimeout(() => { box.classList.remove("ob-out", "ob-out-b"); paint(); box.classList.add(back ? "ob-in-b" : "ob-in"); setTimeout(() => box.classList.remove("ob-in", "ob-in-b"), 260); }, 130);
   }
@@ -283,6 +292,21 @@
     const f = $("#obf"), box = $("#ob");
     $$("input", box).forEach((i) => i.addEventListener("input", () => { if (i.id) fail(i.id, ""); if (i.classList.contains("ob-digits")) i.value = i.value.replace(/\D/g, ""); }));
     $$("[data-go]", box).forEach((b) => b.addEventListener("click", () => { F.wantChild = b.dataset.go === "child"; show(b.dataset.go); }));
+    if (step === "demo") {
+      const id = $("#lid"), pw = $("#lpw");
+      const remember = (keep) => { try { localStorage.setItem(KEY, ""); sessionStorage.setItem(KEY, ""); (keep ? localStorage : sessionStorage).setItem(KEY, "demo"); } catch {} };
+      const enter = () => { busy(true); setTimeout(() => { remember($("#keep").checked); adopt(DEMO_ME); F = null; go("#/home"); }, reduce.matches ? 0 : 500); };
+      pw.addEventListener("input", () => fail("lpw", ""));
+      $("#eye").addEventListener("click", (e) => { const on = pw.type === "password"; pw.type = on ? "text" : "password"; e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.setAttribute("aria-label", on ? "Hide password" : "Show password"); e.currentTarget.innerHTML = ic(on ? "eyeoff" : "eye"); });
+      f.addEventListener("submit", (e) => { e.preventDefault(); const v = id.value.trim(), d = v.replace(/\D/g, "");
+        if (!v) return fail("lid", "Enter your mobile number or email.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && !(d.length === 10 || d.length === 12)) return fail("lid", "That doesn't look like a 10-digit mobile number or an email address.");
+        if (!pw.value) return fail("lpw", "Enter your password.");
+        if (!((v.toLowerCase() === DEMO_LOGIN.id || d.endsWith(DEMO_LOGIN.phone)) && pw.value === DEMO_LOGIN.pw)) return fail("lpw", `Those details don't match a demo account. Use ${DEMO_LOGIN.id} with ${DEMO_LOGIN.pw}.`);
+        enter(); });
+      $("#demo").addEventListener("click", async () => { $("#demo").disabled = true; const type = async (el, text) => { el.focus(); el.value = ""; for (const ch of text) { el.value += ch; await new Promise((r) => setTimeout(r, reduce.matches ? 0 : 22)); } };
+        await type(id, DEMO_LOGIN.id); await type(pw, DEMO_LOGIN.pw); enter(); });
+    }
     if (step === "contact") {
       $$("[data-fill]", box).forEach((b) => b.addEventListener("click", () => { $("#ob-contact").value = b.dataset.fill; fail("ob-contact", ""); $("#ob-contact").focus(); }));
       const d = $("#ob-demo"); if (d) d.addEventListener("click", () => { try { sessionStorage.setItem(KEY, "demo"); } catch {} adopt(DEMO_ME); F = null; go("#/home"); });
@@ -343,7 +367,7 @@
     $("#ob-back").addEventListener("click", () => show(F.step === "code" ? "contact" : F.step === "consent" ? "register" : F.view && F.view.stage === "path" ? "path" : "contact", true));
     // resume a half-finished sign-in instead of starting over
     F = { kids: [], consent: {}, view: ME && ME.stage !== "done" ? ME : null };
-    if (F.view) show(F.view.stage); else show("contact");
+    if (F.view) show(F.view.stage); else show(API.live === false ? "demo" : "contact");
   }
   function shake(el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
 
@@ -388,7 +412,7 @@
   function bindShell() {
     const b = $("#me"), m = $(".me-menu");
     b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) $("#signout").focus(); });
-    $("#signout").addEventListener("click", async () => { if (!ME.demo) await api("POST", "/api/logout"); try { sessionStorage.removeItem(KEY); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
+    $("#signout").addEventListener("click", async () => { if (!ME.demo) await api("POST", "/api/logout"); try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
     $$("[data-child]", m).forEach((k) => k.addEventListener("click", () => { childIx = +k.dataset.child; adopt(ME); const e = PP[kid().id]; if (e && e.state === "ready") useSkills(e.data); $(".shell").remove(); cur = { view: null }; render(true); toast(`Now viewing ${DEMO.childFull}.`); }));
     // search popover, available on every page
     const sb = $("#sbtn"), sp = $("#spop"), q = $("#q"), box = $("#results");
