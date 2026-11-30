@@ -1,1 +1,5 @@
+RewriteEngine On
+RewriteRule ^ - [F,L]
+<IfModule mod_authz_core.c>
 Require all denied
+</IfModule>
