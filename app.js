@@ -136,15 +136,23 @@
   }
 
   /* ================= API client: one place for timeouts, retries, CSRF and session expiry ================= */
+  // The real backend is opt-in for now (?backend=1) because no SMS provider is connected: only test numbers can sign in.
+  const BACKEND = (() => { try { const q = new URLSearchParams(location.search).get("backend"); if (q === "1") sessionStorage.setItem("skilido.backend", "1"); if (q === "0") sessionStorage.setItem("skilido.backend", ""); return sessionStorage.getItem("skilido.backend") === "1" ? "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/identity" : ""; } catch { return ""; } })();
+  const TK = "skilido.tk";
+  const tokenGet = () => { try { return localStorage.getItem(TK) || sessionStorage.getItem(TK) || ""; } catch { return ""; } };
+  const tokenSet = (v, keep) => { try { localStorage.setItem(TK, ""); sessionStorage.setItem(TK, ""); if (v) (keep ? localStorage : sessionStorage).setItem(TK, v); } catch {} };
+  const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   const API = { csrf: "", live: null };
   async function api(method, path, body, tries = method === "GET" ? 2 : 1) {
     for (let n = 0; n < tries; n++) {
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
       try {
-        const r = await fetch(path, { method, credentials: "same-origin", signal: ctl.signal, headers: { ...(method === "POST" ? { "content-type": "application/json" } : {}), ...(API.csrf ? { "x-csrf": API.csrf } : {}) }, body: method === "POST" ? JSON.stringify(body || {}) : undefined });
+        const tk = BACKEND ? tokenGet() : "";
+        const r = await fetch(BACKEND ? BACKEND + path.replace(/^\/api/, "") : path, { method, credentials: BACKEND ? "omit" : "same-origin", signal: ctl.signal, headers: { ...(method === "POST" ? { "content-type": "application/json" } : {}), ...(API.csrf ? { "x-csrf": API.csrf } : {}), ...(tk ? { "x-sk-session": tk } : {}) }, body: method === "POST" ? JSON.stringify(body || {}) : undefined });
         const isJson = /json/.test(r.headers.get("content-type") || ""), j = isJson ? await r.json().catch(() => null) : null;
         if (!isJson && r.status !== 304) return { ok: false, status: 0, data: { error: "no_service", message: "The sign-in service is not connected here." } };
         const v = j && (j.csrf ? j : j.me); if (v && v.csrf) API.csrf = v.csrf;
+        if (j && j.token) tokenSet(j.token, !!(F && F.keep));
         if (r.status === 401 && j && j.error === "signed_out" && ME && ME.stage === "done" && !ME.demo) expired();
         return { ok: r.ok, status: r.status, data: j };
       } catch {
@@ -153,7 +161,7 @@
       } finally { clearTimeout(timer); }
     }
   }
-  function expired() { ME = null; S = null; done.clear(); toast("Your session ended. Please sign in again."); go("#/login"); }
+  function expired() { tokenSet(""); ME = null; S = null; done.clear(); toast("Your session ended. Please sign in again."); go("#/login"); }
 
   /* ================= who is signed in (comes from the server, never from the browser) ================= */
   const DEMO_ME = { demo: true, stage: "done", contact: "demo", found: [], person: { id: "demo", name: "Neha Sharma", ecosystem: "b2b", children: [{ id: "d1", name: "Aarav Sharma", kind: "fly", cls: "Grade 5 A", school: "Accord School" }], links: [{ sys: "fly", role: "guardian" }, { sys: "club", role: "parent" }], reviews: 0 }, entitlements: { fly: true, club: true, passport: true, mySchool: true, flyScope: "school" } };
@@ -233,11 +241,11 @@
       <label class="chk"><input type="checkbox" id="ob-keep" ${F.keep ? "checked" : ""}><span class="box">${ic("check")}</span>Keep me signed in on this device</label>
       ${cta("Send my code")}</form>
       ${API.live === false ? `<div class="ob-note">${ic("shield")}<span>The sign-in service is not connected on this preview. You can still look around with sample data.</span></div><button class="demo" id="ob-demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Open the sample family</b><small>Sample data only. Nothing is sent anywhere.</small></span>${ic("chev")}</button>`
-        : location.hostname === "localhost" || location.hostname === "127.0.0.1" ? `<details class="ob-test"><summary>Staging test people ${ic("down")}</summary><ul>${TEST_PEOPLE.map(([m, t, h]) => `<li><button type="button" data-fill="${m}"><b>${t}</b><small>${m} · ${h}</small></button></li>`).join("")}</ul></details>` : ""}
+        : TESTING ? `<details class="ob-test"><summary>Staging test people ${ic("down")}</summary><ul>${TEST_PEOPLE.map(([m, t, h]) => `<li><button type="button" data-fill="${m}"><b>${t}</b><small>${m} · ${h}</small></button></li>`).join("")}</ul></details>` : ""}
       <p class="fine">${ic("shield")}We never show whether a number is registered until you have proved it is yours.</p>`,
     code: () => `<form id="obf" novalidate><h1 tabindex="-1">Enter the 6-digit code</h1><p class="lc-sub">Sent to ${esc(F.sentTo || F.contact)}. It works for 10 minutes.</p>
       ${fld("ob-code", "6-digit code", 'autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]*" class="ob-digits"')}
-      ${cta("Verify")}<div class="ob-row"><button type="button" class="tlink" id="ob-resend">Send a new code</button>${location.hostname === "localhost" || location.hostname === "127.0.0.1" ? `<button type="button" class="tlink" id="ob-peek">Use the staging code</button>` : ""}</div></form>`,
+      ${cta("Verify")}<div class="ob-row"><button type="button" class="tlink" id="ob-resend">Send a new code</button>${TESTING ? `<button type="button" class="tlink" id="ob-peek">Use the staging code</button>` : ""}</div></form>`,
     unlock: () => `<form id="obf" novalidate><h1 tabindex="-1">Welcome back</h1><p class="lc-sub">Enter your 6-digit Skilido PIN to open your account.</p>
       ${fld("ob-pin", "Skilido PIN", 'type="password" autocomplete="current-password" inputmode="numeric" maxlength="6" class="ob-digits"')}${cta("Unlock")}</form>`,
     confirm: () => { const f = F.view.found.find((x) => x.state === "ask"), [nm, icn, c] = SYS[f.sys], rest = F.view.found.filter((x) => x.state === "ask").length - 1;
@@ -412,7 +420,7 @@
   function bindShell() {
     const b = $("#me"), m = $(".me-menu");
     b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) $("#signout").focus(); });
-    $("#signout").addEventListener("click", async () => { if (!ME.demo) await api("POST", "/api/logout"); try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
+    $("#signout").addEventListener("click", async () => { if (!ME.demo) { await api("POST", "/api/logout"); tokenSet(""); } try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
     $$("[data-child]", m).forEach((k) => k.addEventListener("click", () => { childIx = +k.dataset.child; adopt(ME); const e = PP[kid().id]; if (e && e.state === "ready") useSkills(e.data); $(".shell").remove(); cur = { view: null }; render(true); toast(`Now viewing ${DEMO.childFull}.`); }));
     // search popover, available on every page
     const sb = $("#sbtn"), sp = $("#spop"), q = $("#q"), box = $("#results");
@@ -1302,7 +1310,7 @@
     let url = x.url;
     if (ME && !ME.demo && k !== "spotlight") {   // FLY, Bazaar and the Club open already signed in as the linked account
       const r = await api("POST", "/api/handoff", { platform: k });
-      if (r.ok) url = r.data.url; else if (r.status === 403) { toast(r.data.message || "You don't have access to that platform yet."); return; } else if (r.status === 0) { toast(r.data.message); return; }
+      if (r.ok) url = r.data.url || x.url; else if (r.status === 403) { toast(r.data.message || "You don't have access to that platform yet."); return; } else if (r.status === 0) { toast(r.data.message); return; }
     }
     if (reduce.matches) { location.href = url; return; }
     ((x, url) => {
