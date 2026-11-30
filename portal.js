@@ -42,26 +42,34 @@
   const allLessons = () => ST.courses.flatMap((c) => c.lessons.map((l) => ({ ...l, course: c })));
   const findLesson = (id) => allLessons().find((l) => l.id === id);
   const STATUS = { upcoming: ["To do", "clock"], draft: ["Draft saved", "file"], overdue: ["Overdue", "clock"], submitted: ["Handed in", "check"], evaluated: ["Checked", "award"] };
-  const NAVS = { student: [["home", "Home", "home"], ["learn", "Learn", "book"], ["tasks", "Tasks", "checkbox"], ["live", "Live", "video"], ["growth", "Passport", "idcard"]], teacher: [["home", "Home", "home"], ["learn", "Training", "cap"], ["tasks", "Assignments", "checkbox"], ["live", "Workshops", "video"], ["resources", "Resources", "folder"], ["growth", "Growth", "trend"]], parent: [["home", "Family", "users"], ["addchild", "Add a child", "plus"]], admin: [["home", "Overview", "chart"], ["review", "Review", "checkbox"], ["sessions", "Sessions", "cal"], ["people", "People", "users"]] };
+  /* Tabs follow the Skilido One app: each role gets its own short set. Profile ("me") sits in the header pill for students and teachers. */
+  const NAVS = { student: [["home", "Home", "home"], ["learn", "Learn", "book"], ["tasks", "Tasks", "checkbox"], ["live", "Live", "video"], ["growth", "Passport", "idcard"]], teacher: [["home", "Today", "home"], ["learn", "Academy", "cap"], ["tasks", "Tasks", "checkbox"], ["live", "Workshops", "video"], ["growth", "Progress", "trend"]], parent: [["home", "Home", "home"], ["kids", "Children", "users"], ["addchild", "Add child", "plus"], ["me", "Profile", "user"]], admin: [["home", "Overview", "chart"], ["review", "Review", "checkbox"], ["sessions", "Sessions", "cal"], ["people", "People", "users"], ["me", "Profile", "user"]] };
+  const firstName = () => ST.me.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "").split(" ")[0];
+  const initial = () => esc(ST.me.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "")[0] || "S");
+  const roleName = () => (ST.me.role === "student" ? gradeName(ST.me.grade) : ST.me.role === "teacher" ? "Teacher" : ST.me.role === "parent" ? "Parent" : "Administrator");
 
-  /* ---------- shell ---------- */
+  /* ---------- shell: dark header, greeting, tab bar (the app's layout, sized for the website) ---------- */
   function shell() {
-    const nav = NAVS[ST.me.role], unread = ST.notifications.filter((n) => !n.read).length, link = (cls) => nav.map(([k, l, i]) => `<a class="${cls}" data-nav="${k}" href="#/p/${k}">${ic(i)}<span>${l}</span></a>`).join("");
-    root.innerHTML = `<div class="shell pt" data-role="${ST.me.role}">
-      <header class="gbar"><div class="gbar-in">
-        <a class="g-logo" href="#/p/home" aria-label="Skilido home"><img src="assets/brand/skilido-dark.webp" alt="Skilido" width="104" height="31"></a>
-        <nav class="gnav pt-nav" aria-label="Main">${link("gl")}</nav>
-        <div class="g-end">
-          <button class="ibtn" data-act="bell" aria-label="Notifications${unread ? `, ${unread} new` : ""}">${ic("bell")}${unread ? `<i class="dot"></i>` : ""}</button>
-          <div class="me"><button class="me-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false"><span class="av">${esc(ST.me.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "")[0])}</span><span class="me-n"><b>${esc(ST.me.name)}</b><small>${esc(ST.me.role === "student" ? gradeName(ST.me.grade) : ST.me.role === "teacher" ? "Teacher" : ST.me.role === "parent" ? "Parent" : "Administrator")}${smode() ? " · Student mode" : ""}${ST.me.demo ? " · demo" : ""}</small></span>${ic("down", "ic me-c")}</button>
-            <div class="me-menu" role="menu" hidden><div class="me-h"><span class="av av-l">${esc(ST.me.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "")[0])}</span><span><b>${esc(ST.me.name)}</b><small>${esc(ST.me.email)}</small></span></div>
-              ${ST.me.demo && !smode() ? `<p class="me-eco">${ic("shield")}Demo account · ${esc(ST.me.stage)}</p><button role="menuitem" data-act="switch">${ic("users")}Switch demo account</button>` : ST.me.guardianName ? `<p class="me-eco">${ic("heart")}Parent: ${esc(ST.me.guardianName)}</p>` : ""}${smode() ? `<button role="menuitem" data-act="signout">${ic("users")}Back to ${esc(smode().name.split(" ")[0])}</button>` : `<button role="menuitem" id="signout" data-act="signout">${ic("logout")}Sign out</button>`}</div></div>
-        </div></div></header>
-      <main id="screen" class="screen pt-screen" tabindex="-1"></main>
-      <nav class="tabbar pt-nav" aria-label="Main">${link("tbl")}</nav>
+    const nav = NAVS[ST.me.role], unread = ST.notifications.filter((n) => !n.read).length, sm = smode();
+    root.innerHTML = `<div class="shell pt px" data-role="${ST.me.role}${sm ? " smode" : ""}">
+      <header class="x-top"><div class="x-in">
+        <div class="x-hrow"><a class="x-logo" href="#/p/home" aria-label="Skilido home"><img src="assets/brand/skilido-light.webp" alt="Skilido" width="104" height="31"></a><span class="x-sp"></span>
+          <button class="x-pill" data-act="bell" aria-label="Notifications${unread ? `, ${unread} new` : ""}">${ic("bell")}${unread ? `<span class="x-cnt">${unread}</span>` : ""}</button>
+          ${sm ? `<button class="x-pill x-exit" data-act="signout">${ic("logout")}Exit</button>` : `<a class="x-pill x-me" href="#/p/me" data-nav="me"><span class="x-av">${initial()}</span><span class="x-me-n">${esc(firstName())}</span></a>`}</div>
+        <div class="x-hello" id="x-hello"></div></div></header>
+      <nav class="x-tabs pt-nav" aria-label="Main" style="--n:${nav.length}"><div class="x-tabs-in"><i class="x-ind" aria-hidden="true"></i>${nav.map(([k, l, i]) => `<a data-nav="${k}" href="#/p/${k}">${ic(i)}<span>${l}</span></a>`).join("")}</div></nav>
+      <main id="screen" class="screen pt-screen x-screen" tabindex="-1"></main>
       <div class="pt-sheet" id="pt-sheet" hidden></div></div>`;
   }
-  function setNav(k) { $$(".pt-nav a").forEach((a) => (a.dataset.nav === k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"))); }
+  function setNav(k) { const links = $$(".x-tabs a"), i = links.findIndex((a) => a.dataset.nav === k); links.forEach((a) => (a.dataset.nav === k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"))); const t = $(".x-tabs"); if (t) { t.style.setProperty("--ti", Math.max(0, i)); t.classList.toggle("none", i < 0); } const me = $(".x-me"); if (me) me.toggleAttribute("aria-current", k === "me"); }
+  function hello() {
+    const el = $("#x-hello"); if (!el) return; const L = allLessons(), done = L.filter((l) => l.state === "done").length, pct = L.length ? Math.round(done / L.length * 100) : 0, h = new Date().getHours(), greet = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening", sm = smode();
+    const top = (small, big, extra = "") => `<div class="x-t"><small>${small}</small><b>${big}</b></div>${extra}`;
+    if (ST.me.role === "student") el.innerHTML = top(`Skilido · ${esc(gradeName(ST.me.grade))}`, `Hi ${esc(firstName())}!`, sm ? `<div class="x-lock">${ic("lock")}Student mode. Only a parent can leave.</div>` : `<div class="x-prog"><span>${done} of ${L.length} lessons</span>${xbar(pct)}<b>${pct}%</b></div>`);
+    else if (ST.me.role === "teacher") el.innerHTML = top("Ayati Academy · Teacher", esc(ST.me.name), `<div class="x-prog"><span>Training ${done} of ${L.length} sessions · ${ST.certificates.length} certificate${ST.certificates.length === 1 ? "" : "s"}</span>${xbar(pct)}<b>${pct}%</b></div>`);
+    else if (ST.me.role === "parent") el.innerHTML = top(greet, esc(firstName()), `<div class="x-sw">${(FAM || []).map((k) => `<a href="#/p/kids" style="--c:${kidColour(k)}"><span class="x-av">${esc(k.first[0])}</span>${esc(k.first)}</a>`).join("")}<a href="#/p/addchild">${ic("plus")}Add</a></div>`);
+    else el.innerHTML = top("Skilido One · Administrator", esc(ST.me.name));
+  }
 
   /* ---------- shared cards ---------- */
   const sugCard = (s) => { const l = s.kind === "lesson" ? findLesson(s.id) : null, x = s.kind === "session" ? ST.sessions.find((y) => y.id === s.id) : null, c = l ? l.course.colour : s.kind === "session" ? "#DB2777" : "#16A34A";
@@ -79,11 +87,68 @@
   const taskCard = (a) => { const [label, icn] = STATUS[a.status], late = a.status === "overdue";
     return `<a class="pt-task ${a.status}" href="#/p/task/${a.id}"><span class="gi gi-sm" style="--c:${a.status === "evaluated" ? "#16A34A" : late ? "#DC2626" : a.status === "submitted" ? "#2563EB" : "#F59E0B"}">${ic(icn)}</span><span class="pt-lt"><b>${esc(a.title)}</b><small>${a.status === "evaluated" ? `Score ${a.score} of ${a.maxScore}` : a.status === "submitted" ? `Handed in ${fmtDate(a.submittedAt)} · waiting to be checked` : `Due ${fmtDate(a.dueAt)} · ${until(a.dueAt)}`}</small></span><span class="pt-tag ${a.status === "evaluated" ? "ok" : late ? "must" : a.status === "draft" ? "soon" : ""}">${label}</span></a>`; };
 
+  /* ---------- app-style blocks (the Skilido One app's blk / stats / rows / tiles) ---------- */
+  const kidColour = (k) => ["#2563EB", "#DB2777", "#16A34A", "#F59E0B", "#7C3AED"][k.first.length % 5];
+  const xbar = (pct, c) => `<span class="x-bar" role="img" aria-label="${pct} percent"><i style="--w:${pct}%;${c ? `background:${c}` : ""}"></i></span>`;
+  const xbadge = (t, k = "") => `<span class="x-badge ${k}">${t}</span>`;
+  const xblk = (h, p = "", more = "", cls = "") => `<section class="x-blk ${cls}"><h3>${h}</h3>${p ? `<p>${p}</p>` : ""}${more}</section>`;
+  const xstats = (a) => `<div class="x-st">${a.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join("")}</div>`;
+  const xrow = (r) => { const tag = r.href ? "a" : r.act ? "button" : "div", at = r.href ? `href="${r.href}"` : r.act ? `type="button" data-act="${r.act}"${r.id ? ` data-id="${r.id}"` : ""}` : "";
+    return `<${tag} class="x-row${r.cls ? " " + r.cls : ""}" ${at} style="--c:${r.c || "#4F46E5"}"><span class="x-ic">${r.art || ic(r.ic || "sparkle")}</span><span class="x-t"><b>${r.t}</b>${r.s ? `<small>${r.s}</small>` : ""}${r.bar != null ? xbar(r.bar, r.c) : ""}</span>${r.right || ""}${r.href ? ic("chev", "ic x-go") : ""}</${tag}>`; };
+  const xrows = (title, items, more = "", none = null) => `<section class="x-blk x-list">${title ? `<header class="x-h"><h3>${title}</h3>${more}</header>` : ""}<div class="x-rows">${(items.length ? items : none ? [none] : []).map(xrow).join("")}</div></section>`;
+  const xhero = (href, art, small, title, sub, cta, c) => `<a class="x-hero" href="${href}" style="--c:${c}"><span class="x-hero-art">${art}</span><span class="x-t"><small>${small}</small><b>${title}</b>${sub ? `<em>${sub}</em>` : ""}</span><span class="x-cta">${ic("play")}${cta}</span></a>`;
+  const sugRow = (s) => { const l = s.kind === "lesson" ? findLesson(s.id) : null; return { href: s.kind === "lesson" ? `#/p/lesson/${s.id}` : s.kind === "session" ? "#/p/live" : "#/p/learn", ic: s.kind === "session" ? "video" : l && l.state === "started" ? "play" : "sparkle", c: l ? l.course.colour : s.kind === "session" ? "#DB2777" : "#16A34A", t: esc(s.title), s: `${s.mandatory ? "Mandatory · " : l ? `${esc(l.course.title)} · ${l.minutes} min · ` : ""}${esc(s.why)}` }; };
+  const taskRow = (a) => ({ href: `#/p/task/${a.id}`, ic: STATUS[a.status][1], c: a.status === "evaluated" ? "#16A34A" : a.status === "overdue" ? "#DC2626" : a.status === "submitted" ? "#2563EB" : "#F59E0B", t: esc(a.title), s: a.status === "evaluated" ? `Score ${a.score} of ${a.maxScore}` : a.status === "submitted" ? `Handed in ${fmtDate(a.submittedAt)}` : `Due ${fmtDate(a.dueAt)} · ${until(a.dueAt)}`, right: xbadge(STATUS[a.status][0], a.status === "evaluated" ? "ok" : a.status === "overdue" ? "bad" : a.status === "draft" ? "sun" : "") });
+  const sessRow = (x) => ({ cls: "x-has-btn", ic: "video", c: "#DB2777", t: esc(x.title), s: `${fmtDate(x.startsAt)} · ${fmtTime(x.startsAt)} · ${esc(x.host)}`, right: x.phase === "live" ? `<a class="x-mini hot" href="#/p/live">Join</a>` : x.registered ? xbadge(`${ic("check")}Registered`, "ok") : `<button class="x-mini" data-act="reg" data-id="${x.id}">Register</button>` });
+  const certRows = () => ST.certificates.map((c) => ({ ic: "award", c: "#F59E0B", t: esc(c.title), s: `No. ${esc(c.number)} · issued ${fmtDate(c.issuedAt)}`, right: xbadge("Earned", "ok") }));
+  const towardRows = () => ST.courses.filter((c) => c.pct < 100 && (c.mine || c.done || c.kind === "mandatory")).map((c) => ({ href: `#/p/course/${c.id}`, art: courseArt(c), c: c.colour, t: esc(c.title), s: `${c.done} of ${c.total} ${kid() ? "lessons" : "sessions"} · ${c.total - c.done} to go for the certificate`, bar: c.pct }));
+  const sr = (t) => `<h1 class="x-sr" tabindex="-1">${t}</h1>`;
+
   /* ---------- views ---------- */
   const V = {
     home() {
       if (ST.me.role === "admin") return V.adminHome();
       if (ST.me.role === "parent") return V.parentHome();
+      return kid() ? V.stuHome() : V.teaHome();
+    },
+    stuHome() {
+      const L = allLessons(), done = L.filter((l) => l.state === "done").length, resume = L.find((l) => l.state === "started"), sug = ST.suggestions.find((s) => s.kind === "lesson"), nxt = resume || (sug && findLesson(sug.id)) || L.find((l) => l.state === "new" && l.course.mine);
+      const cur = nxt ? nxt.course : ST.courses.find((c) => c.mine), due = ST.assignments.filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)), live = ST.sessions.filter((x) => x.phase === "live" || x.phase === "upcoming").slice(0, 2);
+      return `${sr(`Hi ${esc(firstName())}`)}<div class="x-cols"><div class="x-col">
+        ${nxt ? xhero(`#/p/lesson/${nxt.id}`, courseArt(nxt.course), resume ? `Continue · step ${resume.position + 1}` : "Your next step", esc(nxt.title), `${esc(nxt.course.title)} · ${nxt.minutes} min`, resume ? "Continue" : "Start", nxt.course.colour) : xblk("All lessons done", "You finished every lesson open to you. New ones appear here.")}
+        ${cur ? xblk(esc(cur.title), `${cur.done} of ${cur.total} lessons · ${esc(cur.subtitle)}`, xbar(cur.pct, cur.colour)) : ""}
+        ${xstats([[done, "Lessons"], [ST.certificates.length, "Certificates"], [ST.sessions.filter((x) => x.attended).length, "Live joined"]])}
+        ${xrows("This week’s jobs", [...due.slice(0, 4).map(taskRow), ...live.map(sessRow)], `<a class="x-more" href="#/p/tasks">All ${ic("chev")}</a>`, { ic: "check", c: "#16A34A", t: "Nothing due this week", s: "New tasks and live sessions appear here." })}
+        </div><div class="x-col">
+        ${xrows("Suggested for you", ST.suggestions.slice(0, 4).map(sugRow), "", { ic: "sparkle", t: "You’re all caught up", s: "New suggestions appear as you learn." })}
+        ${xrows("My courses", ST.courses.filter((c) => c.mine).map((c) => ({ href: `#/p/course/${c.id}`, art: courseArt(c), c: c.colour, t: esc(c.title), s: `${c.done} of ${c.total} lessons`, bar: c.pct })), `<a class="x-more" href="#/p/learn">All ${ic("chev")}</a>`)}
+        <div class="x-tiles">${[["users", "My squad"], ["store", "Shop"]].map(([i, t]) => `<div class="x-tile off"><span class="x-ic">${ic(i)}</span><span class="x-t"><b>${t}</b><small>Opens when your school connects FLY</small></span></div>`).join("")}</div>
+        </div></div>`;
+    },
+    teaHome() {
+      const L = allLessons(), done = L.filter((l) => l.state === "done").length, resume = L.find((l) => l.state === "started"), sug = ST.suggestions.find((s) => s.kind === "lesson"), nxt = resume || (sug && findLesson(sug.id));
+      const due = ST.assignments.filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)), ses = ST.sessions.filter((x) => x.phase === "live" || x.phase === "upcoming").slice(0, 3), must = ST.courses.filter((c) => c.kind === "mandatory" && c.pct < 100), mods = ST.courses.length, cur = nxt ? nxt.course : must[0] || ST.courses.find((c) => c.pct < 100);
+      return `${sr("Today")}<div class="x-cols"><div class="x-col">
+        ${xstats([[`${L.length ? Math.round(done / L.length * 100) : 0}%`, "Training done"], [ST.certificates.length, "Certificates"], [due.length, "To hand in"]])}
+        ${nxt ? xhero(`#/p/lesson/${nxt.id}`, courseArt(nxt.course), resume ? `Continue · step ${resume.position + 1}` : "Next session", esc(nxt.title), `${esc(nxt.course.title)} · ${nxt.minutes} min`, resume ? "Continue" : "Start", nxt.course.colour) : ""}
+        ${cur ? xblk(`Ayati Academy ${xbadge(cur.kind === "mandatory" ? "Mandatory" : "Module", cur.kind === "mandatory" ? "bad" : "")}`, `Module ${ST.courses.indexOf(cur) + 1} of ${mods} · ${esc(cur.title)} · ${cur.done} of ${cur.total} sessions`, xbar(cur.pct, cur.colour)) : ""}
+        ${xrows("Today", [...due.slice(0, 3).map(taskRow), ...ses.map(sessRow)], `<a class="x-more" href="#/p/tasks">All ${ic("chev")}</a>`, { ic: "check", c: "#16A34A", t: "Nothing waiting today", s: "Assignments and workshops appear here." })}
+        </div><div class="x-col">
+        ${xrows("Your certificates", certRows(), `<a class="x-more" href="#/p/growth">Progress ${ic("chev")}</a>`, { ic: "award", c: "#F59E0B", t: "No certificates yet", s: "Finish every session in a module to earn one." })}
+        ${xrows("Toward your next certificate", towardRows().slice(0, 4), `<a class="x-more" href="#/p/learn">Academy ${ic("chev")}</a>`)}
+        ${xrows("Suggested for you", ST.suggestions.slice(0, 3).map(sugRow))}
+        </div></div>`;
+    },
+    me() {
+      const sm = smode(), m = ST.me;
+      return `${sr("Profile")}<div class="x-cols"><div class="x-col"><section class="x-blk x-id"><span class="x-av xl">${initial()}</span><div><h3>${esc(m.name)}</h3><p>${esc(m.mobile || m.email || "")} · ${esc(roleName())}</p>${m.demo ? xbadge(`${ic("shield")}Demo account`, "sun") : xbadge(`${ic("check")}Verified`, "ok")}</div></section>
+        ${xrows("Sign-in and security", [{ ic: "lock", t: kid() ? "4-digit PIN" : "6-digit PIN", s: "Your PIN signs you in. Nobody at Skilido can see it." }, { ic: "shield", t: sm ? "Student mode" : "This device", s: sm ? `Opened by ${esc(sm.name.split(" ")[0])}. Leaving needs their PIN.` : "Signed in here. Signing out also forgets this device." }])}
+        ${xrows("Account", [{ ic: "user", t: esc(roleName()), s: m.school ? esc(m.school) : m.stage ? esc(m.stage) : "Skilido One" }, ...(m.guardianName ? [{ ic: "heart", t: "Parent or guardian", s: esc(m.guardianName) }] : []), { ic: "award", t: `${ST.certificates.length} certificate${ST.certificates.length === 1 ? "" : "s"}`, s: "Kept with your account", href: ST.me.role === "student" || ST.me.role === "teacher" ? "#/p/growth" : "" }].map((r) => (r.href ? r : { ...r, href: undefined })))}
+        </div><div class="x-col">
+        ${xrows("", [...(m.demo && !sm ? [{ act: "switch", ic: "users", t: "Switch demo account", s: "Try another sample family, student or teacher" }] : []), sm ? { act: "signout", ic: "users", t: `Back to ${esc(sm.name.split(" ")[0])}`, s: "Asks for the parent’s PIN" } : { act: "signout", ic: "logout", c: "#C0362C", t: "Sign out", s: "You’ll need your PIN next time" }])}
+        </div></div>`;
+    },
+    old_home() {
       const first = ST.me.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "").split(" ")[0], done = allLessons().filter((l) => l.state === "done").length, resume = allLessons().find((l) => l.state === "started"), mine = ST.courses.filter((c) => c.mine);
       const due = ST.assignments.filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)), live = ST.sessions.find((x) => x.phase === "live"), next = ST.sessions.filter((x) => x.phase === "upcoming")[0], must = ST.courses.filter((c) => c.kind === "mandatory" && c.pct < 100);
       return `<section class="pt-hero"><div class="pt-hero-main"><img class="pt-hero-art" src="assets/generated/${kid() ? "student" : "educators"}-v1.webp" alt="" decoding="async"><p class="pt-hello">${kid() ? "Hi" : "Welcome"}, ${esc(first)}</p><h1 tabindex="-1">${done === 0 ? (kid() ? "Ready for your first lesson?" : "Let's start your training.") : resume ? "Pick up where you left off." : kid() ? "Great work. What's next?" : "Your development this term."}</h1>
@@ -100,8 +165,12 @@
       const grp = (title, sub, list) => (list.length ? `<section class="pt-sec">${head(title, sub)}<div class="pt-grid">${list.map(courseCard).join("")}</div></section>` : "");
       const banner = (t, sub, n) => `<section class="pt-banner"><div><h1 tabindex="-1">${t}</h1><p>${sub}</p></div><span class="pt-art xl">${spr(n)}</span></section>`;
       const go = allLessons().find((l) => l.state === "started"), strip = go ? `<a class="pt-cont" href="#/p/lesson/${go.id}" style="--c:${go.course.colour}"><span class="pt-art">${courseArt(go.course)}</span><span class="pt-lt"><small>Continue where you stopped · step ${go.position + 1}</small><b>${esc(go.title)}</b></span><span class="btn btn-acc btn-sm" style="--c:${go.course.colour}">${ic("play")}Continue</span></a>` : "";
-      if (kid()) return `${banner("Learn", "Stories, ventures and skills, one small step at a time.", 0)}${strip}${grp("Your level", `Made for ${gradeName(ST.me.grade)}.`, ST.courses.filter((c) => c.mine))}${grp("Other levels", "Look back or look ahead.", ST.courses.filter((c) => !c.mine))}`;
-      return `${banner("Ayati Academy", "Practical training for your classroom, with certificates.", 4)}${strip}${grp("Mandatory", "Required this term.", ST.courses.filter((c) => c.kind === "mandatory" && c.pct < 100))}${grp("Recommended", "Chosen for your goals and classroom.", ST.courses.filter((c) => c.kind !== "mandatory" && c.pct < 100))}${grp("Completed", "Certificates are in Growth.", ST.courses.filter((c) => c.pct === 100))}`;
+      const L = allLessons(), done = L.filter((l) => l.state === "done").length, pct = L.length ? Math.round(done / L.length * 100) : 0;
+      const sum = xstats([[`${pct}%`, kid() ? "Of all lessons" : "Of all training"], [done, kid() ? "Lessons done" : "Sessions done"], [ST.certificates.length, "Certificates"]]);
+      if (kid()) return `${banner("Learn", "Stories, ventures and skills, one small step at a time.", 0)}${sum}${strip}${grp("Your level", `Made for ${gradeName(ST.me.grade)}.`, ST.courses.filter((c) => c.mine))}${grp("Other levels", "Look back or look ahead.", ST.courses.filter((c) => !c.mine))}`;
+      return `${banner("Ayati Academy", "Practical training for your classroom, with certificates.", 4)}${sum}${strip}<div class="x-cols x-tight"><div class="x-col">${xrows("Your certificates", certRows(), "", { ic: "award", c: "#F59E0B", t: "No certificates yet", s: "Finish every session in a module to earn its certificate." })}${(() => { const n = ST.courses.filter((c) => c.pct < 100).sort((a, b) => b.pct - a.pct || a.total - a.done - (b.total - b.done))[0], nl = n && (n.lessons.find((l) => l.state === "started") || n.lessons.find((l) => l.state !== "done")); return n ? xblk(`Next certificate ${xbadge(`${n.total - n.done} to go`, "sun")}`, `${esc(n.title)} · ${n.done} of ${n.total} sessions done`, `${xbar(n.pct, n.colour)}${nl ? `<a class="x-mini" style="margin-top:12px" href="#/p/lesson/${nl.id}">${ic("play")}&nbsp;${esc(nl.title)}</a>` : ""}`) : ""; })()}</div><div class="x-col">${xrows("Progress by module", ST.courses.map((c) => ({ href: `#/p/course/${c.id}`, art: courseArt(c), c: c.colour, t: esc(c.title), s: `${c.done} of ${c.total} sessions${c.pct === 100 ? " · certificate earned" : ""}`, bar: c.pct })))}</div></div>
+        ${grp("Mandatory", "Required this term.", ST.courses.filter((c) => c.kind === "mandatory" && c.pct < 100))}${grp("Recommended", "Chosen for your goals and classroom.", ST.courses.filter((c) => c.kind !== "mandatory" && c.pct < 100))}${grp("Completed", "Certificates are in Progress.", ST.courses.filter((c) => c.pct === 100))}
+        ${xrows("", [{ href: "#/p/resources", ic: "folder", c: "#7C3AED", t: "Teaching resources", s: "Workshop recordings, handouts and session guides" }])}`;
     },
     course(id) {
       const c = ST.courses.find((x) => x.id === id); if (!c) return empty("book", "Course not found", "It may not be part of your account.", `<a class="btn btn-acc" href="#/p/learn">Back</a>`);
@@ -149,6 +218,18 @@
     },
     /* ----- parents ----- */
     parentHome() {
+      const kids = FAM || [];
+      if (!kids.length) return `${sr("Home")}${xblk("Add your child to begin", "Connect your child with the school slip, or register them directly. Each child gets their own 4-digit PIN.")}<div class="x-tiles"><a class="x-tile hero" href="#/p/addchild"><span class="x-ic">${ic("plus")}</span><span class="x-t"><b>Add a child</b><small>Class code + Student ID, or no school</small></span></a></div>`;
+      return `${sr("Home")}<div class="x-cols"><div class="x-col">
+        <div class="x-tiles">${kids.map((k) => `<button class="x-tile hero" data-act="smode" data-id="${k.id}" type="button"><span class="x-ic">${ic("lock")}</span><span class="x-t"><b>Hand the device to ${esc(k.first)}</b><small>Opens Student mode with ${esc(k.first)}’s own PIN</small></span></button>`).join("")}</div>
+        ${xstats([[kids.length, kids.length === 1 ? "Child" : "Children"], [kids.reduce((a, k) => a + k.lessonsDone, 0), "Lessons done"], [kids.reduce((a, k) => a + k.certificates, 0), "Certificates"]])}
+        ${kids.map((k) => { const c = k.courses[0]; return xblk(`${esc(k.first)} this week ${xbadge("Skilido One")}`, c ? `${esc(c.title)} · ${c.done} of ${c.total} lessons` : "No courses for this class yet.", c ? xbar(c.pct, c.colour) : ""); }).join("")}
+        </div><div class="x-col">
+        ${xrows("Needs you", kids.flatMap((k) => [...(k.tasksDue ? [{ href: "#/p/kids", ic: "checkbox", c: "#F59E0B", t: `${esc(k.first)} has ${k.tasksDue} task${k.tasksDue > 1 ? "s" : ""} to do`, s: "Help them hand it in on time" }] : []), ...(k.next ? [{ href: "#/p/kids", ic: "sparkle", c: kidColour(k), t: `${esc(k.first)}’s next lesson`, s: esc(k.next.title) }] : [])]), "", { ic: "check", c: "#16A34A", t: "Nothing needs you right now", s: "Tasks and next lessons for each child appear here." })}
+        <div class="x-tiles"><a class="x-tile" href="#/p/kids"><span class="x-ic">${ic("chart")}</span><span class="x-t"><b>Growth</b><small>Each child, one view</small></span></a><a class="x-tile" href="#/p/addchild"><span class="x-ic">${ic("plus")}</span><span class="x-t"><b>Add a child</b><small>Class code + Student ID</small></span></a><div class="x-tile off"><span class="x-ic">${ic("heart")}</span><span class="x-t"><b>Icons Club</b><small>Connects later</small></span></div><div class="x-tile off"><span class="x-ic">${ic("store")}</span><span class="x-t"><b>FLY Bazaar</b><small>Connects later</small></span></div></div>
+        </div></div>`;
+    },
+    kids() {
       const first = ST.me.name.split(" ")[0], kids = FAM || [];
       return `<section class="pt-hero pt-fam"><div class="pt-hero-main"><p class="pt-hello">Hi, ${esc(first)}</p><h1 tabindex="-1">${kids.length ? "Your family's learning" : "Add your child to begin"}</h1><p class="pt-sub">Hand the device over in Student mode. Each child opens with their own PIN, and leaving needs yours.</p></div>
         <div class="pt-hero-stats"><div><b>${kids.length}</b><small>${kids.length === 1 ? "Child" : "Children"}</small></div><div><b>${kids.reduce((a, k) => a + k.lessonsDone, 0)}</b><small>Lessons completed</small></div><div><b>${kids.reduce((a, k) => a + k.certificates, 0)}</b><small>Certificates</small></div></div></section>
@@ -268,13 +349,15 @@
   async function route() {
     if (!ST) return; const p = location.hash.replace(/^#\/p\/?/, "").split("/").filter(Boolean), view = p[0] || "home", sc = $("#screen"); if (!location.hash.startsWith("#/p")) { history.replaceState(null, "", "#/p/home"); }
     LP = view === "lesson" ? LP : null; $("#pt-sheet").hidden = true; const m = $(".me-menu"); if (m) m.hidden = true;
-    setNav(view === "course" || view === "lesson" ? "learn" : view === "task" ? "tasks" : view);
+    setNav(view === "course" || view === "lesson" || view === "resources" ? "learn" : view === "task" ? "tasks" : view);
     if (view === "lesson") return openLesson(p[1]);
     if (ST.me.role === "parent" && (!FAM || view === "home")) { const r = await api("GET", "/family"); if (r.ok) FAM = r.data.children; else if (!FAM) { sc.innerHTML = empty("users", "We couldn't load your family", esc(r.data.message || ""), `<button class=\"btn btn-acc\" data-act=\"retry\">Try again</button>`); return; } }
     if (ST.me.role === "admin" && !AD) { sc.innerHTML = `<div class="pt-load" aria-busy="true"><i></i><i></i><i></i></div>`; const r = await api("GET", "/admin/overview"); if (!r.ok) { sc.innerHTML = empty("shield", "We couldn't load the overview", esc(r.data.message || ""), `<button class="btn btn-acc" data-act="retry">Try again</button>`); return; } AD = r.data; }
-    const ok = ST.me.role === "parent" ? ["home", "addchild"] : ST.me.role === "admin" ? ["home", "review", "sessions", "people"] : ["home", "learn", "course", "tasks", "task", "live", "growth", ...(ST.me.role === "teacher" ? ["resources"] : [])];
-    sc.innerHTML = `<div class="pt-page">${ok.includes(view) ? V[view](p[1]) : empty("lock", "That page isn't part of your account", "", `<a class="btn btn-acc" href="#/p/home">Home</a>`)}</div>`;
-    document.title = `${(NAVS[ST.me.role].find((n) => n[0] === view) || [0, "Skilido"])[1]} · Skilido`; scrollTo({ top: 0, behavior: "instant" }); const h = $("h1", sc); if (h) h.focus({ preventScroll: true });
+    const ok = ST.me.role === "parent" ? ["home", "kids", "addchild", "me"] : ST.me.role === "admin" ? ["home", "review", "sessions", "people", "me"] : ["home", "learn", "course", "tasks", "task", "live", "growth", "me", ...(ST.me.role === "teacher" ? ["resources"] : [])];
+    hello();
+    sc.innerHTML = `<div class="pt-page x-page" data-view="${view}">${ok.includes(view) ? V[view](p[1]) : empty("lock", "That page isn't part of your account", "", `<a class="btn btn-acc" href="#/p/home">Home</a>`)}</div>`;
+    setTimeout(() => $$(".x-bar i", root).forEach((b) => b.classList.add("go")), 40);
+    document.title = `${(NAVS[ST.me.role].find((n) => n[0] === view) || [0, view === "me" ? "Profile" : "Skilido"])[1]} · Skilido`; scrollTo({ top: 0, behavior: "instant" }); const h = $("h1", sc); if (h) h.focus({ preventScroll: true });
     const ta = $("#pt-body"); if (ta) { let tm; const len = () => ($("#pt-len").textContent = `${ta.value.trim().length} characters`); len(); ta.addEventListener("input", () => { len(); $("#pt-saved").textContent = "Saving…"; clearTimeout(tm); tm = setTimeout(async () => { const r = await api("POST", "/assignment/draft", { id: ta.dataset.task, body: ta.value }); const a = ST.assignments.find((x) => x.id === ta.dataset.task); if (r.ok && a) { a.body = ta.value; a.savedAt = r.data.savedAt; if (a.status === "upcoming") a.status = "draft"; } if ($("#pt-saved")) $("#pt-saved").textContent = r.ok ? `Saved ${fmtTime(r.data.savedAt)}` : r.status === 409 ? "Already handed in" : "Not saved yet. We'll retry as you type."; }, 1200); }); }
   }
   function bind() {
