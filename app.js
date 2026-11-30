@@ -93,6 +93,7 @@
 
   function render(first = false) {
     if (inPortal) return;
+    if (ME && ME.learn && /^#\/p(\/|$)/.test(location.hash)) { enterPortal(location.hash); return; }
     const next = parse(), prev = cur;
     if (next.view === "login") {
       if (location.hash !== "#/login") history.replaceState(null, "", "#/login");
@@ -122,6 +123,9 @@
       if (!$(".shell")) { root.innerHTML = shellHTML(); bindShell(); }
       const screen = $("#screen");
       screen.innerHTML = personalise(next.view === "home" ? homeHTML() : next.view === "school" ? schoolHTML() : productHTML(next.p, next.tab));
+      if (ME.learn && (next.view === "home" || (next.view === "product" && ["learn", "ayati", "passport"].includes(next.p)))) { const t = ME.role === "teacher", first = screen.firstElementChild;
+        const strip = `<a class="x-hero sk-live rv" href="#/p/${t ? "learn" : next.p === "passport" ? "growth" : "learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${t ? "Your training, certificates and progress" : next.p === "passport" ? "Your saved skills and certificates" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
+        if (first) first.insertAdjacentHTML("afterend", strip); }
       next.view === "home" ? bindHome() : next.view === "product" && bindProduct(next.p, next.tab);
       setNav(navKey(next));
       document.title = next.view === "home" ? "Skilido" : next.view === "school" ? "My School · Skilido" : `${PRODUCTS[next.p].name} · Skilido`;
@@ -145,10 +149,26 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=114"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=117"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
-    try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start); const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; history.replaceState(null, "", "#/login"); render(true); }); if (!ok) inPortal = false; return ok; }
+    try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
+      const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
+      const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; if (ME && ME.learn) { ME = null; S = null; childIx = 0; } root.innerHTML = ""; history.replaceState(null, "", "#/login"); render(true); }, leave); if (!ok) inPortal = false; return ok; }
     catch { inPortal = false; toast("We couldn't open the learning portal. Please try again."); return false; }
+  }
+  /* After a Skilido One sign-in, open the full Skilido site (Home, My School, Learn, Ayati Academy, Skill Passport, LifeLab) for that person.
+     The designed pages keep their sample content; names, children and classes come from the account. Real lessons open from the site. */
+  async function siteFromLearn() {
+    let w = null; try { const P = await loadPortal(); w = await P.whoami(); } catch {}
+    if (!w) return false;
+    const m = w.me, gname = (g) => (g === -1 ? "LKG" : g === 0 ? "UKG" : g != null ? `Grade ${g}` : ""), self = { id: m.id || "me", name: m.name, kind: "fly", cls: [gname(m.grade), m.classCode && m.classCode !== "SKLDEM" ? m.classCode : ""].filter(Boolean).join(" ") || "Skilido", school: m.school || "Accord School" };
+    const children = m.role === "parent" ? (w.family || []).map((k) => ({ id: k.id, name: k.name, kind: "fly", cls: k.cls || k.gradeName || "", school: k.school || "Skilido" })) : m.role === "student" ? [self] : [{ ...DEMO_ME.person.children[0] }];
+    adopt({ ...DEMO_ME, learn: true, role: m.role, smode: !!w.smode, contact: m.mobile || m.email || "", person: { ...DEMO_ME.person, id: m.id || "me", name: m.name, children: children.length ? children : [{ ...DEMO_ME.person.children[0] }] } });
+    return true;
+  }
+  async function openSite(start) {
+    if (await siteFromLearn()) { const here = /^#\/(home|school|learn|ayati|passport|lifelab)(\/|$)/.test(location.hash) ? location.hash : null, r = ME.role === "admin" ? null : here || (ME.role === "teacher" ? "#/ayati" : "#/home"); if (!r) return enterPortal("#/p/home"); cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", r); render(true); return true; }
+    return enterPortal(start);
   }
   const hasPortalSession = () => { try { return !!(localStorage.getItem("skilido.lt") || sessionStorage.getItem("skilido.lt")); } catch { return false; } };
   async function fillDemos(role) {
@@ -190,12 +210,12 @@
     if (!S) return;
     const p = view.person, c = kid() || { name: p.name, cls: "" };
     if (childIx >= p.children.length) childIx = 0;
-    Object.assign(DEMO, { id: view.contact, name: p.name.split(" ")[0] || "there", full: p.name || "Skilido family", child: c.name.split(" ")[0], childFull: c.name, grade: c.cls || "", school: c.school || "", ctx: [c.name, c.cls, c.school].filter(Boolean).join(" · ") });
+    Object.assign(DEMO, { id: view.contact, name: p.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "").split(" ")[0] || "there", full: p.name || "Skilido family", child: c.name.split(" ")[0], childFull: c.name, grade: c.cls || "", school: c.school || "", ctx: [c.name, c.cls, c.school].filter(Boolean).join(" · ") });
   }
   // sample copy in the designed pages names the sample child; show the signed-in child's details instead
-  const personalise = (html) => !ME || ME.demo || !kid() ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
+  const personalise = (html) => !ME || (ME.demo && !ME.learn) || !kid() ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
   async function boot() {
-    if (hasPortalSession() && (await enterPortal())) return;
+    if (hasPortalSession()) { if (/^#\/p(\/|$)/.test(location.hash)) { const want = location.hash; if (await siteFromLearn()) { if (ME.role === "admin") return enterPortal(want); return enterPortal(want); } } else if (await openSite("#/p/home")) return; }
     const r = await api("GET", "/api/me");
     API.live = r.status !== 0;
     if (r.ok) adopt(r.data);
@@ -464,7 +484,7 @@
     $(".login").addEventListener("click", closePop);
     $(".login").addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
     // the website sign-in is the artifact's flow (door.js); the older identity flow stays behind ?backend=1
-    if (!BACKEND && window.SkilidoDoor) { F = null; return window.SkilidoDoor.mount($(".lcard"), { enter: (start) => enterPortal(start), toast }); }
+    if (!BACKEND && window.SkilidoDoor) { F = null; return window.SkilidoDoor.mount($(".lcard"), { enter: (start) => openSite(start), toast }); }
     $("#ob-back").addEventListener("click", () => DOORS.includes(F.step) ? show("demo", true) : show(F.step === "code" ? "contact" : F.step === "consent" ? "register" : F.view && F.view.stage === "path" ? "path" : "contact", true));
     // resume a half-finished sign-in instead of starting over
     F = { kids: [], consent: {}, view: ME && ME.stage !== "done" ? ME : null };
@@ -493,14 +513,15 @@
             </div>
             <button class="ibtn" data-toast="3 updates: Confidence moved to Level 4, a 3L video is waiting for review, and LifeLab step 3 is done." aria-label="Notifications">${ic("bell")}<i class="dot"></i></button>
             <div class="me">
-              <button class="me-btn" id="me" aria-haspopup="menu" aria-expanded="false" aria-label="Account: ${esc(DEMO.full)}"><span class="av">${esc(DEMO.name[0] || "S")}</span><span class="me-n"><b>${esc(DEMO.name)}</b><small>${esc([DEMO.child, DEMO.grade].filter(Boolean).join(" · "))}</small></span>${ic("down", "ic me-c")}</button>
+              <button class="me-btn" id="me" aria-haspopup="menu" aria-expanded="false" aria-label="Account: ${esc(DEMO.full)}"><span class="av">${esc(DEMO.name[0] || "S")}</span><span class="me-n"><b>${esc(DEMO.name)}</b><small>${esc(ME.role === "teacher" ? "Teacher · Ayati Academy" : [DEMO.child, DEMO.grade].filter(Boolean).join(" · ") + (ME.smode ? " · Student mode" : ""))}</small></span>${ic("down", "ic me-c")}</button>
               <div class="me-menu" role="menu" hidden>
                 <div class="me-h"><span class="av av-l">${esc(DEMO.name[0] || "S")}</span><span><b>${esc(DEMO.full)}</b><small>${esc(DEMO.id)}</small></span></div>
                 <p class="me-eco">${ic(p.ecosystem === "b2b" ? "library" : "heart")}${p.ecosystem === "b2b" ? "Partner-school family" : "Skilido family"}${p.reviews ? " · school check pending" : ""}</p>
                 ${p.children.length > 1 ? `<p class="me-lab">Viewing</p>${p.children.map((c, i) => `<button role="menuitemradio" aria-checked="${i === childIx}" class="me-kid" data-child="${i}"><span class="av">${esc(c.name[0])}</span><span><b>${esc(c.name)}</b><small>${esc([c.cls, c.school].filter(Boolean).join(" · "))}</small></span>${i === childIx ? ic("check") : ""}</button>`).join("")}` : `<p class="me-ctx">Viewing ${esc(DEMO.ctx)}</p>`}
                 <p class="me-links">${p.links.map((l) => `<span>${ic("check")}${SYS[l.sys][0]}</span>`).join("")}</p>
                 <button role="menuitem" data-addschool>${ic("plus")}Add a school child</button>
-                <button role="menuitem" id="signout">${ic("logout")}Sign out</button>
+                ${ME.learn ? `<a role="menuitem" class="me-live" href="#/p/${ME.role === "teacher" ? "learn" : "home"}">${ic("book")}${ME.role === "teacher" ? "My training and certificates" : "My lessons and progress"}</a>` : ""}
+                <button role="menuitem" id="signout">${ic("logout")}${ME.smode ? "Exit Student mode" : "Sign out"}</button>
               </div>
             </div>
           </div>
@@ -513,7 +534,7 @@
   function bindShell() {
     const b = $("#me"), m = $(".me-menu");
     b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) $("#signout").focus(); });
-    $("#signout").addEventListener("click", async () => { if (!ME.demo) { await api("POST", "/api/logout"); tokenSet(""); } try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
+    $("#signout").addEventListener("click", async () => { if (ME.learn) { const sm = ME.smode; try { const P = await loadPortal(); await P.logout(); } catch {} if (!sm && window.SkilidoDoor) window.SkilidoDoor.clearRemembered(); } else if (!ME.demo) { await api("POST", "/api/logout"); tokenSet(""); } try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
     $$("[data-child]", m).forEach((k) => k.addEventListener("click", () => { childIx = +k.dataset.child; adopt(ME); const e = PP[kid().id]; if (e && e.state === "ready") useSkills(e.data); $(".shell").remove(); cur = { view: null }; render(true); toast(`Now viewing ${DEMO.childFull}.`); }));
     // search popover, available on every page
     const sb = $("#sbtn"), sp = $("#spop"), q = $("#q"), box = $("#results");

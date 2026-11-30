@@ -9,7 +9,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const ic = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const store = { get() { try { return localStorage.getItem(TK) || sessionStorage.getItem(TK) || ""; } catch { return ""; } }, set(v, keep) { try { localStorage.setItem(TK, ""); sessionStorage.setItem(TK, ""); if (v) (keep ? localStorage : sessionStorage).setItem(TK, v); } catch {} } };
-  let ST = null, root = null, onExit = null, tick = null, toastT = null, bound = false;
+  let ST = null, root = null, onExit = null, onLeave = null, tick = null, toastT = null, bound = false;
 
   async function api(method, path, body) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
@@ -53,9 +53,9 @@
     const nav = NAVS[ST.me.role], unread = ST.notifications.filter((n) => !n.read).length, sm = smode();
     root.innerHTML = `<div class="shell pt px" data-role="${ST.me.role}${sm ? " smode" : ""}">
       <header class="x-top"><div class="x-in">
-        <div class="x-hrow"><a class="x-logo" href="#/p/home" aria-label="Skilido home"><img src="assets/brand/skilido-light.webp" alt="Skilido" width="104" height="31"></a><span class="x-sp"></span>
+        <div class="x-hrow"><a class="x-logo" href="${onLeave ? "#/home" : "#/p/home"}" aria-label="${onLeave ? "Back to the Skilido site" : "Skilido home"}"><img src="assets/brand/skilido-light.webp" alt="Skilido" width="104" height="31"></a><span class="x-sp"></span>
           <button class="x-pill" data-act="bell" aria-label="Notifications${unread ? `, ${unread} new` : ""}">${ic("bell")}${unread ? `<span class="x-cnt">${unread}</span>` : ""}</button>
-          ${sm ? `<button class="x-pill x-exit" data-act="signout">${ic("logout")}Exit</button>` : `<a class="x-pill x-me" href="#/p/me" data-nav="me"><span class="x-av">${initial()}</span><span class="x-me-n">${esc(firstName())}</span></a>`}</div>
+          ${onLeave ? `<a class="x-pill" href="#/home">${ic("back")}Skilido</a>` : ""}${sm ? `<button class="x-pill x-exit" data-act="signout">${ic("logout")}Exit</button>` : `<a class="x-pill x-me" href="#/p/me" data-nav="me"><span class="x-av">${initial()}</span><span class="x-me-n">${esc(firstName())}</span></a>`}</div>
         <div class="x-hello" id="x-hello"></div></div></header>
       <nav class="x-tabs pt-nav" aria-label="Main" style="--n:${nav.length}"><div class="x-tabs-in"><i class="x-ind" aria-hidden="true"></i>${nav.map(([k, l, i]) => `<a data-nav="${k}" href="#/p/${k}">${ic(i)}<span>${l}</span></a>`).join("")}</div></nav>
       <main id="screen" class="screen pt-screen x-screen" tabindex="-1"></main>
@@ -347,7 +347,9 @@
 
   /* ---------- routing ---------- */
   async function route() {
-    if (!ST) return; const p = location.hash.replace(/^#\/p\/?/, "").split("/").filter(Boolean), view = p[0] || "home", sc = $("#screen"); if (!location.hash.startsWith("#/p")) { history.replaceState(null, "", "#/p/home"); }
+    if (!ST) return;
+    if (onLeave && !/^#\/p(\/|$)/.test(location.hash)) { removeEventListener("hashchange", route); clearInterval(tick); LP = null; const f = onLeave; onLeave = null; return f(); }
+    const p = location.hash.replace(/^#\/p\/?/, "").split("/").filter(Boolean), view = p[0] || "home", sc = $("#screen"); if (!/^#\/p(\/|$)/.test(location.hash)) { history.replaceState(null, "", "#/p/home"); }
     LP = view === "lesson" ? LP : null; $("#pt-sheet").hidden = true; const m = $(".me-menu"); if (m) m.hidden = true;
     setNav(view === "course" || view === "lesson" || view === "resources" ? "learn" : view === "task" ? "tasks" : view);
     if (view === "lesson") return openLesson(p[1]);
@@ -379,6 +381,8 @@
     accounts: async () => { const r = await api("GET", "/demo/accounts"); return r.ok ? r.data.accounts : null; },
     async register(body) { const r = await api("POST", "/register", body); if (r.ok) { store.set(r.data.token, false); ST = r.data; } return r; },
     async login(email, password, keep) { const r = await api("POST", "/login", { email, password, keep }); if (r.ok) { store.set(r.data.token, keep); ST = r.data; } return r; },
-    async mount(el, done) { root = el; onExit = done; if (!ST && !(await refresh())) { store.set(""); return false; } shell(); bind(); if (!location.hash.startsWith("#/p")) history.replaceState(null, "", "#/p/home"); await route(); return true; },
+    async whoami() { if (!store.get()) return null; const r = await api("GET", "/state"); if (!r.ok) return null; ST = r.data; let family = null; if (ST.me.role === "parent") { const f = await api("GET", "/family"); family = f.ok ? f.data.children : []; FAM = family; } return { me: ST.me, family, smode: smode(), certificates: ST.certificates.length }; },
+    async logout() { await api("POST", "/logout"); store.set(""); ST = null; FAM = null; },
+    async mount(el, done, leave) { root = el; onExit = done; onLeave = leave || null; if (!ST && !(await refresh())) { store.set(""); return false; } shell(); bind(); if (!/^#\/p(\/|$)/.test(location.hash)) history.replaceState(null, "", "#/p/home"); await route(); return true; },
   };
 })();

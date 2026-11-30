@@ -340,3 +340,8 @@ a.x-tile:hover, button.x-tile:hover { transform: translateY(-1px); } a.x-tile:ac
   .x-hero .x-cta { width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .x-ind, .x-bar i, .x-hero, .x-tile, .x-tabs a .ic { transition: none; } }
+
+/* v115 · strip that opens the account's real lessons from the designed site pages */
+.sk-live { margin: 18px auto; max-width: 1120px; width: calc(100% - 2 * clamp(16px, 4vw, 32px)); }
+.sk-live .x-hero-art { display: grid; place-items: center; color: var(--c); } .sk-live .x-hero-art .ic { width: 34px; height: 34px; }
+.me-menu .me-live { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-weight: 600; color: var(--navy, #0A1048); text-decoration: none; } .me-menu .me-live:hover { background: rgba(10, 27, 77, .06); } .me-menu .me-live .ic { width: 18px; height: 18px; }
