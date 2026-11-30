@@ -1,0 +1,342 @@
+{
+ "ranAt": "2026-11-30T07:14:27.031Z",
+ "pass": 67,
+ "total": 67,
+ "results": [
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "verified, both accounts found, nothing linked yet",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "no private data before the accounts are proved",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "wrong FLY PIN refused",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "FLY PIN proves the account; both children appear without re-entry",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "Club PIN proves the Club account",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "weak PIN refused",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "setup done; B2B entitlements include My School",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "parent reads each linked child's school page",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "growth merges FLY skills with Club points, sources labelled",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "repeat read is a 304 from cache (no platform call)",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "platform switch needs no second login",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "hand-off link is single use",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "no duplicate platform accounts were created for an existing user",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "avatar saved to the account",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "avatar rejects anything but a listed colour and symbol",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "after sign-out the session is dead",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "returning: asks only for the Skilido PIN",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "locked session cannot read data",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "PIN unlock restores everything, no re-linking",
+   "pass": true
+  },
+  {
+   "group": "Existing on both platforms, two children (Neha)",
+   "name": "avatar follows the account to a new session",
+   "pass": true
+  },
+  {
+   "group": "Existing FLY user only (Ravi)",
+   "name": "one FLY account found",
+   "pass": true
+  },
+  {
+   "group": "Existing FLY user only (Ravi)",
+   "name": "Club membership is created for them, once",
+   "pass": true
+  },
+  {
+   "group": "Existing Icons Club user only (Meera) = B2C",
+   "name": "one Club account found",
+   "pass": true
+  },
+  {
+   "group": "Existing Icons Club user only (Meera) = B2C",
+   "name": "classified B2C, asked only for consent",
+   "pass": true
+  },
+  {
+   "group": "Existing Icons Club user only (Meera) = B2C",
+   "name": "child comes from the Club record, not typed again",
+   "pass": true
+  },
+  {
+   "group": "Existing Icons Club user only (Meera) = B2C",
+   "name": "FLY access added; My School hidden",
+   "pass": true
+  },
+  {
+   "group": "Existing Icons Club user only (Meera) = B2C",
+   "name": "My School blocked at the backend too",
+   "pass": true
+  },
+  {
+   "group": "New B2B parent (roster has their mobile)",
+   "name": "not found anywhere -> choose a path",
+   "pass": true
+  },
+  {
+   "group": "New B2B parent (roster has their mobile)",
+   "name": "class code + Student ID + verified mobile links the child",
+   "pass": true
+  },
+  {
+   "group": "New B2B parent (roster has their mobile)",
+   "name": "linking the same child again makes no duplicate",
+   "pass": true
+  },
+  {
+   "group": "New B2B parent (roster has their mobile)",
+   "name": "B2B with My School",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "registration without full consent refused",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "registered; name sanitised",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "retrying registration creates nothing twice",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "B2C: FLY + Club yes, My School no",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "school data refused for B2C",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "school has no parent mobile -> goes to school office, no student data returned",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "still no My School while pending",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "school office approves",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "same child, now verified B2B, My School on",
+   "pass": true
+  },
+  {
+   "group": "New B2C parent, then joins a partner school",
+   "name": "earlier B2C progress kept after the upgrade",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "right class code + Student ID, wrong mobile: refused, nothing disclosed",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "a wrong pair gets the identical answer (no probing)",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "guessing Student IDs locks out",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "start answer is the same for known and unknown numbers",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "wrong code refused",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "code is burned after 5 wrong tries",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "no session, no data",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "request without the CSRF token refused",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "cross-origin POST refused",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "half-finished account cannot reach data or hand-off",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "a parent cannot read another family's child",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "staging files and dotfiles are not served",
+   "pass": true
+  },
+  {
+   "group": "Wrong details and unauthorised access",
+   "name": "5 wrong Skilido PINs lock the account even for the right PIN",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "two Club accounts on one number are both listed",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "one proved, one skipped, both left untouched in the Club",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "teacher who is also a parent: three accounts found",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "one identity holds all three, child attached",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "email sign-in works; school linking asks for the registered mobile",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "second parent links to the same student",
+   "pass": true
+  },
+  {
+   "group": "Duplicate and conflicting accounts",
+   "name": "third guardian for one student refused (FLY's two-parent rule kept)",
+   "pass": true
+  },
+  {
+   "group": "Resilience",
+   "name": "incomplete registration resumes where it stopped",
+   "pass": true
+  },
+  {
+   "group": "Resilience",
+   "name": "malformed JSON answered cleanly",
+   "pass": true
+  },
+  {
+   "group": "Resilience",
+   "name": "oversized body refused",
+   "pass": true
+  },
+  {
+   "group": "Resilience",
+   "name": "expired session gets a clear signed-out answer",
+   "pass": true
+  },
+  {
+   "group": "Resilience",
+   "name": "audit trail recorded sign-ins, links, refusals",
+   "pass": true
+  },
+  {
+   "group": "Resilience",
+   "name": "audit holds no raw mobile numbers",
+   "pass": true
+  }
+ ]
+}

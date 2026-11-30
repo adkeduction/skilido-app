@@ -16,7 +16,9 @@
   const ic = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
   /* ================= demo account ================= */
-  const DEMO = { id: "demo@skilido.com", phone: "9848012345", pw: "Skilido@2026", name: "Neha", full: "Neha Sharma", child: "Aarav", ctx: "Aarav · Grade 5 · Accord School" };
+  const KEY = "skilido.one";
+  const DEMO_LOGIN = { id: "demo@skilido.com", phone: "9848012345", pw: "Skilido@2026" };
+  const DEMO = { id: "sample family", name: "Neha", full: "Neha Sharma", child: "Aarav", ctx: "Aarav · Grade 5 · Accord School" };
 
   /* ================= products and platforms ================= */
   const PRODUCTS = {
@@ -55,16 +57,11 @@
   const NAV = [["home", "Home", "home"], ["learn", "Learn", "book"], ["ayati", "Ayati", "cap"], ["passport", "Passport", "idcard"], ["lifelab", "LifeLab", "bulb"]];
 
   document.fonts?.ready.then(() => {
-    if (cur.view && cur.view !== "login") { setNav(cur.view === "home" ? "home" : cur.p, false); if (cur.view === "product") setTabs(cur.tab, false); }
+    if (cur.view && cur.view !== "login") { setNav(navKey(cur), false); if (cur.view === "product") setTabs(cur.tab, false); }
   });
 
   /* ================= session ================= */
-  const KEY = "skilido.one";
-  const session = {
-    get() { try { return JSON.parse(localStorage.getItem(KEY) || sessionStorage.getItem(KEY)); } catch { return null; } },
-    set(v, keep) { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); if (v) (keep ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(v)); } catch {} },
-  };
-  let S = session.get();
+  let S = null;   // set only after the identity service confirms the session
   let cur = { view: null };
   const done = new Set();   // home activities marked done (demo state)
 
@@ -86,9 +83,11 @@
   function parse() {
     if (!S) return { view: "login" };
     const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+    if (p[0] === "school") return can("mySchool") ? { view: "school" } : { view: "home", denied: true };
     if (PRODUCTS[p[0]]) { const tabs = PRODUCTS[p[0]].tabs.map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
     return { view: "home" };
   }
+  const navKey = (c) => (c.view === "product" ? c.p : c.view);
   const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
   addEventListener("hashchange", () => render());
 
@@ -104,7 +103,7 @@
       if (prev.tab === next.tab) return;
       // swap the section at once with a short fade (a view transition here stacked with the reveal and left a blank gap)
       const pane = $("#pane");
-      pane.innerHTML = paneHTML(next.p, next.tab);
+      pane.innerHTML = personalise(paneHTML(next.p, next.tab));
       setTabs(next.tab);
       const ln = $(".lnav"); if (ln && scrollY > ln.offsetTop) scrollTo({ top: ln.offsetTop, behavior: "instant" });
       enhance(pane);
@@ -121,10 +120,11 @@
       clearNames();
       if (!$(".shell")) { root.innerHTML = shellHTML(); bindShell(); }
       const screen = $("#screen");
-      screen.innerHTML = next.view === "home" ? homeHTML() : productHTML(next.p, next.tab);
-      next.view === "home" ? bindHome() : bindProduct(next.p, next.tab);
-      setNav(next.view === "home" ? "home" : next.p);
-      document.title = next.view === "home" ? "Skilido" : `${PRODUCTS[next.p].name} · Skilido`;
+      screen.innerHTML = personalise(next.view === "home" ? homeHTML() : next.view === "school" ? schoolHTML() : productHTML(next.p, next.tab));
+      next.view === "home" ? bindHome() : next.view === "product" && bindProduct(next.p, next.tab);
+      setNav(navKey(next));
+      document.title = next.view === "home" ? "Skilido" : next.view === "school" ? "My School · Skilido" : `${PRODUCTS[next.p].name} · Skilido`;
+      if (next.denied) { history.replaceState(null, "", "#/home"); toast("My School is available to verified partner-school families."); }
       if (opening) { const a = $(".phx-art"); if (a) a.style.viewTransitionName = "hero"; }
       if (closing) { const a = $(`[data-p="${prev.p}"] .pc-art`); if (a) { a.style.viewTransitionName = "hero"; a.closest("a").scrollIntoView({ block: "center" }); } }
       else scrollTo({ top: 0, behavior: "instant" });
@@ -135,26 +135,68 @@
     if (first) update(); else vt(update, opening ? "open" : closing ? "close" : "fade").then(clearNames);
   }
 
-  /* ================= LOGIN ================= */
+  /* ================= API client: one place for timeouts, retries, CSRF and session expiry ================= */
+  const API = { csrf: "", live: null };
+  async function api(method, path, body, tries = method === "GET" ? 2 : 1) {
+    for (let n = 0; n < tries; n++) {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+      try {
+        const r = await fetch(path, { method, credentials: "same-origin", signal: ctl.signal, headers: { ...(method === "POST" ? { "content-type": "application/json" } : {}), ...(API.csrf ? { "x-csrf": API.csrf } : {}) }, body: method === "POST" ? JSON.stringify(body || {}) : undefined });
+        const isJson = /json/.test(r.headers.get("content-type") || ""), j = isJson ? await r.json().catch(() => null) : null;
+        if (!isJson && r.status !== 304) return { ok: false, status: 0, data: { error: "no_service", message: "The sign-in service is not connected here." } };
+        const v = j && (j.csrf ? j : j.me); if (v && v.csrf) API.csrf = v.csrf;
+        if (r.status === 401 && j && j.error === "signed_out" && ME && ME.stage === "done" && !ME.demo) expired();
+        return { ok: r.ok, status: r.status, data: j };
+      } catch {
+        if (n + 1 < tries) { await new Promise((res) => setTimeout(res, 400)); continue; }
+        return { ok: false, status: 0, data: { error: "network", message: navigator.onLine === false ? "You're offline. Check your connection and try again." : "We couldn't reach Skilido. Please try again." } };
+      } finally { clearTimeout(timer); }
+    }
+  }
+  function expired() { ME = null; S = null; done.clear(); toast("Your session ended. Please sign in again."); go("#/login"); }
+
+  /* ================= who is signed in (comes from the server, never from the browser) ================= */
+  const DEMO_ME = { demo: true, stage: "done", contact: "demo", found: [], person: { id: "demo", name: "Neha Sharma", ecosystem: "b2b", children: [{ id: "d1", name: "Aarav Sharma", kind: "fly", cls: "Grade 5 A", school: "Accord School" }], links: [{ sys: "fly", role: "guardian" }, { sys: "club", role: "parent" }], reviews: 0 }, entitlements: { fly: true, club: true, passport: true, mySchool: true, flyScope: "school" } };
+  let ME = null, childIx = 0;
+  const kid = () => (ME && ME.person && ME.person.children[childIx]) || null;
+  const can = (k) => !!(ME && ME.entitlements && ME.entitlements[k]);
+  function adopt(view) {
+    ME = view; S = view && view.stage === "done" ? { user: view.person.id } : null;
+    if (!S) return;
+    const p = view.person, c = kid() || { name: p.name, cls: "" };
+    if (childIx >= p.children.length) childIx = 0;
+    Object.assign(DEMO, { id: view.contact, name: p.name.split(" ")[0] || "there", full: p.name || "Skilido family", child: c.name.split(" ")[0], childFull: c.name, grade: c.cls || "", school: c.school || "", ctx: [c.name, c.cls, c.school].filter(Boolean).join(" · ") });
+  }
+  // sample copy in the designed pages names the sample child; show the signed-in child's details instead
+  const personalise = (html) => !ME || ME.demo || !kid() ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
+  async function boot() {
+    const r = await api("GET", "/api/me");
+    API.live = r.status !== 0;
+    if (r.ok) adopt(r.data);
+    else if (!API.live) { try { if (localStorage.getItem(KEY) === "demo" || sessionStorage.getItem(KEY) === "demo") adopt(DEMO_ME); } catch {} }
+    if (!location.hash || (!S && location.hash !== "#/login")) history.replaceState(null, "", S ? "#/home" : "#/login");
+    render(true);
+  }
+
+  /* ================= SIGN-IN AND ONBOARDING (one flow for everyone) ================= */
+  const CONSENT_TEXT = [["guardian", "I am the parent or legal guardian of the child or children on this account."], ["learning", "My child may use Skilido, FLY and Icons Family Club for learning and activities."], ["supervision", "I understand teachers and Skilido staff supervise what children share."], ["data", "Skilido may link my verified accounts and show my child's progress to me."], ["withdraw", "I can see my child's activity and withdraw this consent at any time."]];
+  const TEST_PEOPLE = [["9000000101", "On FLY and the Club · two children", "FLY PIN 246810 · Club PIN 135790"], ["9000000102", "On FLY only", "FLY PIN 112233"], ["9000000103", "On the Club only", "Club PIN 445566"], ["9000000104", "New partner-school parent", "Slip: ACD5A · AC2001"], ["9000000105", "New direct family", "No school"], ["9000000106", "Wrong mobile for a slip", "Slip: ACD5A · AC2001 is refused"]];
+  const SYS = { fly: ["FLY", "rocket", "#F04E23"], club: ["Icons Family Club", "users", "#4F46E5"] };
+  let F = null;   // flow state while signing in
+
   function loginHTML() {
-    const orbit = [...P_ORDER.map((k) => PRODUCTS[k]), ...X_ORDER.map((k) => PLATFORMS[k])];
     return `
     <div class="login">
       <aside class="login-art">
         <svg class="la-arc" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="laGold" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FF9A2C" stop-opacity="0"/><stop offset=".25" stop-color="#FFB02C"/><stop offset=".6" stop-color="#FFF3C4"/><stop offset="1" stop-color="#FFC72C" stop-opacity=".35"/></linearGradient><linearGradient id="laVio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8E6BFF" stop-opacity="0"/><stop offset=".5" stop-color="#9D7BFF" stop-opacity=".7"/><stop offset="1" stop-color="#8E6BFF" stop-opacity="0"/></linearGradient></defs><path class="w" d="M-60 560C120 640 250 740 310 900C200 780 80 720 -60 700Z"/><path class="v" d="M-60 590C110 660 240 750 300 860" pathLength="100"/><path class="g" d="M240 900L1060 -40" pathLength="100"/><path class="l" d="M240 900L1060 -40" pathLength="100"/></svg>
         <img class="la-logo" src="assets/brand/skilido-light.webp" alt="Skilido" width="170" height="51">
-        <img class="la-hero" src="assets/hero/hero-portrait-long.webp" srcset="assets/hero/hero-portrait-long.webp 720w, assets/hero/hero-portrait-long@2x.webp 1029w" sizes="(min-width:1000px) 30vw, 60vw" alt="Satya Dev" width="720" height="1372">
+        <img class="la-hero" src="assets/hero/hero-portrait-long.webp" srcset="assets/hero/hero-portrait-long.webp 720w, assets/hero/hero-portrait-long@2x.webp 1029w" sizes="(min-width:1000px) 30vw, 60vw" alt="Satya Dev" width="720" height="1372" fetchpriority="high">
         <div class="la-copy">
           <h2>Don’t just prepare<br>your child for the future.<br><b>Prepare them to build it.<svg viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true"><path d="M6 12C90 3 210 2 294 5" pathLength="100"/></svg></b></h2>
           <p>A complete learning and entrepreneurship ecosystem for young creators, problem-solvers and future founders.</p>
-          <ul class="la-feats">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6.5a2.5 2.5 0 0 1 2.5 2.5V20a2 2 0 0 0-2-2H3zM21 5h-6.5A2.5 2.5 0 0 0 12 7.5V20a2 2 0 0 1 2-2h7zM6 9h3M6 12.5h3M15 9h3M15 12.5h3"/></svg><span>Build<br>Real Skills</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15l-3-3a22 22 0 0 1 2-4 12.9 12.9 0 0 1 11-6c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2zM9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5M15.5 8.5h.01"/></svg><span>Create<br>Real Solutions</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg><span>Launch<br>Real Ventures</span></li>
-          </ul>
         </div>
         <div class="la-who"><span class="tick" aria-hidden="true"></span><div class="who-in"><b>Satya Dev</b><span>Actor &amp; Entrepreneur</span><em>Satya Dev</em></div></div>
-        <img class="la-kids" src="assets/hero/hero-kids.webp" alt="Three students looking up and smiling" width="1430" height="722">
+        <img class="la-kids" src="assets/hero/hero-kids.webp" alt="Three students looking up and smiling" width="1430" height="722" decoding="async">
       </aside>
       <main class="login-main" id="screen">
         <nav class="sinav" aria-label="About Skilido">
@@ -164,92 +206,175 @@
           <button type="button" data-p="schools" aria-expanded="false">For Schools</button>
           <div class="sinav-pop" id="lnp" hidden></div>
         </nav>
-        <div class="lcard">
-          <img class="lc-logo" src="assets/brand/skilido-dark.webp" alt="Skilido" width="128" height="38">
-          <h1 tabindex="-1">Sign in</h1>
-          <p class="lc-sub">Use your Skilido account to continue.</p>
-          <form id="lf" novalidate>
-            <div class="fld">
-              <input id="lid" name="username" autocomplete="username" placeholder=" " aria-describedby="lid-err">
-              <label for="lid">Mobile number or email</label>
-            </div>
-            <span class="ferr" id="lid-err" role="alert"></span>
-            <div class="fld fld-pw">
-              <input id="lpw" name="password" type="password" autocomplete="current-password" placeholder=" " aria-describedby="lpw-err">
-              <label for="lpw">Password</label>
-              <button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">${ic("eye")}</button>
-            </div>
-            <span class="ferr" id="lpw-err" role="alert"></span>
-            <div class="lrow">
-              <label class="chk"><input type="checkbox" id="keep"><span class="box">${ic("check")}</span>Keep me signed in</label>
-              <button type="button" class="tlink" data-toast="In the live product this sends a reset link. For the demo, use the demo account below.">Forgot password?</button>
-            </div>
-            <button class="btn btn-primary btn-block" id="go" type="submit"><span>Sign in</span></button>
-          </form>
-          <div class="or"><span>or</span></div>
-          <button class="demo" id="demo" type="button">
-            <span class="demo-av">N</span>
-            <span class="demo-t"><b>Continue with the demo account</b><small>${DEMO.id} · ${DEMO.pw}</small></span>
-            ${ic("chev")}
-          </button>
-          <p class="fine">${ic("shield")}Demo environment. Your details stay in this browser and are never sent anywhere.</p>
+        <div class="lcard ob">
+          <div class="ob-top"><button type="button" class="ob-back" id="ob-back" aria-label="Back" hidden>${ic("back")}</button><img class="lc-logo" src="assets/brand/skilido-dark.webp" alt="Skilido" width="128" height="38"><span class="ob-step" id="ob-step" aria-live="polite"></span></div>
+          <div class="ob-prog" aria-hidden="true"><i id="ob-bar"></i></div>
+          <div class="ob-body" id="ob" aria-live="polite"></div>
         </div>
       </main>
     </div>`;
   }
+
+  const fld = (id, label, attrs = "", value = "") => `<div class="fld"><input id="${id}" placeholder=" " value="${esc(value)}" aria-describedby="${id}-err" ${attrs}><label for="${id}">${label}</label></div><span class="ferr" id="${id}-err" role="alert"></span>`;
+  const cta = (label, id = "ob-go") => `<button class="btn btn-primary btn-block" id="${id}" type="submit"><span>${label}</span></button>`;
+  const STEP_NO = { demo: 1, contact: 1, code: 2, unlock: 3, confirm: 3, path: 3, child: 3, register: 3, review: 3, consent: 4, pin: 5, done: 5 };
+
+  const OB = {
+    demo: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in</h1><p class="lc-sub">Use your Skilido account to continue.</p>
+      ${fld("lid", "Mobile number or email", 'name="username" autocomplete="username"')}
+      <div class="fld fld-pw"><input id="lpw" name="password" type="password" autocomplete="current-password" placeholder=" " aria-describedby="lpw-err"><label for="lpw">Password</label><button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">${ic("eye")}</button></div><span class="ferr" id="lpw-err" role="alert"></span>
+      <div class="lrow"><label class="chk"><input type="checkbox" id="keep"><span class="box">${ic("check")}</span>Keep me signed in</label><button type="button" class="tlink" data-toast="In the live product this sends a reset link. For the demo, use the demo account below.">Forgot password?</button></div>
+      <button class="btn btn-primary btn-block" id="ob-go" type="submit"><span>Sign in</span></button></form>
+      <div class="or"><span>or</span></div>
+      <button class="demo" id="demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Continue with the demo account</b><small>${DEMO_LOGIN.id} · ${DEMO_LOGIN.pw}</small></span>${ic("chev")}</button>
+      <p class="fine">${ic("shield")}Demo environment. Your details stay in this browser and are never sent anywhere.</p>`,
+    contact: () => `<form id="obf" novalidate><h1 tabindex="-1">Sign in to Skilido</h1><p class="lc-sub">One account for Skilido, FLY and Icons Family Club. Enter your mobile number or email and we'll send a code.</p>
+      ${fld("ob-contact", "Mobile number or email", 'autocomplete="username" inputmode="email" autocapitalize="none"', F.contact || "")}
+      <label class="chk"><input type="checkbox" id="ob-keep" ${F.keep ? "checked" : ""}><span class="box">${ic("check")}</span>Keep me signed in on this device</label>
+      ${cta("Send my code")}</form>
+      ${API.live === false ? `<div class="ob-note">${ic("shield")}<span>The sign-in service is not connected on this preview. You can still look around with sample data.</span></div><button class="demo" id="ob-demo" type="button"><span class="demo-av">N</span><span class="demo-t"><b>Open the sample family</b><small>Sample data only. Nothing is sent anywhere.</small></span>${ic("chev")}</button>`
+        : location.hostname === "localhost" || location.hostname === "127.0.0.1" ? `<details class="ob-test"><summary>Staging test people ${ic("down")}</summary><ul>${TEST_PEOPLE.map(([m, t, h]) => `<li><button type="button" data-fill="${m}"><b>${t}</b><small>${m} · ${h}</small></button></li>`).join("")}</ul></details>` : ""}
+      <p class="fine">${ic("shield")}We never show whether a number is registered until you have proved it is yours.</p>`,
+    code: () => `<form id="obf" novalidate><h1 tabindex="-1">Enter the 6-digit code</h1><p class="lc-sub">Sent to ${esc(F.sentTo || F.contact)}. It works for 10 minutes.</p>
+      ${fld("ob-code", "6-digit code", 'autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]*" class="ob-digits"')}
+      ${cta("Verify")}<div class="ob-row"><button type="button" class="tlink" id="ob-resend">Send a new code</button>${location.hostname === "localhost" || location.hostname === "127.0.0.1" ? `<button type="button" class="tlink" id="ob-peek">Use the staging code</button>` : ""}</div></form>`,
+    unlock: () => `<form id="obf" novalidate><h1 tabindex="-1">Welcome back</h1><p class="lc-sub">Enter your 6-digit Skilido PIN to open your account.</p>
+      ${fld("ob-pin", "Skilido PIN", 'type="password" autocomplete="current-password" inputmode="numeric" maxlength="6" class="ob-digits"')}${cta("Unlock")}</form>`,
+    confirm: () => { const f = F.view.found.find((x) => x.state === "ask"), [nm, icn, c] = SYS[f.sys], rest = F.view.found.filter((x) => x.state === "ask").length - 1;
+      return `<form id="obf" novalidate data-i="${f.i}"><h1 tabindex="-1">We found your ${nm} account</h1><p class="lc-sub">Enter that account's existing PIN once. This proves it is yours, so it can be linked safely.</p>
+      <div class="ob-acc" style="--c:${c}"><span class="gi gi-sm">${ic(icn)}</span><span><b>${nm}</b><small>${esc(f.label)}</small></span></div>
+      ${F.view.found.filter((x) => x.state === "linked").map((x) => `<p class="ob-ok">${ic("check")}${SYS[x.sys][0]} linked</p>`).join("")}
+      ${fld("ob-pin", `Your ${nm} PIN`, 'type="password" autocomplete="off" inputmode="numeric" maxlength="6" class="ob-digits"')}${cta("Link this account")}
+      <div class="ob-row"><button type="button" class="tlink" id="ob-skip">This isn't mine</button>${rest ? `<span class="ob-more">${rest} more to check</span>` : ""}</div></form>`; },
+    path: () => `<div><h1 tabindex="-1">How will you use Skilido?</h1><p class="lc-sub">This decides what we ask next. You can add a school later.</p>
+      <div class="ob-choices"><button type="button" class="ob-choice" data-go="child" style="--c:#2563EB"><span class="gi gi-sm">${ic("library")}</span><span><b>My child's school uses Skilido</b><small>I have the class code and Student ID from the school.</small></span>${ic("chev")}</button>
+      <button type="button" class="ob-choice" data-go="register" style="--c:#16A34A"><span class="gi gi-sm">${ic("heart")}</span><span><b>We're joining as a family</b><small>No partner school. Start with FLY, the Club and a Skill Passport.</small></span>${ic("chev")}</button></div></div>`,
+    child: () => `<form id="obf" novalidate><h1 tabindex="-1">Find your child at school</h1><p class="lc-sub">Use the slip from your school. We check it against the parent mobile number the school has on record.</p>
+      ${F.view.person && F.view.person.name ? "" : fld("ob-name", "Your full name", 'autocomplete="name"', F.name || "")}
+      ${fld("ob-class", "Class code", 'autocomplete="off" autocapitalize="characters" maxlength="8"')}${fld("ob-sid", "Student ID", 'autocomplete="off" autocapitalize="characters" maxlength="12"')}${cta("Verify with the school record")}</form>`,
+    review: () => `<div><h1 tabindex="-1">The school office will confirm you</h1><p class="lc-sub">The school has no parent mobile on record for that slip, so we can't confirm you automatically. Nothing about the student is shown until the school approves.</p>
+      <div class="ob-note">${ic("clock")}<span>You'll see My School here as soon as it is approved. Until then you can start as a family.</span></div>
+      <button type="button" class="btn btn-primary btn-block" data-go="register"><span>Continue as a family for now</span></button></div>`,
+    register: () => `<form id="obf" novalidate><h1 tabindex="-1">Tell us about your family</h1><p class="lc-sub">Only what's needed to set up learning for each child.</p>
+      ${fld("ob-name", "Your full name", 'autocomplete="name"', F.name || "")}
+      <div id="ob-kids">${(F.kids.length ? F.kids : [{ name: "", grade: "" }]).map(kidRow).join("")}</div>
+      <button type="button" class="tlink" id="ob-addkid">${ic("plus")}Add another child</button><span class="ferr" id="ob-kids-err" role="alert"></span>${cta("Continue")}</form>`,
+    consent: () => `<form id="obf" novalidate><h1 tabindex="-1">Parental consent</h1><p class="lc-sub">Children's accounts need a parent's agreement. Please read and tick each line.</p>
+      <div class="ob-cons">${CONSENT_TEXT.map(([k, t]) => `<label class="chk ob-con"><input type="checkbox" data-con="${k}" ${F.consent[k] ? "checked" : ""}><span class="box">${ic("check")}</span><span>${t}</span></label>`).join("")}</div>
+      <span class="ferr" id="ob-con-err" role="alert"></span>${cta("I agree")}</form>`,
+    pin: () => `<form id="obf" novalidate><h1 tabindex="-1">Choose your Skilido PIN</h1><p class="lc-sub">Six digits. Next time you'll only need this PIN on this device.</p>
+      ${F.view.person ? `<ul class="ob-sum">${F.view.person.children.map((c) => `<li>${ic("check")}<span><b>${esc(c.name)}</b>${c.cls ? ` · ${esc(c.cls)}` : ""}${c.school ? ` · ${esc(c.school)}` : ""}</span></li>`).join("")}${F.view.person.links.map((l) => `<li>${ic("check")}<span>${SYS[l.sys][0]} ${l.how === "created" ? "ready" : "linked"}</span></li>`).join("")}</ul>` : ""}
+      ${fld("ob-pin", "New 6-digit PIN", 'type="password" autocomplete="new-password" inputmode="numeric" maxlength="6" class="ob-digits"')}${fld("ob-pin2", "Type it again", 'type="password" autocomplete="new-password" inputmode="numeric" maxlength="6" class="ob-digits"')}${cta("Finish")}</form>`,
+  };
+  const kidRow = (k, i) => `<div class="ob-kid" data-kid><div class="fld"><input placeholder=" " value="${esc(k.name || "")}" aria-label="Child ${i + 1} first name" data-kn autocomplete="off"><label>Child's first name</label></div><div class="fld fld-sel"><select aria-label="Grade" data-kg><option value="">Grade</option>${Array.from({ length: 12 }, (_, g) => `<option ${+k.grade === g + 1 ? "selected" : ""}>${g + 1}</option>`).join("")}</select></div>${i ? `<button type="button" class="ob-x" data-rm aria-label="Remove child">${ic("x")}</button>` : ""}</div>`;
+
+  function show(step, back) {
+    F.step = step; const box = $("#ob"); if (!box) return;
+    const paint = () => { box.innerHTML = OB[step](); box.dataset.step = step; $("#ob-back").hidden = !["code", "child", "register", "review"].includes(step) && !(step === "consent" && F.pending); $("#ob-step").textContent = step === "demo" ? "" : `Step ${STEP_NO[step]} of 5`; $(".ob-prog").hidden = step === "demo"; $("#ob-bar").style.transform = `scaleX(${STEP_NO[step] / 5})`; bindStep(step); const h = $("h1", box); if (h) h.focus({ preventScroll: true }); };
+    if (!box.firstChild || reduce.matches) return paint();
+    box.classList.add(back ? "ob-out-b" : "ob-out"); setTimeout(() => { box.classList.remove("ob-out", "ob-out-b"); paint(); box.classList.add(back ? "ob-in-b" : "ob-in"); setTimeout(() => box.classList.remove("ob-in", "ob-in-b"), 260); }, 130);
+  }
+  const fail = (id, msg) => { const el = $("#" + id), e = $(`#${id}-err`); if (e) e.textContent = msg || ""; if (el) { el.closest(".fld").classList.toggle("bad", !!msg); if (msg) { shake(el.closest(".fld")); el.focus(); } } };
+  const busy = (on) => { const b = $("#ob-go"); if (b) { b.classList.toggle("busy", on); b.disabled = on; } };
+  function advance(view) {   // the server decides the next step; the browser only draws it
+    F.view = view;
+    if (view.stage === "done") { adopt(view); F = null; try { sessionStorage.removeItem(KEY); } catch {} toast(`Welcome${ME.person.name ? ", " + ME.person.name.split(" ")[0] : ""}. You're signed in.`); go("#/home"); return; }
+    show(view.stage === "path" && F.wantChild ? "child" : view.stage);
+  }
+  async function submit(path, body, field) {
+    busy(true); const r = await api("POST", path, body); busy(false);
+    if (r.ok) return r;
+    if (r.status === 401 && r.data && r.data.error === "signed_out") { F = { kids: [], consent: {} }; show("contact", true); toast("That took a while, so the code expired. Please start again."); return null; }
+    fail(field, (r.data && r.data.message) || "Something went wrong. Please try again."); if (!$("#" + field)) toast((r.data && r.data.message) || "Something went wrong. Please try again.");
+    return null;
+  }
+  function bindStep(step) {
+    const f = $("#obf"), box = $("#ob");
+    $$("input", box).forEach((i) => i.addEventListener("input", () => { if (i.id) fail(i.id, ""); if (i.classList.contains("ob-digits")) i.value = i.value.replace(/\D/g, ""); }));
+    $$("[data-go]", box).forEach((b) => b.addEventListener("click", () => { F.wantChild = b.dataset.go === "child"; show(b.dataset.go); }));
+    if (step === "demo") {
+      const id = $("#lid"), pw = $("#lpw");
+      const remember = (keep) => { try { localStorage.setItem(KEY, ""); sessionStorage.setItem(KEY, ""); (keep ? localStorage : sessionStorage).setItem(KEY, "demo"); } catch {} };
+      const enter = () => { busy(true); setTimeout(() => { remember($("#keep").checked); adopt(DEMO_ME); F = null; go("#/home"); }, reduce.matches ? 0 : 500); };
+      pw.addEventListener("input", () => fail("lpw", ""));
+      $("#eye").addEventListener("click", (e) => { const on = pw.type === "password"; pw.type = on ? "text" : "password"; e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.setAttribute("aria-label", on ? "Hide password" : "Show password"); e.currentTarget.innerHTML = ic(on ? "eyeoff" : "eye"); });
+      f.addEventListener("submit", (e) => { e.preventDefault(); const v = id.value.trim(), d = v.replace(/\D/g, "");
+        if (!v) return fail("lid", "Enter your mobile number or email.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && !(d.length === 10 || d.length === 12)) return fail("lid", "That doesn't look like a 10-digit mobile number or an email address.");
+        if (!pw.value) return fail("lpw", "Enter your password.");
+        if (!((v.toLowerCase() === DEMO_LOGIN.id || d.endsWith(DEMO_LOGIN.phone)) && pw.value === DEMO_LOGIN.pw)) return fail("lpw", `Those details don't match a demo account. Use ${DEMO_LOGIN.id} with ${DEMO_LOGIN.pw}.`);
+        enter(); });
+      $("#demo").addEventListener("click", async () => { $("#demo").disabled = true; const type = async (el, text) => { el.focus(); el.value = ""; for (const ch of text) { el.value += ch; await new Promise((r) => setTimeout(r, reduce.matches ? 0 : 22)); } };
+        await type(id, DEMO_LOGIN.id); await type(pw, DEMO_LOGIN.pw); enter(); });
+    }
+    if (step === "contact") {
+      $$("[data-fill]", box).forEach((b) => b.addEventListener("click", () => { $("#ob-contact").value = b.dataset.fill; fail("ob-contact", ""); $("#ob-contact").focus(); }));
+      const d = $("#ob-demo"); if (d) d.addEventListener("click", () => { try { sessionStorage.setItem(KEY, "demo"); } catch {} adopt(DEMO_ME); F = null; go("#/home"); });
+      f.addEventListener("submit", async (e) => { e.preventDefault(); const v = $("#ob-contact").value.trim(), d = v.replace(/[\s-]/g, "").replace(/^\+?91(?=[6-9]\d{9}$)/, "");
+        if (!v) return fail("ob-contact", "Enter your mobile number or email.");
+        if (!/^[6-9]\d{9}$/.test(d) && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) return fail("ob-contact", "That doesn't look like a 10-digit mobile number or an email address.");
+        if (API.live === false) return fail("ob-contact", "Sign-in isn't connected on this preview. Open the sample family below.");
+        F.contact = v; F.keep = $("#ob-keep").checked; const r = await submit("/api/id/start", { contact: v }, "ob-contact"); if (r) { F.sentTo = r.data.sentTo; show("code"); } });
+    }
+    if (step === "code") {
+      const send = async () => { const r = await submit("/api/id/verify", { contact: F.contact, code: $("#ob-code").value, keep: F.keep }, "ob-code"); if (r) advance(r.data); };
+      f.addEventListener("submit", (e) => { e.preventDefault(); if (!/^\d{6}$/.test($("#ob-code").value)) return fail("ob-code", "Enter all six digits."); send(); });
+      $("#ob-code").addEventListener("input", (e) => { if (e.target.value.length === 6) send(); });
+      $("#ob-resend").addEventListener("click", async () => { const r = await api("POST", "/api/id/start", { contact: F.contact }); toast(r.ok ? "A new code is on its way." : r.data.message); });
+      const pk = $("#ob-peek"); if (pk) pk.addEventListener("click", async () => { const r = await api("GET", `/staging/outbox?contact=${encodeURIComponent(F.contact)}`); if (r.ok && r.data.code) { $("#ob-code").value = r.data.code; send(); } else toast("No code waiting. Send a new one."); });
+    }
+    if (step === "unlock") f.addEventListener("submit", async (e) => { e.preventDefault(); if (!/^\d{6}$/.test($("#ob-pin").value)) return fail("ob-pin", "Your PIN has six digits."); const r = await submit("/api/id/unlock", { pin: $("#ob-pin").value }, "ob-pin"); if (r) advance(r.data); });
+    if (step === "confirm") {
+      f.addEventListener("submit", async (e) => { e.preventDefault(); if (!/^\d{4,6}$/.test($("#ob-pin").value)) return fail("ob-pin", "Enter that account's PIN."); const r = await submit("/api/id/link", { i: +f.dataset.i, pin: $("#ob-pin").value }, "ob-pin"); if (r) advance(r.data); });
+      $("#ob-skip").addEventListener("click", async () => { const r = await submit("/api/id/link", { i: +f.dataset.i, skip: true }, "ob-pin"); if (r) advance(r.data); });
+    }
+    if (step === "child") f.addEventListener("submit", async (e) => { e.preventDefault(); const n = $("#ob-name"), c = $("#ob-class").value.trim(), s = $("#ob-sid").value.trim();
+      if (n && n.value.trim().length < 2) return fail("ob-name", "Enter your full name."); if (n) F.name = n.value.trim();
+      if (!/^[A-Za-z0-9]{4,8}$/.test(c)) return fail("ob-class", "The class code is on the school slip, for example ACD5A."); if (!/^[A-Za-z0-9]{4,12}$/.test(s)) return fail("ob-sid", "The Student ID is on the school slip.");
+      const r = await submit("/api/id/child", { classCode: c, studentId: s, name: F.name }, "ob-sid"); if (!r) return;
+      if (r.status === 202) { F.view = r.data.me; F.wantChild = false; return show("review"); }
+      toast(`${r.data.child.name} · ${r.data.child.cls} is linked.`); F.wantChild = false; advance(r.data.me); });
+    if (step === "register") {
+      const read = () => $$("[data-kid]", box).map((row) => ({ name: $("[data-kn]", row).value.trim(), grade: $("[data-kg]", row).value }));
+      $("#ob-addkid").addEventListener("click", () => { F.kids = read(); F.name = $("#ob-name").value; if (F.kids.length < 4) F.kids.push({ name: "", grade: "" }); show("register"); });
+      $$("[data-rm]", box).forEach((b, i) => b.addEventListener("click", () => { F.kids = read(); F.name = $("#ob-name").value; F.kids.splice(i + 1, 1); show("register"); }));
+      f.addEventListener("submit", (e) => { e.preventDefault(); F.name = $("#ob-name").value.trim(); F.kids = read();
+        if (F.name.length < 2) return fail("ob-name", "Enter your full name.");
+        if (F.kids.some((k) => k.name.length < 2 || !k.grade)) { $("#ob-kids-err").textContent = "Add each child's first name and grade."; return; }
+        F.pending = "register"; show("consent"); });
+    }
+    if (step === "consent") f.addEventListener("submit", async (e) => { e.preventDefault(); $$("[data-con]", box).forEach((c) => (F.consent[c.dataset.con] = c.checked));
+      if (!CONSENT_TEXT.every(([k]) => F.consent[k])) { $("#ob-con-err").textContent = "Please tick every line to continue."; return; }
+      const consent = { version: F.view.consentVersion || "skilido-family-2026-11", items: F.consent };
+      const r = F.pending === "register" ? await submit("/api/id/register", { name: F.name, children: F.kids, consent }, "ob-con") : await submit("/api/id/consent", consent, "ob-con");
+      if (r) { F.pending = null; advance(r.data); } });
+    if (step === "pin") f.addEventListener("submit", async (e) => { e.preventDefault(); const a = $("#ob-pin").value, b = $("#ob-pin2").value;
+      if (!/^\d{6}$/.test(a)) return fail("ob-pin", "Use exactly six digits."); if (a !== b) return fail("ob-pin2", "The two PINs don't match.");
+      const r = await submit("/api/id/pin", { pin: a }, "ob-pin"); if (r) advance(r.data); });
+  }
   function bindLogin() {
-    const f = $("#lf"), id = $("#lid"), pw = $("#lpw"), btn = $("#go");
-    // top links: short panels about Skilido, the ecosystem and schools
     const pop = $("#lnp"), tabs = [...document.querySelectorAll(".sinav [data-p]")];
     const INFO = {
       about: `<h3>About Skilido</h3><p>Skilido is a learning and entrepreneurship ecosystem for school children. They build real skills, solve real problems and launch real ventures, with their parents and teachers alongside.</p>`,
       eco: `<h3>Our ecosystem</h3><ul>${P_ORDER.map((k) => `<li><b>${PRODUCTS[k].name}</b><span>${PRODUCTS[k].sub}</span></li>`).join("")}${X_ORDER.map((k) => `<li><a href="${PLATFORMS[k].url}" target="_blank" rel="noopener"><b>${PLATFORMS[k].name}</b><span>${PLATFORMS[k].sub}</span></a></li>`).join("")}</ul>`,
-      schools: `<h3>For schools</h3><p>Schools bring Skilido to their students with FLY for young founders, teacher training through Ayati Academy, and a school page in the Family Club. Sign in with your school account to manage them.</p>`,
+      schools: `<h3>For schools</h3><p>Partner schools bring Skilido to their students with FLY for young founders, teacher training through Ayati Academy, and a school page for families. Parents sign in with the mobile number the school has on record.</p>`,
     };
     const closePop = () => { pop.hidden = true; tabs.forEach((t) => t.setAttribute("aria-expanded", "false")); };
     tabs.forEach((t) => t.addEventListener("click", (e) => { e.stopPropagation(); const open = !pop.hidden && pop.dataset.k === t.dataset.p; closePop(); if (open) return; pop.dataset.k = t.dataset.p; pop.innerHTML = INFO[t.dataset.p]; pop.hidden = false; t.setAttribute("aria-expanded", "true"); }));
     pop.addEventListener("click", (e) => e.stopPropagation());
     $(".login").addEventListener("click", closePop);
     $(".login").addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
-    const err = (el, box, msg) => { $(box).textContent = msg; el.closest(".fld").classList.toggle("bad", !!msg); if (msg) shake(el.closest(".fld")); };
-    id.addEventListener("input", () => err(id, "#lid-err", ""));
-    pw.addEventListener("input", () => err(pw, "#lpw-err", ""));
-    $("#eye").addEventListener("click", (e) => {
-      const show = pw.type === "password"; pw.type = show ? "text" : "password";
-      e.currentTarget.setAttribute("aria-pressed", show); e.currentTarget.setAttribute("aria-label", show ? "Hide password" : "Show password");
-      e.currentTarget.innerHTML = ic(show ? "eyeoff" : "eye");
-    });
-    const valid = () => {
-      const v = id.value.trim(), digits = v.replace(/\D/g, "");
-      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), isPhone = /^(\+?91)?\d{10}$/.test(v.replace(/[\s-]/g, "")) && (digits.length === 10 || digits.length === 12);
-      let ok = true;
-      if (!v) { err(id, "#lid-err", "Enter your mobile number or email."); ok = false; }
-      else if (!isEmail && !isPhone) { err(id, "#lid-err", "That doesn't look like a 10-digit mobile number or an email address."); ok = false; }
-      if (!pw.value) { err(pw, "#lpw-err", "Enter your password."); ok = ok && false; ok = false; }
-      if (!ok) return false;
-      const isDemo = (v.toLowerCase() === DEMO.id || digits.endsWith(DEMO.phone)) && pw.value === DEMO.pw;
-      if (!isDemo) { err(pw, "#lpw-err", `Those details don't match a demo account. Use ${DEMO.id} with ${DEMO.pw}.`); return false; }
-      return true;
-    };
-    const signIn = () => {
-      btn.classList.add("busy"); btn.disabled = true;
-      setTimeout(() => { S = { user: DEMO.id }; session.set(S, $("#keep").checked); go("#/home"); }, reduce.matches ? 0 : 700);
-    };
-    f.addEventListener("submit", (e) => { e.preventDefault(); if (valid()) signIn(); });
-    // demo: type the credentials in, then sign in
-    $("#demo").addEventListener("click", async () => {
-      $("#demo").disabled = true;
-      const type = async (el, text) => { el.focus(); el.value = ""; for (const ch of text) { el.value += ch; await new Promise((r) => setTimeout(r, reduce.matches ? 0 : 22)); } };
-      await type(id, DEMO.id); await type(pw, DEMO.pw);
-      id.dispatchEvent(new Event("input")); pw.dispatchEvent(new Event("input"));
-      signIn();
-    });
+    $("#ob-back").addEventListener("click", () => show(F.step === "code" ? "contact" : F.step === "consent" ? "register" : F.view && F.view.stage === "path" ? "path" : "contact", true));
+    // resume a half-finished sign-in instead of starting over
+    F = { kids: [], consent: {}, view: ME && ME.stage !== "done" ? ME : null };
+    if (F.view) show(F.view.stage); else show(API.live === false ? "demo" : "contact");
   }
   function shake(el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
 
   /* ================= SHELL ================= */
   function shellHTML() {
-    const link = (cls) => NAV.map(([k, l, i]) => `<a class="${cls}" data-nav="${k}" href="#/${k === "home" ? "home" : k}">${ic(i)}<span>${k === "ayati" && cls === "gl" ? "Ayati Academy" : k === "passport" && cls === "gl" ? "Skill Passport" : l}</span></a>`).join("");
+    const items = can("mySchool") ? [NAV[0], ["school", "My School", "library"], ...NAV.slice(1)] : NAV, p = ME.person;
+    const link = (cls) => items.map(([k, l, i]) => `<a class="${cls}" data-nav="${k}" href="#/${k === "home" ? "home" : k}">${ic(i)}<span>${k === "ayati" && cls === "gl" ? "Ayati Academy" : k === "passport" && cls === "gl" ? "Skill Passport" : l}</span></a>`).join("");
     return `
     <div class="shell">
       <header class="gbar">
@@ -267,10 +392,13 @@
             </div>
             <button class="ibtn" data-toast="3 updates: Confidence moved to Level 4, a 3L video is waiting for review, and LifeLab step 3 is done." aria-label="Notifications">${ic("bell")}<i class="dot"></i></button>
             <div class="me">
-              <button class="me-btn" id="me" aria-haspopup="menu" aria-expanded="false" aria-label="Account: ${DEMO.full}"><span class="av">N</span><span class="me-n"><b>${DEMO.name}</b><small>${DEMO.child} · Grade 5</small></span>${ic("down", "ic me-c")}</button>
+              <button class="me-btn" id="me" aria-haspopup="menu" aria-expanded="false" aria-label="Account: ${esc(DEMO.full)}"><span class="av">${esc(DEMO.name[0] || "S")}</span><span class="me-n"><b>${esc(DEMO.name)}</b><small>${esc([DEMO.child, DEMO.grade].filter(Boolean).join(" · "))}</small></span>${ic("down", "ic me-c")}</button>
               <div class="me-menu" role="menu" hidden>
-                <div class="me-h"><span class="av av-l">N</span><span><b>${DEMO.full}</b><small>${DEMO.id}</small></span></div>
-                <p class="me-ctx">Viewing ${DEMO.ctx}</p>
+                <div class="me-h"><span class="av av-l">${esc(DEMO.name[0] || "S")}</span><span><b>${esc(DEMO.full)}</b><small>${esc(DEMO.id)}</small></span></div>
+                <p class="me-eco">${ic(p.ecosystem === "b2b" ? "library" : "heart")}${p.ecosystem === "b2b" ? "Partner-school family" : "Skilido family"}${p.reviews ? " · school check pending" : ""}</p>
+                ${p.children.length > 1 ? `<p class="me-lab">Viewing</p>${p.children.map((c, i) => `<button role="menuitemradio" aria-checked="${i === childIx}" class="me-kid" data-child="${i}"><span class="av">${esc(c.name[0])}</span><span><b>${esc(c.name)}</b><small>${esc([c.cls, c.school].filter(Boolean).join(" · "))}</small></span>${i === childIx ? ic("check") : ""}</button>`).join("")}` : `<p class="me-ctx">Viewing ${esc(DEMO.ctx)}</p>`}
+                <p class="me-links">${p.links.map((l) => `<span>${ic("check")}${SYS[l.sys][0]}</span>`).join("")}</p>
+                <button role="menuitem" data-addschool>${ic("plus")}Add a school child</button>
                 <button role="menuitem" id="signout">${ic("logout")}Sign out</button>
               </div>
             </div>
@@ -284,8 +412,8 @@
   function bindShell() {
     const b = $("#me"), m = $(".me-menu");
     b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) $("#signout").focus(); });
-    document.addEventListener("click", (e) => { if (!e.target.closest(".me") && m) { m.hidden = true; b.setAttribute("aria-expanded", "false"); } });
-    $("#signout").addEventListener("click", () => { S = null; session.set(null); toast("You're signed out."); go("#/login"); });
+    $("#signout").addEventListener("click", async () => { if (!ME.demo) await api("POST", "/api/logout"); try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
+    $$("[data-child]", m).forEach((k) => k.addEventListener("click", () => { childIx = +k.dataset.child; adopt(ME); const e = PP[kid().id]; if (e && e.state === "ready") useSkills(e.data); $(".shell").remove(); cur = { view: null }; render(true); toast(`Now viewing ${DEMO.childFull}.`); }));
     // search popover, available on every page
     const sb = $("#sbtn"), sp = $("#spop"), q = $("#q"), box = $("#results");
     const open = (on) => { sp.hidden = !on; sb.setAttribute("aria-expanded", on); if (on) { q.value = ""; run(); setTimeout(() => q.focus(), 30); } };
@@ -304,9 +432,14 @@
     q.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
     $("#sf").addEventListener("submit", (e) => { e.preventDefault(); $(".res", box)?.click(); });
     box.addEventListener("click", (e) => { if (e.target.closest(".res")) open(false); });
-    document.addEventListener("click", (e) => { if (!e.target.closest(".gsearch")) { sp.hidden = true; sb.setAttribute("aria-expanded", "false"); } });
-    addEventListener("resize", () => setNav(cur.view === "home" ? "home" : cur.p, false));
   }
+  // one set of page-level listeners for the life of the page (they used to be added again on every sign-in)
+  document.addEventListener("click", (e) => {
+    const m = $(".me-menu"), sp = $("#spop");
+    if (m && !e.target.closest(".me")) { m.hidden = true; $("#me").setAttribute("aria-expanded", "false"); }
+    if (sp && !e.target.closest(".gsearch")) { sp.hidden = true; $("#sbtn").setAttribute("aria-expanded", "false"); }
+  });
+  let rz; addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (cur.view && cur.view !== "login") setNav(navKey(cur), false); }); });
   function setNav(k, anim = true) {
     const back = $("#gback"); if (back) back.hidden = k === "home";
     [[".gnav", ".gpill", ".gl"], [".tabbar", ".tpill", ".tbl"]].forEach(([w, p, c]) => {
@@ -318,6 +451,141 @@
       pill.style.width = a.offsetWidth + "px";
       pill.style.transform = `translateX(${a.offsetLeft}px)`;
     });
+  }
+
+  /* ================= Skill Passport data (read live through the identity service, cached there for 30 s) ================= */
+  /* personal avatars: a colour and a symbol each family picks; saved on this device only */
+  const AV_THEMES = [["#1D4ED8", "#60A5FA"], ["#6D28D9", "#A78BFA"], ["#BE185D", "#F472B6"], ["#C2410C", "#FB923C"], ["#047857", "#34D399"], ["#0E7490", "#22D3EE"]];
+  const AV_SYMS = ["initial", "star", "rocket", "book", "bulb", "mic", "heart", "sparkle"];
+  const avAll = () => { try { return JSON.parse(localStorage.getItem("skilido.av") || "{}"); } catch { return {}; } };
+  const avPref = (c) => c.avatar || avAll()[c.id] || { t: [...c.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV_THEMES.length, s: "initial" };
+  const avTile = (c, p, cls = "") => `<span class="avx ${cls}" style="--a:${AV_THEMES[p.t][0]};--b:${AV_THEMES[p.t][1]}" role="img" aria-label="${esc(c.name)}">${p.s === "initial" ? `<b>${esc(c.name[0].toUpperCase())}</b>` : ic(p.s)}</span>`;
+  const avatar = (c, cls = "") => (!c || (ME && ME.demo) ? art("aarav", "") : avTile(c, avPref(c), cls));
+  function openAvatar() {
+    const c = kid(); if (!c || ME.demo) return toast("Avatars can be changed once you are signed in.");
+    let p = { ...avPref(c) }, dlg = $("#avdlg"); if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "avdlg"; dlg.className = "qz"; document.body.appendChild(dlg); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); }
+    const paint = () => { dlg.innerHTML = `<div class="qz-in avp" style="--c:${AV_THEMES[p.t][0]}"><div class="qz-h"><span class="avp-prev">${avTile(c, p)}</span><span><small>Skill Passport</small><b>${esc(c.name.split(" ")[0])}'s avatar</b></span><button type="button" class="qz-x" aria-label="Close" data-av="close">${ic("x")}</button></div>
+        <p class="flab">Colour</p><div class="avp-row" role="radiogroup" aria-label="Colour">${AV_THEMES.map(([a, b], i) => `<button type="button" role="radio" aria-checked="${i === p.t}" aria-label="Colour ${i + 1}" class="avp-sw" data-t="${i}" style="--a:${a};--b:${b}"></button>`).join("")}</div>
+        <p class="flab">Symbol</p><div class="avp-row" role="radiogroup" aria-label="Symbol">${AV_SYMS.map((k) => `<button type="button" role="radio" aria-checked="${k === p.s}" aria-label="${k === "initial" ? "First letter" : k}" class="avp-sym" data-s="${k}">${k === "initial" ? `<b>${esc(c.name[0].toUpperCase())}</b>` : ic(k)}</button>`).join("")}</div>
+        <div class="qz-f two"><button class="btn btn-ghost" data-av="close">Cancel</button><button class="btn btn-acc" data-av="save">Save avatar</button></div><p class="fine">${ic("shield")}No photos of children. The avatar is saved to your Skilido account.</p></div>`;
+      $$("[data-t]", dlg).forEach((b) => b.addEventListener("click", () => { p.t = +b.dataset.t; paint(); }));
+      $$("[data-s]", dlg).forEach((b) => b.addEventListener("click", () => { p.s = b.dataset.s; paint(); }));
+      $$('[data-av="close"]', dlg).forEach((b) => b.addEventListener("click", () => dlg.close()));
+      $('[data-av="save"]', dlg).addEventListener("click", async (ev) => { const btn = ev.currentTarget; btn.disabled = true; const r = await api("POST", "/api/avatar", { child: c.id, t: p.t, s: p.s }); btn.disabled = false;
+        if (!r.ok) return toast((r.data && r.data.message) || "We couldn't save the avatar. Please try again.");
+        adopt(r.data); dlg.close(); cur = { view: null }; $(".shell")?.remove(); render(true); toast("Avatar saved."); }); };
+    paint(); dlg.showModal();
+  }
+  const PP = {};   // child id -> { state: "loading" | "ready" | "error", data }
+  const DEMO_PP = { child: { name: "Aarav Sharma", cls: "Grade 5 A", school: "Accord School", verified: true }, sources: { fly: true, club: true, skilido: false }, fly: { leap: 62, stars: 148, company: "Daisy Candles Co.", role: "CMO", skills: { Communication: [2, 3], Confidence: [3, 4], "Critical Thinking": [3, 3], "Problem-Solving": [2, 2] }, badges: ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter"] }, club: { card: "Gold", familyPoints: 420, childPoints: 260 }, starter: null };
+  const BADGE_ICON = { "Confident Speaker": "mic", "Water Saver": "drop", "3L Performer": "mask", "Problem Spotter": "bulb", "First Venture": "rocket" };
+  const ALL_BADGES = ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter", "First Venture"];
+  function useSkills(d) { SKILLS.length = 0; if (d && d.fly) Object.entries(d.fly.skills).forEach(([n, [f, v]]) => SKILLS.push([n, v, f !== v ? f : null])); }
+  function passportData() {
+    const k = kid(); if (!k) return null;
+    if (ME.demo) { PP[k.id] = { state: "ready", data: DEMO_PP }; }
+    const e = PP[k.id];
+    if (!e) { PP[k.id] = { state: "loading" }; loadPassport(k.id); }
+    return PP[k.id];
+  }
+  async function loadPassport(id) {
+    const r = await api("GET", `/api/passport?child=${encodeURIComponent(id)}`);
+    PP[id] = r.ok ? { state: "ready", data: r.data } : { state: "error", message: (r.data && r.data.message) || "We couldn't load the passport." };
+    if (kid() && kid().id === id) { useSkills(PP[id].data); if (cur.view === "product" && cur.p === "passport") repaintPane(); }
+  }
+  function repaintPane() { const pane = $("#pane"); if (!pane) return; pane.innerHTML = personalise(paneHTML(cur.p, cur.tab)); enhance(pane); }
+  const skeleton = (n = 3) => `<div class="sk-wrap" aria-busy="true" aria-label="Loading">${Array.from({ length: n }, (_, i) => `<div class="sk-card" style="--i:${i}"><i></i><i></i><i></i></div>`).join("")}</div>`;
+  const errorBox = (msg, retry) => `<div class="card errbox">${ic("shield")}<div><b>${esc(msg)}</b><small>Your data is safe. Check your connection and try again.</small></div><button class="btn btn-acc btn-sm" data-retry="${retry}">Try again</button></div>`;
+
+  // level meter: five steps, the step gained since the last review is ringed
+  const meter = (v, from) => `<span class="lvl" role="img" aria-label="Level ${v} of 5${from ? `, up from ${from}` : ""}">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= v ? "f" : ""}${from && n > from && n <= v ? " new" : ""}"></i>`).join("")}</span>`;
+  // before -> now, one row per skill on a shared 1-5 scale. One hue for "now", neutral for "before"; names and values are text.
+  function growth(mini) {
+    const W = 380, rowH = mini ? 38 : 46, L = 132, R = W - 40, top = 28, H = top + SKILLS.length * rowH + 8, x = (v) => L + (v - 1) / 4 * (R - L);
+    const axis = [1, 2, 3, 4, 5].map((l) => `<line class="db-g" x1="${x(l)}" x2="${x(l)}" y1="${top - 6}" y2="${H - 8}"/><text class="db-ax" x="${x(l)}" y="12" text-anchor="middle">L${l}</text>`).join("");
+    const rows = SKILLS.map(([n, v, f], i) => { const y = top + i * rowH + rowH / 2, b = f || v, moved = v > b;
+      return `<g class="db-row" tabindex="0" style="--i:${i}"><title>${n}: Level ${b} before the last review, Level ${v} now</title><rect class="db-hit" x="0" y="${y - rowH / 2}" width="${W}" height="${rowH}" rx="10"/><text class="db-n" x="0" y="${y + 4}">${n}</text>
+        ${moved ? `<line class="db-link" x1="${x(b)}" x2="${x(v)}" y1="${y}" y2="${y}"/><circle class="db-b" cx="${x(b)}" cy="${y}" r="6"/>` : ""}<circle class="db-v" cx="${x(v)}" cy="${y}" r="7.5"/><text class="db-val" x="${R + 16}" y="${y + 4}">${moved ? `+${v - b}` : "="}</text></g>`; }).join("");
+    return `<figure class="db${mini ? " db-mini" : ""}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${SKILLS.map(([n, v, f]) => `${n} level ${f || v} before, ${v} now`).join("; ")}">${axis}${rows}</svg>
+      <figcaption class="db-leg"><span><i class="db-k now"></i>Now</span><span><i class="db-k before"></i>Before the last review</span></figcaption>
+      <details class="db-table"><summary>View as a table</summary><table><thead><tr><th>Skill</th><th>Before</th><th>Now</th></tr></thead><tbody>${SKILLS.map(([n, v, f]) => `<tr><th>${n}</th><td>Level ${f || v}</td><td>Level ${v}</td></tr>`).join("")}</tbody></table></details></figure>`;
+  }
+  function passportOverview() {
+    const k = kid(), e = passportData();
+    const cover = (d, extra = "") => `<section class="ppc rv"><div class="ppc-doc"><span class="ppc-glow" aria-hidden="true"></span><span class="ppc-av">${avatar(k, "avx-xl")}${ME && !ME.demo && k ? `<button type="button" class="ppc-edit" data-avatar aria-label="Change avatar">${ic("sparkle")}</button>` : ""}</span>
+        <div class="ppc-id"><small>Skill Passport</small><h1 tabindex="-1">${esc(k ? k.name : "Your child")}</h1><p>${esc([k && k.cls, k && k.school].filter(Boolean).join(" · ") || "Skilido family")}</p>
+        <div class="ppc-chips">${d && d.child.verified ? `<span class="ppc-chip ok">${ic("shield")}School verified</span>` : `<span class="ppc-chip">${ic("user")}Family account</span>`}${d && d.sources.fly ? `<span class="ppc-chip">from FLY</span>` : ""}${d && d.sources.club ? `<span class="ppc-chip">from the Club</span>` : ""}</div></div>
+        <span class="ppc-no" aria-hidden="true">SK · ${esc((k ? k.id : "0000").slice(-4).toUpperCase())}</span></div>${extra}</section>`;
+    if (!e || e.state === "loading") return cover(null) + skeleton(4);
+    if (e.state === "error") return cover(null) + errorBox(e.message, "passport");
+    const d = e.data; useSkills(d);
+    if (!d.fly) {   // direct family: an honest starting state, not empty charts
+      const s = d.starter || { activities: 0, stars: 0 };
+      return cover(d, `<div class="ppc-stats"><div><b data-count="${s.activities}">0</b><small>Activities done</small></div><div><b data-count="${s.stars}">0</b><small>Skilido stars</small></div>${d.club ? `<div><b data-count="${d.club.childPoints ?? d.club.familyPoints}">0</b><small>Club growth points</small></div>` : ""}</div>`) + `
+      <section class="panel ppx-empty rv"><span class="ppx-empty-art">${art("x-passport")}</span><div><h2 class="panel-h">${esc(DEMO.child)}'s passport starts here</h2><p class="muted">Skill levels appear after a teacher or Skill Champion checks real evidence. Until then, every activity is saved as learning activity.</p>
+        <div class="ctas"><a class="btn btn-acc" href="#/learn/home" style="--c:#2563EB">Do a home task ${ic("arrow")}</a><a class="btn btn-ghost" href="#/lifelab/open">Join a LifeLab challenge</a></div></div></section>
+      ${how3("pps-h", "How a level is earned", "Three steps, always with a real person checking.", [["x-qvideo", "Show it", "Do an activity at home, in class or on stage."], ["x-myclip", "Check it", "A teacher or Skill Champion scores it on the five-level rubric."], ["x-schart", "Level up", "The level and its evidence appear here."]])}
+      <a class="card xlink rv" href="#/home" data-addschool style="--x:#2563EB">${gi("library", "#2563EB")}<span><b>Does your child's school use Skilido?</b><small>Add the school slip to bring verified school records here. Nothing you've done is lost.</small></span>${ic("arrow")}</a>`;
+    }
+    const now = SKILLS.map((s) => s[1]), before = SKILLS.map((s) => s[2] || s[1]), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, a1 = avg(now), a0 = avg(before), gained = SKILLS.filter((s) => s[2] && s[1] > s[2]).length;
+    const low = [...SKILLS].sort((a, b) => a[1] - b[1])[0], earned = d.fly.badges, nextBadge = ALL_BADGES.find((b) => !earned.includes(b));
+    const miles = [["done", "Joined Skilido", "Passport opened"], ["done", "First verified evidence", "Scored on the rubric by a teacher"], [gained ? "done" : "now", `${gained} skill${gained === 1 ? "" : "s"} moved up`, "At the last teacher review"], ["now", `LEAP venture · ${d.fly.leap}%`, `${esc(d.fly.company)} · ${esc(d.fly.role)}`], ["next", "Term 2 review", "12 February"]];
+    return cover(d, `<div class="ppc-stats"><div><b>${a1.toFixed(1)}</b><small>Average level${a1 > a0 ? ` · up from ${a0.toFixed(1)}` : ""}</small></div><div><b data-count="${d.fly.stars}">0</b><small>FLY stars</small></div><div><b>${earned.length}<i>/${ALL_BADGES.length}</i></b><small>Badges earned</small></div></div>`) + `
+      <section class="sec3" aria-labelledby="sk-h">${secHead("sk-h", "Skills", "Each level is verified against a five-level rubric.", `<a class="tlink" href="#/passport/skills">All skills ${ic("chev")}</a>`)}
+        <div class="ppx-skills">${SKILLS.map(([n, v, f], i) => { const [icn, c] = SK_STYLE[n] || ["star", "#2563EB"]; return `<a class="ppx-skill rv" href="#/passport/skills" style="--c:${c};--i:${i}">${gi(icn, c, "gi-sm")}<span class="ppx-sk-t"><b>${n}</b><small>Level ${v} · ${LEVEL_NAME[v]}</small></span>${meter(v, f)}<span class="ppx-sk-d ${f && v > f ? "is-up" : ""}">${f && v > f ? `${ic("trend")}+${v - f} since last review` : "Steady since last review"}</span></a>`; }).join("")}</div></section>
+      <section class="duo duo-wide">
+        <div class="panel rv"><div class="panel-row"><h2 class="panel-h">Growth since the last review</h2><a class="tlink" href="#/passport/journey">Details ${ic("chev")}</a></div>${growth(true)}</div>
+        <div class="panel improve rv"><h2 class="panel-h">Improve next</h2><p class="muted">The skill with the most room to grow.</p>
+          <div class="imp" style="--c:${(SK_STYLE[low[0]] || [0, "#2563EB"])[1]}">${gi((SK_STYLE[low[0]] || ["star"])[0], (SK_STYLE[low[0]] || [0, "#2563EB"])[1])}<span><b>${low[0]}</b><small>Level ${low[1]} now · Level ${Math.min(5, low[1] + 1)} next</small>${meter(low[1])}</span></div>
+          <a class="btn btn-acc btn-sm" href="#/passport/recs" style="--c:#2563EB">See what to practise ${ic("arrow")}</a></div>
+      </section>
+      <section class="sec3" aria-labelledby="ml-h">${secHead("ml-h", "Milestones", "The journey so far and what comes next.")}
+        <ol class="ppx-miles rv">${miles.map(([s, t, sub], i) => `<li class="${s}" style="--i:${i}"><span class="ppx-dot">${s === "done" ? ic("check") : s === "now" ? ic("play") : ic("clock")}</span><b>${t}</b><small>${sub}</small></li>`).join("")}</ol></section>
+      <section class="sec3" aria-labelledby="bd-h">${secHead("bd-h", "Achievements", "Badges come only from verified evidence.", `<a class="tlink" href="#/passport/badges">All badges ${ic("chev")}</a>`)}
+        <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="medal">${ic(on ? BADGE_ICON[b] || "award" : "lock")}</span><b>${b}</b><small>${on ? "Earned" : b === nextBadge ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div></section>
+      <section class="sec3" aria-labelledby="src-h">${secHead("src-h", "Across Skilido", "Read live from each platform. Different measures are shown side by side, never added together.")}
+        <div class="ppx-src"><div class="panel rv" style="--c:#F04E23"><span class="ppx-from">${gi("rocket", "#F04E23", "gi-xs")}FLY</span><b class="ppx-big">${d.fly.leap}<i>%</i></b><small>LEAP venture progress</small><span class="bar3"><span style="--w:${d.fly.leap}%"></span></span><p>${esc(d.fly.company)} · ${esc(d.fly.role)} · ${d.fly.stars} stars</p><a class="tlink" href="${PLATFORMS.fly.url}" data-x="fly">Open FLY ${ic("ext")}</a></div>
+        ${d.club ? `<div class="panel rv" style="--c:#4F46E5"><span class="ppx-from">${gi("users", "#4F46E5", "gi-xs")}Icons Family Club</span><b class="ppx-big">${d.club.childPoints ?? d.club.familyPoints}</b><small>${d.club.childPoints != null ? "Growth points for " + esc(DEMO.child) : "Family growth points"}</small><p>${esc(d.club.card)} card · family total ${d.club.familyPoints}</p><a class="tlink" href="${PLATFORMS.club.url}" data-x="club">Open the Club ${ic("ext")}</a></div>` : ""}</div></section>
+      <div class="btn-row rv"><button class="btn btn-ghost" data-toast="Downloads a one-page PDF when the Passport launches.">${ic("download")}Download</button><button class="btn btn-acc" data-toast="Shares a read-only link when the Passport launches.">${ic("share")}Share passport</button></div>`;
+  }
+
+  /* ================= MY SCHOOL (partner-school families only; the server refuses everyone else) ================= */
+  const SCHOOL = {};
+  function schoolHTML() {
+    const k = kid(), e = k && SCHOOL[k.id];
+    const top = `<section class="pbx3 rv">${deco()}<div class="pbx3-t"><h1 tabindex="-1">My School</h1><p>${esc(k ? [k.school, k.cls].filter(Boolean).join(" · ") : "")}</p></div><span class="pbx3-art" aria-hidden="true">${art("x-books")}</span></section>`;
+    if (ME.demo) return top + schoolBody({ name: "Aarav Sharma", cls: "Grade 5 A", school: "Accord School", teacher: "Ms. Priya", attendance: 96, nextPtm: "Sat 20 Dec · 10:30 AM", notices: [{ t: "LEAP Sales Day", d: "Sat 13 Dec · school courtyard" }, { t: "Term 2 skill review", d: "12 Feb · with Ms. Priya" }] });
+    if (!e) { if (k) { SCHOOL[k.id] = { state: "loading" }; loadSchool(k.id); } return top + skeleton(3); }
+    if (e.state === "loading") return top + skeleton(3);
+    if (e.state === "denied") return top + `<div class="card errbox">${ic("lock")}<div><b>My School is for verified partner-school families</b><small>${esc(e.message)}</small></div><button class="btn btn-acc btn-sm" data-addschool>Add a school slip</button></div>`;
+    if (e.state === "error") return top + errorBox(e.message, "school");
+    return top + schoolBody(e.data);
+  }
+  const schoolBody = (d) => `<section class="stats3 st-text rv"><div><span class="st3-obj">${art("x-mycal")}</span><span><b>${d.attendance}%</b><small>Attendance this term</small></span></div><div><span class="st3-obj">${art("x-headph")}</span><span><b>${esc(d.teacher)}</b><small>Class teacher · ${esc(d.cls)}</small></span></div><div><span class="st3-obj">${art("x-myclip")}</span><span><b>${esc(d.nextPtm.split(" · ")[0])}</b><small>Next parent-teacher meeting · ${esc(d.nextPtm.split(" · ")[1] || "")}</small></span></div></section>
+    <section class="sec3">${secHead("sn-h", "School notices", "From " + esc(d.school) + ".")}<div class="ulist2">${d.notices.map((n, i) => `<div class="urow2 rv" style="--c:#2563EB;--i:${i}">${gi("cal", "#2563EB", "gi-sm")}<span><b>${esc(n.t)}</b><small>${esc(n.d)}</small></span></div>`).join("")}</div></section>
+    <section class="sec3">${secHead("sl-h", "School-linked learning", "What " + esc(d.name.split(" ")[0]) + "'s class is doing in Skilido.")}<div class="grid3 g-my">${[["x-rocket", "#F26B1D", "LEAP in class", "Module 4 with " + esc(d.teacher), "#/learn/leap"], ["x-masks", "#C026D3", "3L performance day", "Saturday at school", "#/learn/stories"], ["x-mychart", "#16A34A", "Verified skills", "From teacher reviews", "#/passport"]].map(([obj, c, t, sub, href], i) => c3({ attrs: `href="${href}"`, c, obj, title: t, sub, i, cls: "c3-wide" })).join("")}</div></section>
+    <p class="fine">${ic("shield")}Shown because the school's record matches your verified mobile number. Only your own children appear here.</p>`;
+  async function loadSchool(id) {
+    const r = await api("GET", `/api/school?child=${encodeURIComponent(id)}`);
+    SCHOOL[id] = r.ok ? { state: "ready", data: r.data } : r.status === 403 ? { state: "denied", message: r.data.message || "" } : { state: "error", message: (r.data && r.data.message) || "We couldn't load the school page." };
+    if (cur.view === "school" && kid() && kid().id === id) { const sc = $("#screen"); sc.innerHTML = schoolHTML(); enhance(sc); }
+  }
+
+  /* ---------- add a partner school later (direct family -> partner-school family, progress kept) ---------- */
+  function openAddSchool() {
+    if (ME.demo) return toast("Adding a school needs the live sign-in service.");
+    let dlg = $("#addschool"); if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "addschool"; dlg.className = "qz"; document.body.appendChild(dlg); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); }
+    dlg.innerHTML = `<form class="qz-in ob" method="dialog" id="asf" novalidate style="--c:#2563EB"><div class="qz-h"><span class="gi gi-sm">${ic("library")}</span><span><small>Partner school</small><b>Add a school child</b></span><button type="button" class="qz-x" aria-label="Close" data-close>${ic("x")}</button></div>
+      <p class="lc-sub">Enter the class code and Student ID from the school slip. We check them against the parent mobile number the school has on record.</p>
+      ${fld("as-class", "Class code", 'autocapitalize="characters" maxlength="8" autocomplete="off"')}${fld("as-sid", "Student ID", 'autocapitalize="characters" maxlength="12" autocomplete="off"')}
+      <button class="btn btn-primary btn-block" id="as-go" type="submit"><span>Verify with the school record</span></button></form>`;
+    $("[data-close]", dlg).addEventListener("click", () => dlg.close());
+    $("#asf", dlg).addEventListener("submit", async (e) => { e.preventDefault(); const b = $("#as-go", dlg); b.classList.add("busy"); b.disabled = true;
+      const r = await api("POST", "/api/id/child", { classCode: $("#as-class", dlg).value.trim(), studentId: $("#as-sid", dlg).value.trim() }); b.classList.remove("busy"); b.disabled = false;
+      if (r.status === 202) { dlg.close(); adopt(r.data.me); return toast("Sent to the school office. My School appears once they confirm you."); }
+      if (!r.ok) { $("#as-sid-err", dlg).textContent = (r.data && r.data.message) || "Please try again."; return; }
+      dlg.close(); Object.keys(PP).forEach((k) => delete PP[k]); adopt(r.data.me); toast(`${r.data.child.name} is linked. My School is now available.`); $(".shell")?.remove(); render(); });
+    dlg.showModal();
   }
 
   /* ================= HOME (dashboard) ================= */
@@ -341,7 +609,7 @@
     <div class="dash">
       <section class="hx2">${deco()}
         <div class="hx2-copy">
-          <p class="hello"><span class="av-s">${art("aarav")}</span>Hi ${DEMO.child}! Ready to learn today? ${ic("sparkle", "ic hello-sp")}</p>
+          <p class="hello"><span class="av-s">${avatar(kid())}</span>Hi ${DEMO.child}! Ready to learn today? ${ic("sparkle", "ic hello-sp")}</p>
           <h1 tabindex="-1">Learn. Build. ${swoosh("Grow.")}</h1>
           <p class="hx2-sub">Real-world learning for confident, future-ready kids.</p>
           <div class="ctas2">
@@ -357,6 +625,7 @@
         <div class="hx2-art float">${learningScene("kits")}</div>
       </section>
 
+      ${ME.person.reviews ? `<div class="card xlink rv" style="--x:#F59E0B">${gi("clock", "#F59E0B")}<span><b>The school office is confirming you</b><small>My School appears here as soon as they approve. Nothing about the student is shown before that.</small></span></div>` : !can("mySchool") ? `<a class="card xlink rv" href="#/home" data-addschool style="--x:#2563EB">${gi("library", "#2563EB")}<span><b>Does your child's school use Skilido?</b><small>Add the class code and Student ID from the school to unlock My School. Your progress stays.</small></span>${ic("arrow")}</a>` : ""}
       <section class="sec3" aria-labelledby="ex-h">
         ${secHead("ex-h", "Explore Skilido", "A complete learning ecosystem for your child's growth.", "", true)}
         <div class="grid3 g-explore">${EXPLORE.map(([k, obj, sub], i) => {
@@ -530,7 +799,7 @@
     }
     if (TOOL_ICONS[name]) return `<span class="art art-drawn ${cls}" aria-hidden="true">${ic(TOOL_ICONS[name])}</span>`;
     const generated = ["teacher","expert","course-1","course-2","vid-1","vid-2","vid-3","vid-4"].includes(name) ? "educators" : name === "aarav" ? "student" : null;
-    return `<img class="art ${cls}" src="${generated ? `assets/generated/${generated}-v1.webp` : `assets/art/${name}.webp?v=4`}" alt="${esc(alt)}" decoding="async">`;
+    return `<img class="art ${cls}" src="${generated ? `assets/generated/${generated}-v1.webp` : `assets/art/${name}.webp?v=4`}" alt="${esc(alt)}" decoding="async" loading="lazy">`;
   };
   const learningScene = (kind) => `<span class="scene scene-kind-${kind}" aria-hidden="true"><span class="scene-hill"></span><span class="scene-podium"></span>${kind === "teachers" ? '<img class="scene-educators" src="assets/generated/educators-v1.webp" alt="">' : `${kind === "kits" ? '<img class="scene-kits" src="assets/generated/kits-v1.webp" alt="">' : `<span class="scene-books">${art("x-books")}</span><span class="scene-rocket">${art("x-fly")}</span>`}<img class="scene-student" src="assets/generated/student-v1.webp" alt="">`}<span class="scene-spark scene-spark-a">${ic("sparkle")}</span><span class="scene-spark scene-spark-b">${ic("sparkle")}</span><span class="scene-book">${ic("book")}</span><span class="scene-cloud scene-cloud-a"></span><span class="scene-cloud scene-cloud-b"></span></span>`;
   const deco = () => `<span class="deco" aria-hidden="true"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i><i class="d5"></i><i class="st s-a">${ic("sparkle")}</i><i class="st s-b">${ic("star")}</i></span>`;
@@ -728,97 +997,28 @@
   /* ================= SKILL PASSPORT ================= */
   const LEVEL_NAME = ["", "Beginning", "Emerging", "Developing", "Advancing", "Mastery"];
   const SK_STYLE = { Communication: ["msg", "#0A84FF"], Confidence: ["users", "#F26B1D"], "Critical Thinking": ["bulb", "#EAB308"], "Problem-Solving": ["grid", "#16A34A"] };
-  function radar() {
-    const cx = 130, cy = 120, R = 92, n = SKILLS.length;
-    const pt = (i, v) => { const a = -Math.PI / 2 + i * (2 * Math.PI / n); return [cx + Math.cos(a) * R * v / 5, cy + Math.sin(a) * R * v / 5]; };
-    const poly = (vals) => vals.map((v, i) => pt(i, v).map((x) => x.toFixed(1)).join(",")).join(" ");
-    const grid = [1, 2, 3, 4, 5].map((l) => `<polygon class="rg" points="${poly(Array(n).fill(l))}"/>`).join("");
-    const axes = SKILLS.map((_, i) => { const [x, y] = pt(i, 5); return `<line class="ra" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`; }).join("");
-    const before = SKILLS.map(([, v, f]) => f || v), now = SKILLS.map(([, v]) => v);
-    const labels = SKILLS.map(([name, v], i) => { const [x, y] = pt(i, 6.35); return `<text x="${x}" y="${y}" class="rl" text-anchor="middle">${name.replace("-", "‑")}</text><text x="${x}" y="${y + 15}" class="rv-l" text-anchor="middle">L${v}</text>`; }).join("");
-    return `<svg class="radar" viewBox="-36 -4 332 258" role="img" aria-label="Skills radar: ${SKILLS.map(([n, v]) => `${n} level ${v}`).join(", ")}">
-      ${grid}${axes}<polygon class="rp-before" points="${poly(before)}"/><polygon class="rp-now" points="${poly(now)}"/>
-      ${now.map((v, i) => { const [x, y] = pt(i, v); return `<circle class="rdot" cx="${x}" cy="${y}" r="4.5" style="--i:${i}"/>`; }).join("")}${labels}</svg>`;
-  }
-  // growth journey: each skill before the last review vs now, plus the average
-  function growth(mini) {
-    const W = 320, H = mini ? 150 : 200, L = 34, Rr = W - 96, T = 14, B = H - 26;
-    const y = (v) => B - (v - 1) / 4 * (B - T);
-    const before = SKILLS.map(([, v, f]) => f || v), now = SKILLS.map(([, v]) => v);
-    const avg = (a) => a.reduce((x, z) => x + z, 0) / a.length, a0 = avg(before), a1 = avg(now);
-    const grid = [1, 2, 3, 4, 5].map((l) => `<line class="gj-g" x1="${L}" x2="${Rr}" y1="${y(l)}" y2="${y(l)}"/><text class="gj-y" x="${L - 10}" y="${y(l) + 4}" text-anchor="end">L${l}</text>`).join("");
-    // label positions: start at each line's end, then push apart so no two labels overlap
-    const ly = SKILLS.map((_, i) => ({ i, y: y(now[i]) + (i - 1.5) * 3 + 4 })).sort((p, q) => p.y - q.y);
-    ly.forEach((l, k) => { if (k && l.y - ly[k - 1].y < 14) l.y = ly[k - 1].y + 14; });
-    const labY = []; ly.forEach((l) => { labY[l.i] = l.y; });
-    const lines = SKILLS.map(([n], i) => { const c = SK_STYLE[n][1]; const off = (i - 1.5) * 3;
-      return `<g style="--c:${c};--i:${i}"><line class="gj-l" x1="${L + 18}" y1="${y(before[i]) + off}" x2="${Rr - 18}" y2="${y(now[i]) + off}"/><circle class="gj-d" cx="${L + 18}" cy="${y(before[i]) + off}" r="3.5"/><circle class="gj-d" cx="${Rr - 18}" cy="${y(now[i]) + off}" r="4.5"/>${mini ? "" : `<text class="gj-n" x="${Rr - 6}" y="${labY[i]}">${n.split(" ")[0].replace("-", "‑")}</text>`}</g>`; }).join("");
-    const avgLine = `<line class="gj-avg" x1="${L + 18}" y1="${y(a0)}" x2="${Rr - 18}" y2="${y(a1)}"/><circle class="gj-ad" cx="${L + 18}" cy="${y(a0)}" r="5"/><circle class="gj-ad" cx="${Rr - 18}" cy="${y(a1)}" r="6"/>`;
-    const labels = `<text class="gj-x" x="${L + 18}" y="${H - 6}" text-anchor="middle">Before</text><text class="gj-x" x="${Rr - 18}" y="${H - 6}" text-anchor="middle">Now</text>`;
-    const tags = mini ? `<text class="gj-av" x="${Rr - 4}" y="${y(a1) + 4}">avg ${a1.toFixed(1)}</text>` : "";
-    return `<svg class="gj${mini ? " gj-mini" : ""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average level ${a0.toFixed(1)} before the last review, ${a1.toFixed(1)} now">${grid}${lines}${avgLine}${labels}${tags}</svg>`;
-  }
   const REC_LIST = [["drop", "#0EA5E9", "Save Water: build your prototype", "LifeLab · Problem-Solving", "Challenge", "#/lifelab/challenges", "Problem-Solving"], ["rocket", "#F26B1D", "Picking the best problem", "LEAP lesson · due Friday", "Lesson", "#/learn/leap", "Critical Thinking"], ["traffic", "#EF4444", "Safer school gate", "Open challenge · community", "Challenge", "#/lifelab/open", "Problem-Solving"], ["mask", "#C026D3", "Rehearse the Crow's lines", "3L · speaking practice", "Practice", "#/learn/home", "Communication"]];
   function passportPane(tab) {
-    if (tab === "overview") {
-      const gained = SKILLS.filter(([, v, f]) => f && v > f).length;
-      const low = [...SKILLS].sort((a, b) => a[1] - b[1])[0];
-      return hero(`My Skill ${swoosh("Passport")}`, "A lifelong record of skills, growth and achievements.",
-        `<span class="pass-pics"><span class="pp-boy float">${art("pass-boy")}</span><span class="pp-book float f2">${art("pass-book")}</span></span>`) + `
-      <section class="pp-top">
-        <div class="panel who rv">
-          <span class="avatar-xl avatar-pic">${art("aarav", "Aarav")}</span>
-          <div><b class="who-n">Aarav Sharma</b><small>Grade 5 · Accord School, Tirupati</small><small>Skilido ID <b>SK-0425</b></small>
-            <span class="life">${ic("shield")}Lifelong passport, LKG to Grade 10</span></div>
-        </div>
-        <div class="panel gauge-card rv">
-          <h2 class="panel-h">Overall skill level</h2>
-          <div class="gauge"><svg viewBox="0 0 200 116" aria-hidden="true"><defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#16A34A"/></linearGradient></defs><path class="g-track" d="M20 100 A80 80 0 0 1 180 100"/><path class="g-val" d="M20 100 A80 80 0 0 1 180 100" style="--v:${4 / 5}"/></svg>
-            <span class="g-lbl"><b>Level <span data-count="4">0</span></b><small>${LEVEL_NAME[4]}</small></span></div>
-          <div class="g-stats"><span>${gi("trend", "#16A34A", "gi-xs")}<b>+${gained} levels</b> since the last review</span><span>${gi("check", "#7C3AED", "gi-xs")}<b>${SKILLS.length} of 10</b> life skills assessed</span></div>
-        </div>
-      </section>
-      <section class="duo">
-        <div class="panel rv"><h2 class="panel-h">Skills profile</h2>${radar()}<p class="legend"><span class="lg-now">Now</span><span class="lg-before">Before last review</span></p></div>
-        <div class="panel rv"><h2 class="panel-h">Progress at a glance</h2>
-          <div class="glance">${SKILLS.map(([n, v, f], i) => { const [icn, c] = SK_STYLE[n]; return `<a class="gl-t" href="#/passport/skills" style="--c:${c};--i:${i}">${gi(icn, c, "gi-sm")}<b>${n}</b><span class="gl-l">L${v}${f ? `<i class="up">${ic("trend")}</i>` : ""}</span><small>${LEVEL_NAME[v]}</small></a>`; }).join("")}</div>
-        </div>
-      </section>
-      <section class="duo duo-wide">
-        <div class="panel improve rv"><h2 class="panel-h">${gi("target", "#F26B1D", "gi-xs")}Improve next</h2>
-          <p class="muted">Focus here to move up a level.</p>
-          <div class="imp" style="--c:${SK_STYLE[low[0]][1]}">${gi(SK_STYLE[low[0]][0], SK_STYLE[low[0]][1])}<span><b>${low[0]}</b><small>Now L${low[1]} · Next L${low[1] + 1}</small>${bar(low[1] * 20, SK_STYLE[low[0]][1])}</span></div>
-        </div>
-        <div class="panel rv"><div class="panel-row"><h2 class="panel-h">${ic("star", "ic star")}Recommended for Aarav</h2><button class="arrow-btn" data-slide="1" aria-label="Next recommendations">${ic("arrow")}</button></div>
-          <div class="recs" id="recs">${REC_LIST
-            .map(([i, c, t, s, tag, href], n) => `<a class="rec" href="${href}" style="--c:${c};--i:${n}"><span class="rec-art${n < 3 ? " rec-photo" : ""}">${n < 3 ? art("rec-" + (n + 1)) : gi(i, c, "gi-md")}</span><b>${t}</b><small>${s}</small><span class="rec-f"><span class="tag">${tag}</span><span class="go">${ic("arrow")}</span></span></a>`).join("")}</div>
-        </div>
-      </section>
-      <section class="duo">
-        <div class="panel rv"><div class="panel-row"><h2 class="panel-h">${gi("trend", "#16A34A", "gi-xs")}Growth journey</h2><a class="tlink" href="#/passport/journey">Details ${ic("chev")}</a></div>${growth(true)}
-          <p class="gj-cap">Average level <b>2.5</b> before the last review, <b>3.0</b> now.</p></div>
-        <div class="card how rv"><b>How levels are decided</b><p><span class="tag">Verified</span> only from rubric assessments by teachers or Skill Champions.</p><p><span class="tag tag-g">Learning activity</span> lessons and home tasks are shown but never counted as a score.</p></div>
-      </section>
-      <div class="btn-row rv"><button class="btn btn-ghost" data-toast="Downloads a one-page PDF when the Passport launches.">${ic("download")}Download</button><button class="btn btn-acc" data-toast="Shares a read-only link when the Passport launches.">${ic("share")}Share passport</button></div>`;
-    }
+    if (tab === "overview") return passportOverview();
+    { const e = passportData(); if (e && e.state === "ready" && !e.data.fly && ["skills", "timeline", "journey"].includes(tab)) return banner("idcard", PRODUCTS.passport.tabs.find((t) => t[0] === tab)[1], "") + `<section class="panel ppx-empty rv"><span class="ppx-empty-art">${art("x-passport")}</span><div><h2 class="panel-h">Nothing verified yet</h2><p class="muted">This fills in after a teacher or Skill Champion checks ${esc(DEMO.child)}'s first piece of evidence.</p><div class="ctas"><a class="btn btn-acc" href="#/passport" style="--c:#2563EB">Back to the passport</a></div></div></section>`; }
     if (tab === "skills") return banner("chart", "My skills", "A five-level rubric, verified by teachers") + `
-      <div class="card rv">${SKILLS.map(([n, v, from], i) => { const [icn, c] = SK_STYLE[n]; return `<div class="skill" style="--i:${i}">${gi(icn, c, "gi-sm")}<div class="sk-b"><div class="sk-h"><b>${n}</b><small>Level ${v} · ${LEVEL_NAME[v]}${from ? ` · up from L${from}` : ""}</small></div><div class="dots" style="--c:${c}">${[1, 2, 3, 4, 5].map((d) => `<i class="${d <= v ? "f" : ""}" style="--d:${d}"></i>`).join("")}</div></div></div>`; }).join("")}</div>
-      <div class="rubric rv">${LEVEL_NAME.slice(1).map((t, i) => `<span style="--i:${i}"><b>${i + 1}</b>${t}</span>`).join("")}</div>`;
+      <div class="ppx-skills ppx-skills-l">${SKILLS.map(([n, v, f], i) => { const [icn, c] = SK_STYLE[n] || ["star", "#2563EB"]; return `<div class="ppx-skill rv" style="--c:${c};--i:${i}">${gi(icn, c, "gi-sm")}<span class="ppx-sk-t"><b>${n}</b><small>Level ${v} of 5 · ${LEVEL_NAME[v]}</small></span>${meter(v, f)}<span class="ppx-sk-d ${f && v > f ? "is-up" : ""}">${f && v > f ? `${ic("trend")}Up from Level ${f} at the last review` : "Steady since the last review"}</span><span class="ppx-next">${v < 5 ? `Next: Level ${v + 1} · ${LEVEL_NAME[v + 1]}` : "Top level reached"}</span></div>`; }).join("")}</div>
+      <section class="sec3">${secHead("rb-h", "The five levels", "The same rubric is used in every school.")}<ol class="ppx-rubric rv">${LEVEL_NAME.slice(1).map((t, i) => `<li><b>${i + 1}</b><span>${t}</span></li>`).join("")}</ol></section>`;
     if (tab === "timeline") return banner("video", "Evidence", "Every level has a source") + `
       <div class="card tl rv">${[["v", "Confidence → Level 4", "12 Nov · Ms. Priya · Rubric assessment, LEAP pitch", "Verified"], ["p", "3L Dramatics Championship entry", "5 Nov · Spotlight · School round", "Participant"], ["v", "Save Water challenge", "28 Oct · LifeLab · Problem-Solving", "Verified"], ["a", "8 activities completed", "15 Oct · Learn", "Learning activity"]]
         .map(([t, a, b, p], i) => `<div class="tl-e tl-${t}" style="--i:${i}"><b>${a}</b><small>${b}</small><span class="tag ${t === "a" ? "tag-g" : t === "p" ? "tag-p" : ""}">${p}</span></div>`).join("")}</div>`;
     if (tab === "journey") return banner("trend", "Growth journey", "How each skill moved at the last teacher review") + `
       <div class="duo">
-        <div class="panel rv"><h2 class="panel-h">Before and now</h2>${growth(false)}<p class="legend"><span class="lg-avg">Average · 2.5 to 3.0</span></p></div>
+        <div class="panel rv"><h2 class="panel-h">Before and now</h2>${growth(false)}</div>
         <div class="panel rv"><h2 class="panel-h">Skill by skill</h2><div class="gj-list">${SKILLS.map(([n, v, f], i) => { const [icn, c] = SK_STYLE[n]; const moved = f && v > f;
           return `<div class="gj-row" style="--c:${c};--i:${i}">${gi(icn, c, "gi-sm")}<span><b>${n}</b><small>${f ? `L${f} → L${v} · ${LEVEL_NAME[v]}` : `First assessed at L${v} · ${LEVEL_NAME[v]}`}</small></span><span class="tag ${moved ? "" : "tag-g"}">${moved ? "+1 level" : f ? "Steady" : "New"}</span></div>`; }).join("")}</div>
           <p class="fine">${ic("shield")}Only rubric assessments by teachers or Skill Champions move a level.</p></div>
       </div>`;
     if (tab === "recs") return banner("bulb", "Recommendations", "Picked from the skills with the most room to grow") + `
       <div class="recgrid">${REC_LIST.map(([i, c, t, s, tag, href, sk], n) => `<a class="rec rec-l rv" href="${href}" style="--c:${c};--i:${n}"><span class="rec-art${n < 3 ? " rec-photo" : ""}">${n < 3 ? art("rec-" + (n + 1)) : gi(i, c, "gi-md")}</span><b>${t}</b><small>${s}</small><span class="rec-why">${ic("target")}Builds ${sk}</span><span class="rec-f"><span class="tag">${tag}</span><span class="go">${ic("arrow")}</span></span></a>`).join("")}</div>`;
-    return banner("award", "Badges", "Earned through verified evidence") + `
-      <div class="badges">${[["mic", "Confident Speaker", "#F59E0B"], ["drop", "Water Saver", "#0EA5E9"], ["mask", "3L Performer", "#C026D3"], ["bulb", "Problem Spotter", "#16A34A"], ["rocket", "First Venture", null]]
-        .map(([i, t, c], n) => `<div class="badge rv ${c ? "" : "locked"}" style="--c:${c || "#A1A1AA"};--i:${n}"><span class="medal">${ic(c ? i : "lock")}</span><b>${t}</b><small>${c ? "Earned" : "Locked"}</small></div>`).join("")}</div>`;
+    { const e = passportData(), earned = e && e.state === "ready" && e.data.fly ? e.data.fly.badges : [], next = ALL_BADGES.find((b) => !earned.includes(b));
+      return banner("award", "Badges", "Earned through verified evidence") + `<section class="ppc-stats ppc-stats-row rv"><div><b>${earned.length}<i>/${ALL_BADGES.length}</i></b><small>Badges earned</small></div><div><b>${ALL_BADGES.length - earned.length}</b><small>Still to earn</small></div></section>
+      <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="medal">${ic(on ? BADGE_ICON[b] || "award" : "lock")}</span><b>${b}</b><small>${on ? "Earned" : b === next ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div>`; }
   }
 
   /* ================= AYATI ACADEMY ================= */
@@ -1034,6 +1234,7 @@
   }
 
   /* ================= enhancers ================= */
+  const counted = new Set();   // numbers count up the first time only; later visits show the value at once
   let io = null;
   let floatIO = null;
   function enhance(scope) {
@@ -1054,7 +1255,8 @@
     // count up
     $$("[data-count]", scope).forEach((el) => {
       const to = +el.dataset.count;
-      if (reduce.matches) { el.textContent = to; return; }
+      if (reduce.matches || counted.has(el.dataset.count + "|" + (el.closest("[class]")?.className || ""))) { el.textContent = to; return; }
+      counted.add(el.dataset.count + "|" + (el.closest("[class]")?.className || ""));
       const t0 = performance.now(), dur = 1000;
       const tick = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 4))); if (p < 1) requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
@@ -1086,18 +1288,31 @@
   document.addEventListener("click", (e) => {
     const tb = e.target.closest("[data-toast]");
     if (tb) { toast(tb.dataset.toast); return; }
+    if (e.target.closest("[data-avatar]")) { openAvatar(); return; }
+    if (e.target.closest("[data-addschool]")) { e.preventDefault(); openAddSchool(); return; }
+    const rt = e.target.closest("[data-retry]");
+    if (rt) { const k = kid(); if (k) { delete PP[k.id]; delete SCHOOL[k.id]; } cur = { view: null }; render(true); return; }
     const a = e.target.closest("a[data-x]");
     if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const x = PLATFORMS[a.dataset.x];
     e.preventDefault();
     if (window.top !== window) { window.open(x.url, "_blank", "noopener"); return; }   // inside the review showcase
-    if (reduce.matches) { location.href = x.url; return; }
+    openPlatform(a.dataset.x, x); });
+  async function openPlatform(k, x) {
+    let url = x.url;
+    if (ME && !ME.demo && k !== "spotlight") {   // FLY, Bazaar and the Club open already signed in as the linked account
+      const r = await api("POST", "/api/handoff", { platform: k });
+      if (r.ok) url = r.data.url; else if (r.status === 403) { toast(r.data.message || "You don't have access to that platform yet."); return; } else if (r.status === 0) { toast(r.data.message); return; }
+    }
+    if (reduce.matches) { location.href = url; return; }
+    ((x, url) => {
     // a short colour wash in the platform's colour, then the platform's own landing page
     wash.style.setProperty("--c", x.c); wash.style.setProperty("--d", x.d);
     $("#wash-ic").innerHTML = ic(x.icon); $("#wash-name").textContent = x.name;
     wash.hidden = false; wash.classList.remove("on"); void wash.offsetWidth; wash.classList.add("on");
-    setTimeout(() => { location.href = x.url; }, 380);
-  });
+    setTimeout(() => { location.href = url; }, 380);
+    })(x, url);
+  }
   addEventListener("pageshow", () => { wash.hidden = true; wash.classList.remove("on"); });
 
   let tt;
@@ -1106,6 +1321,6 @@
     clearTimeout(tt); tt = setTimeout(() => { t.classList.add("out"); setTimeout(() => (t.hidden = true), 220); }, 3400);
   }
 
-  if (!location.hash) history.replaceState(null, "", S ? "#/home" : "#/login");
-  render(true);
+  root.innerHTML = `<div class="boot" aria-busy="true" aria-label="Loading Skilido"><img src="assets/brand/skilido-dark.webp" alt="" width="128" height="38"><i></i></div>`;
+  boot();
 })();
