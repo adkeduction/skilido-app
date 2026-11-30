@@ -145,7 +145,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=109"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=110"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start); const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; history.replaceState(null, "", "#/login"); render(true); }); if (!ok) inPortal = false; return ok; }
     catch { inPortal = false; toast("We couldn't open the learning portal. Please try again."); return false; }
@@ -463,6 +463,8 @@
     pop.addEventListener("click", (e) => e.stopPropagation());
     $(".login").addEventListener("click", closePop);
     $(".login").addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+    // the website sign-in is the artifact's flow (door.js); the older identity flow stays behind ?backend=1
+    if (!BACKEND && window.SkilidoDoor) { F = null; return window.SkilidoDoor.mount($(".lcard"), { enter: (start) => enterPortal(start), toast }); }
     $("#ob-back").addEventListener("click", () => DOORS.includes(F.step) ? show("demo", true) : show(F.step === "code" ? "contact" : F.step === "consent" ? "register" : F.view && F.view.stage === "path" ? "path" : "contact", true));
     // resume a half-finished sign-in instead of starting over
     F = { kids: [], consent: {}, view: ME && ME.stage !== "done" ? ME : null };

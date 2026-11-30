@@ -215,3 +215,16 @@ a.pt-sug:active, a.pt-task:active, a.pt-lesson:active, a.pt-course:active { tran
 .pt-lesson .pt-lt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pt-meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .pt-meta .ic { width: 14px; height: 14px; }
 @media (max-width: 560px) { .pt-unit-list .pt-lesson { grid-template-columns: 32px minmax(0, 1fr) 16px; gap: 12px; padding: 12px 14px; } .pt-meta { display: none; } .pt-unit header { padding: 14px; } .pt-cont { flex-wrap: wrap; } .pt-cont .btn { width: 100%; justify-content: center; } }
+
+/* ---------- v110: parent portal ---------- */
+.pt-fam .pt-hero-main { background: linear-gradient(135deg, #0F766E, #134E4A 60%, #042F2E) !important; padding-right: clamp(22px, 4vw, 36px) !important; min-height: 0; }
+.pt-sub { color: rgba(255, 255, 255, .8); font-size: 15px; max-width: 46ch; }
+.pt-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.pt-kid { display: grid; gap: 14px; padding: 20px; border-radius: 26px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .03), 0 18px 40px -30px rgba(11, 24, 70, .4); }
+.pt-kid header { display: flex; align-items: center; gap: 14px; }
+.pt-kid-av { width: 56px; height: 56px; flex: none; border-radius: 18px; display: grid; place-items: center; font: 800 24px/1 var(--display); color: #fff; background: var(--c); }
+.pt-kid-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .pt-kid-stats div { padding: 10px; border-radius: 14px; background: #F5F6FB; } .pt-kid-stats b { display: block; font: 800 20px/1.1 var(--display); color: var(--navy); } .pt-kid-stats small { font-size: 12px; color: var(--ink-2); }
+.pt-kid-c { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 10px; align-items: center; font-size: 13.5px; } .pt-kid-c em { font-style: normal; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pt-kid-next { display: flex; gap: 6px; align-items: flex-start; font-size: 13.5px; color: #1D4ED8; } .pt-kid-next .ic { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.pt-cons { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 4px; } .pt-cons legend { font-weight: 700; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; } .pt-cons .chk { align-items: flex-start; font-size: 14px; line-height: 1.4; } .pt-cons .chk .box { flex: none; margin-top: 1px; }
+.pt-doc .pt-form select { min-height: 44px; }
