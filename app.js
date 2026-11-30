@@ -145,7 +145,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=107"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=108"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal() {
     try { const P = await loadPortal(); inPortal = true; const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; history.replaceState(null, "", "#/login"); render(true); }); if (!ok) inPortal = false; return ok; }
     catch { inPortal = false; toast("We couldn't open the learning portal. Please try again."); return false; }

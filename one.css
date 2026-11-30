@@ -232,3 +232,14 @@ dialog.qz .ob { max-width: none; } dialog.qz .ob .lc-sub { margin: 14px 0 16px; 
 .db svg { max-width: 560px; } .db-ax { font-size: 12px; } .db-n { font-size: 13px; }
 .lnav-in .ln-t { min-height: 44px; } .foot a { display: inline-block; padding: 12px 4px; } .tlink { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
 .lnav-in .ltabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .lnav-in .ltabs::-webkit-scrollbar { display: none; }
+
+/* ---------- v108: sign-in on desktop. The picture stays put; only the right panel scrolls ---------- */
+@media (min-width: 1000px) {
+  html:has(.login), body:has(.login) { overflow: hidden; }
+  .login { height: 100vh; height: 100svh; min-height: 0; overflow: hidden; }
+  .login-art { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 0; align-self: start; }
+  .login-main { height: 100vh; height: 100svh; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(10, 27, 77, .25) transparent; scroll-behavior: smooth; }
+  .login-main > .lcard { flex: none; }
+  .ob-demos { padding-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .login-main { scroll-behavior: auto; } }
