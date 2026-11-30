@@ -228,3 +228,5 @@ a.pt-sug:active, a.pt-task:active, a.pt-lesson:active, a.pt-course:active { tran
 .pt-kid-next { display: flex; gap: 6px; align-items: flex-start; font-size: 13.5px; color: #1D4ED8; } .pt-kid-next .ic { width: 15px; height: 15px; flex: none; margin-top: 2px; }
 .pt-cons { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 4px; } .pt-cons legend { font-weight: 700; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; } .pt-cons .chk { align-items: flex-start; font-size: 14px; line-height: 1.4; } .pt-cons .chk .box { flex: none; margin-top: 1px; }
 .pt-doc .pt-form select { min-height: 44px; }
+.pt-head .tlink { flex: none; white-space: nowrap; }
+@media (max-width: 420px) { .pt-head { flex-wrap: wrap; } .pt-kid-stats small { font-size: 11.5px; } .pt-kid-stats div { padding: 8px; } .pt-kid { padding: 16px; } }
