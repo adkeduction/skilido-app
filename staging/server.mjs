@@ -227,7 +227,7 @@ export async function createApp() {
 
   /* ---------- static files ---------- */
   const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
-  const CSP = "default-src 'self'; img-src 'self' data: https://skilido.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
+  const CSP = "default-src 'self'; img-src 'self' data: https://skilido.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
   const mem = new Map();
   async function file(req, res, url) {
     let rel = decodeURIComponent(url.pathname); if (rel === "/") rel = "/index.html";

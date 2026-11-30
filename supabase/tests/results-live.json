@@ -1,0 +1,196 @@
+{
+ "ranAt": "2026-11-30T09:19:05.514Z",
+ "base": "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/identity",
+ "pass": 37,
+ "total": 37,
+ "requests": 61,
+ "p50": 189,
+ "p95": 570,
+ "results": [
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "both accounts found, nothing linked yet",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "no data before proof",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "wrong FLY PIN refused",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "both proved; two children arrive",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "weak PIN refused",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "B2B entitlements with My School",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "school page for a linked child",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "passport merges FLY skills and Club points",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "avatar saved to the account",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "avatar input validated",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "signed out session is dead",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "data survives: next sign-in asks only for the PIN",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "locked session reads nothing",
+   "pass": true
+  },
+  {
+   "group": "On FLY and the Club, two children",
+   "name": "unlock restores children and avatar from the database",
+   "pass": true
+  },
+  {
+   "group": "Club only = direct family",
+   "name": "classified B2C, only consent asked",
+   "pass": true
+  },
+  {
+   "group": "Club only = direct family",
+   "name": "child taken from the Club record",
+   "pass": true
+  },
+  {
+   "group": "Club only = direct family",
+   "name": "FLY and Club yes, My School no",
+   "pass": true
+  },
+  {
+   "group": "Club only = direct family",
+   "name": "My School refused by the server",
+   "pass": true
+  },
+  {
+   "group": "New partner-school parent",
+   "name": "unknown number chooses a path",
+   "pass": true
+  },
+  {
+   "group": "New partner-school parent",
+   "name": "class code + Student ID + verified mobile links the child",
+   "pass": true
+  },
+  {
+   "group": "New partner-school parent",
+   "name": "no duplicate on a second try",
+   "pass": true
+  },
+  {
+   "group": "New partner-school parent",
+   "name": "B2B with My School",
+   "pass": true
+  },
+  {
+   "group": "New direct family",
+   "name": "registration without consent refused",
+   "pass": true
+  },
+  {
+   "group": "New direct family",
+   "name": "registered, name sanitised",
+   "pass": true
+  },
+  {
+   "group": "New direct family",
+   "name": "retry creates nothing twice",
+   "pass": true
+  },
+  {
+   "group": "New direct family",
+   "name": "B2C: no My School",
+   "pass": true
+  },
+  {
+   "group": "New direct family",
+   "name": "no parent mobile on file: waits for the school office, no student data",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "right slip, wrong mobile: refused with nothing disclosed",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "wrong slip gets the same answer",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "start looks the same for known and unknown numbers",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "a real-looking number cannot read a code",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "wrong code refused",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "no session, no data",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "forged session token refused",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "other websites cannot call it",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "half-finished account reaches no data",
+   "pass": true
+  },
+  {
+   "group": "Refusals",
+   "name": "tables are not readable through the public data API",
+   "pass": true
+  }
+ ]
+}
