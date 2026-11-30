@@ -9,7 +9,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const ic = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const store = { get() { try { return localStorage.getItem(TK) || sessionStorage.getItem(TK) || ""; } catch { return ""; } }, set(v, keep) { try { localStorage.setItem(TK, ""); sessionStorage.setItem(TK, ""); if (v) (keep ? localStorage : sessionStorage).setItem(TK, v); } catch {} } };
-  let ST = null, root = null, onExit = null, onLeave = null, tick = null, toastT = null, bound = false;
+  let EMBED = null, ST = null, root = null, onExit = null, onLeave = null, tick = null, toastT = null, bound = false;
 
   async function api(method, path, body) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
@@ -163,7 +163,7 @@
     },
     learn() {
       const grp = (title, sub, list) => (list.length ? `<section class="pt-sec">${head(title, sub)}<div class="pt-grid">${list.map(courseCard).join("")}</div></section>` : "");
-      const banner = (t, sub, n) => `<section class="pt-banner"><div><h1 tabindex="-1">${t}</h1><p>${sub}</p></div><span class="pt-art xl">${spr(n)}</span></section>`;
+      const banner = (t, sub, n) => EMBED ? "" : `<section class="pt-banner"><div><h1 tabindex="-1">${t}</h1><p>${sub}</p></div><span class="pt-art xl">${spr(n)}</span></section>`;
       const go = allLessons().find((l) => l.state === "started"), strip = go ? `<a class="pt-cont" href="#/p/lesson/${go.id}" style="--c:${go.course.colour}"><span class="pt-art">${courseArt(go.course)}</span><span class="pt-lt"><small>Continue where you stopped · step ${go.position + 1}</small><b>${esc(go.title)}</b></span><span class="btn btn-acc btn-sm" style="--c:${go.course.colour}">${ic("play")}Continue</span></a>` : "";
       const L = allLessons(), done = L.filter((l) => l.state === "done").length, pct = L.length ? Math.round(done / L.length * 100) : 0;
       const sum = xstats([[`${pct}%`, kid() ? "Of all lessons" : "Of all training"], [done, kid() ? "Lessons done" : "Sessions done"], [ST.certificates.length, "Certificates"]]);
@@ -319,7 +319,7 @@
     if (a === "menu") { const m = $(".me-menu"); m.hidden = !m.hidden; el.setAttribute("aria-expanded", !m.hidden); return; }
     if (a === "signout" || a === "switch") { await api("POST", "/logout"); if (!smode() && window.SkilidoDoor) window.SkilidoDoor.clearRemembered(); FAM = null; return exit(); }
     if (a === "smode") { const k = FAM.find((x) => x.id === id); if (!k || !window.SkilidoDoor) return; const me = ST.me, r = await window.SkilidoDoor.pinSheet({ title: `Hi ${k.first}! Your secret PIN?`, sub: "Student mode shows learning only. Leaving it needs the parent's PIN.", len: 4, hint: k.demoPin ? `Sample PIN: ${k.demoPin}` : "", submit: async (pin) => { const x = await api("POST", "/family/student-mode", { child: k.id, pin }); return x.ok ? { ok: true, data: x.data } : { ok: false, message: x.data.message }; } });
-      if (!r) return; window.SkilidoDoor.markStudentMode({ contact: me.mobile || me.email, name: me.name, role: "parent" }); store.set(r.data.token, false); ST = r.data; FAM = null; shell(); bind(); history.replaceState(null, "", "#/p/home"); await route(); return toast(`Student mode for ${k.first}. Leaving needs your PIN.`); }
+      if (!r) return; window.SkilidoDoor.markStudentMode({ contact: me.mobile || me.email, name: me.name, role: "parent" }); store.set(r.data.token, false); ST = r.data; FAM = null; if (EMBED) { toast(`Student mode for ${k.first}. Leaving needs your PIN.`); return EMBED.switched(); } shell(); bind(); history.replaceState(null, "", "#/p/home"); await route(); return toast(`Student mode for ${k.first}. Leaving needs your PIN.`); }
     if (a === "retry") return route();
     if (a === "bell") { const sh = $("#pt-sheet"); sh.hidden = false; sh.innerHTML = `<div class="pt-sheet-in" role="dialog" aria-label="Notifications"><div class="pt-head"><h2>Notifications</h2><button class="ibtn" data-act="closebell" aria-label="Close">${ic("x")}</button></div>${ST.notifications.length ? ST.notifications.map((n) => `<a class="pt-note-row ${n.read ? "" : "new"}" href="#/p/${({ assignments: "tasks", workshops: "live", training: "learn", progress: "growth", learn: "learn", review: "review" })[n.link] || "home"}" data-act="closebell"><i></i><span>${esc(n.body)}<small>${fmtDate(n.at)} · ${fmtTime(n.at)}</small></span></a>`).join("") : empty("bell", "No notifications", "")}</div>`; if (ST.notifications.some((n) => !n.read)) { await api("POST", "/notifications/read"); ST.notifications.forEach((n) => (n.read = true)); const d = $(".ibtn .dot"); if (d) d.remove(); } return; }
     if (a === "closebell") { $("#pt-sheet").hidden = true; return; }
@@ -346,7 +346,12 @@
   async function loadAdmin(msg) { const r = await api("GET", "/admin/overview"); if (r.ok) AD = r.data; route(); if (msg) toast(msg); }
 
   /* ---------- routing ---------- */
+  function afterRender(sc) {
+    setTimeout(() => $$(".x-bar i", root).forEach((b) => b.classList.add("go")), 40);
+    const ta = $("#pt-body", sc); if (ta) { let tm; const len = () => ($("#pt-len").textContent = `${ta.value.trim().length} characters`); len(); ta.addEventListener("input", () => { len(); $("#pt-saved").textContent = "Saving…"; clearTimeout(tm); tm = setTimeout(async () => { const r = await api("POST", "/assignment/draft", { id: ta.dataset.task, body: ta.value }); const a = ST.assignments.find((x) => x.id === ta.dataset.task); if (r.ok && a) { a.body = ta.value; a.savedAt = r.data.savedAt; if (a.status === "upcoming") a.status = "draft"; } if ($("#pt-saved")) $("#pt-saved").textContent = r.ok ? `Saved ${fmtTime(r.data.savedAt)}` : r.status === 409 ? "Already handed in" : "Not saved yet. We'll retry as you type."; }, 1200); }); }
+  }
   async function route() {
+    if (EMBED) return EMBED.rerender();
     if (!ST) return;
     if (onLeave && !/^#\/p(\/|$)/.test(location.hash)) { removeEventListener("hashchange", route); clearInterval(tick); LP = null; const f = onLeave; onLeave = null; return f(); }
     const p = location.hash.replace(/^#\/p\/?/, "").split("/").filter(Boolean), view = p[0] || "home", sc = $("#screen"); if (!/^#\/p(\/|$)/.test(location.hash)) { history.replaceState(null, "", "#/p/home"); }
@@ -362,16 +367,17 @@
     document.title = `${(NAVS[ST.me.role].find((n) => n[0] === view) || [0, view === "me" ? "Profile" : "Skilido"])[1]} · Skilido`; scrollTo({ top: 0, behavior: "instant" }); const h = $("h1", sc); if (h) h.focus({ preventScroll: true });
     const ta = $("#pt-body"); if (ta) { let tm; const len = () => ($("#pt-len").textContent = `${ta.value.trim().length} characters`); len(); ta.addEventListener("input", () => { len(); $("#pt-saved").textContent = "Saving…"; clearTimeout(tm); tm = setTimeout(async () => { const r = await api("POST", "/assignment/draft", { id: ta.dataset.task, body: ta.value }); const a = ST.assignments.find((x) => x.id === ta.dataset.task); if (r.ok && a) { a.body = ta.value; a.savedAt = r.data.savedAt; if (a.status === "upcoming") a.status = "draft"; } if ($("#pt-saved")) $("#pt-saved").textContent = r.ok ? `Saved ${fmtTime(r.data.savedAt)}` : r.status === 409 ? "Already handed in" : "Not saved yet. We'll retry as you type."; }, 1200); }); }
   }
+  const mine = (t) => !EMBED || !!(t && t.closest && t.closest(".pt-embed, .lp, .pt-sheet"));
   function bind() {
-    addEventListener("hashchange", route); clearInterval(tick);
+    if (!EMBED) addEventListener("hashchange", route); clearInterval(tick);
     tick = setInterval(() => $$("[data-count]").forEach((el) => (el.textContent = `Starts ${until(el.dataset.count)}`)), 30000);
     if (bound) return; bound = true;
-    root.addEventListener("click", (e) => { const el = e.target.closest("[data-act]"); if (el && root.contains(el) && el.tagName !== "INPUT") { if (el.tagName !== "A") e.preventDefault(); act(el.dataset.act, el); } else if (!e.target.closest(".me")) { const m = $(".me-menu"); if (m) m.hidden = true; } });
-    root.addEventListener("change", (e) => { const el = e.target.closest("input[data-act]"); if (el) act(el.dataset.act, el); });
-    root.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".lp-bucket")) { e.preventDefault(); act("bucket", e.target); } if (e.key === "Escape") { const sh = $("#pt-sheet"); if (sh) sh.hidden = true; } });
-    root.addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
+    root.addEventListener("click", (e) => { if (!mine(e.target)) return; const el = e.target.closest("[data-act]"); if (el && root.contains(el) && el.tagName !== "INPUT") { if (el.tagName !== "A") e.preventDefault(); act(el.dataset.act, el); } else if (!e.target.closest(".me")) { const m = $(".me-menu"); if (m) m.hidden = true; } });
+    root.addEventListener("change", (e) => { if (!mine(e.target)) return; const el = e.target.closest("input[data-act]"); if (el) act(el.dataset.act, el); });
+    root.addEventListener("keydown", (e) => { if (!mine(e.target)) return; if ((e.key === "Enter" || e.key === " ") && e.target.matches(".lp-bucket")) { e.preventDefault(); act("bucket", e.target); } if (e.key === "Escape") { const sh = $("#pt-sheet"); if (sh) sh.hidden = true; } });
+    root.addEventListener("submit", async (e) => { if (!mine(e.target)) return; e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
       if (!ST) return;
-      if (f.id === "pt-addslip" || f.id === "pt-adddirect") { const consent = { version: "skilido-family-2026-11", items: [0, 1, 2, 3, 4].map((i) => !!d["c" + i]) }; const body = f.id === "pt-addslip" ? { consent, link: { classCode: d.classCode, studentId: d.studentId } } : { consent, child: { name: d.name, grade: +d.grade, pin: d.pin } }; const r = await api("POST", "/family/child/add", body); if (!r.ok) return toast(r.data.message || "Please try again."); FAM = r.data.children; location.hash = "#/p/home"; return toast("Your child is connected."); }
+      if (f.id === "pt-addslip" || f.id === "pt-adddirect") { const consent = { version: "skilido-family-2026-11", items: [0, 1, 2, 3, 4].map((i) => !!d["c" + i]) }; const body = f.id === "pt-addslip" ? { consent, link: { classCode: d.classCode, studentId: d.studentId } } : { consent, child: { name: d.name, grade: +d.grade, pin: d.pin } }; const r = await api("POST", "/family/child/add", body); if (!r.ok) return toast(r.data.message || "Please try again."); FAM = r.data.children; location.hash = EMBED ? "#/learn/overview" : "#/p/home"; return toast("Your child is connected."); }
       if (f.classList.contains("pt-rev")) { const r = await api("POST", "/admin/evaluate", { user: f.dataset.user, assignment: f.dataset.asg, score: +d.score, feedback: d.feedback }); return r.ok ? loadAdmin("Saved. The learner was notified.") : toast(r.data.message); }
       if (f.id === "pt-new") { const r = await api("POST", "/admin/session", { ...d, minutes: +d.minutes, mandatory: !!d.mandatory, startsAt: new Date(d.startsAt).toISOString() }); return r.ok ? loadAdmin("Session scheduled.") : toast(r.data.message); } });
   }
@@ -382,6 +388,14 @@
     async register(body) { const r = await api("POST", "/register", body); if (r.ok) { store.set(r.data.token, false); ST = r.data; } return r; },
     async login(email, password, keep) { const r = await api("POST", "/login", { email, password, keep }); if (r.ok) { store.set(r.data.token, keep); ST = r.data; } return r; },
     async whoami() { if (!store.get()) return null; const r = await api("GET", "/state"); if (!r.ok) return null; ST = r.data; let family = null; if (ST.me.role === "parent") { const f = await api("GET", "/family"); family = f.ok ? f.data.children : []; FAM = family; } return { me: ST.me, family, smode: smode(), certificates: ST.certificates.length }; },
+    /* the site's Learn / Ayati Academy pages render these views in their own layout */
+    embed(o) { EMBED = o; root = o.root; onExit = o.exit; if (!$("#pt-sheet")) { const d = document.createElement("div"); d.className = "pt-sheet"; d.id = "pt-sheet"; d.hidden = true; document.body.appendChild(d); } bind(); },
+    ready: () => !!ST,
+    role: () => (ST ? ST.me.role : null),
+    html(view, arg) { if (!ST || !V[view]) return empty("book", "We couldn't load this", "Please refresh the page.", ""); LP = null; return `<div class="pt-embed pt-page" data-view="${view}">${V[view](arg).replace(/<h1 class="pt-title"[^>]*>[\s\S]*?<\/h1>/, "")}</div>`; },
+    after(el) { afterRender(el); },
+    lesson(id) { return openLesson(id); },
+    async refresh() { return refresh(); },
     async logout() { await api("POST", "/logout"); store.set(""); ST = null; FAM = null; },
     async mount(el, done, leave) { root = el; onExit = done; onLeave = leave || null; if (!ST && !(await refresh())) { store.set(""); return false; } shell(); bind(); if (!/^#\/p(\/|$)/.test(location.hash)) history.replaceState(null, "", "#/p/home"); await route(); return true; },
   };

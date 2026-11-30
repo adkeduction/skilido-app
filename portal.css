@@ -345,3 +345,11 @@ a.x-tile:hover, button.x-tile:hover { transform: translateY(-1px); } a.x-tile:ac
 .sk-live { margin: 18px auto; max-width: 1120px; width: calc(100% - 2 * clamp(16px, 4vw, 32px)); }
 .sk-live .x-hero-art { display: grid; place-items: center; color: var(--c); } .sk-live .x-hero-art .ic { width: 34px; height: 34px; }
 .me-menu .me-live { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-weight: 600; color: var(--navy, #0A1048); text-decoration: none; } .me-menu .me-live:hover { background: rgba(10, 27, 77, .06); } .me-menu .me-live .ic { width: 18px; height: 18px; }
+
+/* v120 · learning inside the Skilido site (Learn, Ayati Academy): site layout, portal content */
+.pane > .pt-embed { max-width: none; padding: 8px 0 24px; animation: none; }
+.pane > .pt-embed .pt-sec:first-child, .pane > .pt-embed > .x-st:first-child { margin-top: 8px; }
+.pt-embed .x-blk, .pt-embed .x-st div { border-radius: 24px; box-shadow: 0 1px 2px rgba(10, 27, 77, .05), 0 14px 32px -24px rgba(10, 27, 77, .35); }
+.pt-embed .x-cols.x-tight { margin-top: 18px; }
+.shell:has(.lp) .tabbar { display: none; }
+.shell #screen > .lp { max-width: 860px; margin: 0 auto; padding: 18px clamp(16px, 4vw, 32px) 40px; }

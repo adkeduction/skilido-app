@@ -56,10 +56,18 @@
   ];
   /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
   const ROLE = {
-    parent: { home: "#/home", nav: ["home", "kids", "school", "learn", "passport", "lifelab"], pages: ["home", "school", "learn", "passport", "lifelab"], hide: ["fly", "bazaar", "ayati"] },
-    student: { home: "#/home", nav: ["home", "learn", "lessons", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab"], hide: ["ayati"] },
-    teacher: { home: "#/ayati", nav: ["ayati", "training", "assign", "learn", "passport"], pages: ["ayati", "learn", "passport"], hide: ["fly", "bazaar", "club"] },
+    parent: { home: "#/home", nav: ["home", "school", "learn", "passport", "lifelab"], pages: ["home", "school", "learn", "passport", "lifelab", "p"], hide: ["fly", "bazaar", "ayati"] },
+    student: { home: "#/home", nav: ["home", "learn", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati"] },
+    teacher: { home: "#/ayati", nav: ["ayati"], pages: ["ayati", "p"], hide: ["fly", "bazaar", "club", "learn", "passport", "lifelab", "spotlight"] },
   };
+  /* Learn (students, parents) and Ayati Academy (teachers) show the account's real learning, in sections chosen for each role. */
+  const LTABS = {
+    student: { learn: [["overview", "My courses", "book"], ["tasks", "Tasks", "checkbox"], ["live", "Live sessions", "video"], ["progress", "My progress", "trend"]] },
+    parent: { learn: [["overview", "My children", "users"], ["add", "Add a child", "plus"]] },
+    teacher: { ayati: [["overview", "My training", "cap"], ["tasks", "Assignments", "checkbox"], ["live", "Workshops", "video"], ["resources", "Resources", "folder"], ["progress", "Certificates", "award"]] },
+  };
+  const realPane = (k) => !!(ME && ME.learn && LTABS[ME.role] && LTABS[ME.role][k]);
+  const tabsOf = (k) => (realPane(k) ? LTABS[ME.role][k] : PRODUCTS[k].tabs);
   const PORTAL_TABS = { kids: ["Children", "users", "#/p/kids"], lessons: ["My lessons", "play", "#/p/learn"], training: ["My training", "award", "#/p/learn"], assign: ["Assignments", "checkbox", "#/p/tasks"] };
   const roleOf = () => (ME && ME.learn && ROLE[ME.role]) || null;
   const NAV = [["home", "Home", "home"], ["learn", "Learn", "book"], ["ayati", "Ayati", "cap"], ["passport", "Passport", "idcard"], ["lifelab", "LifeLab", "bulb"]];
@@ -91,19 +99,22 @@
   function parse() {
     if (!S) return { view: "login" };
     const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+    if (p[0] === "p" && ME && ME.learn && ME.role !== "admin") { const base = ME.role === "teacher" ? "ayati" : "learn", v = p[1] || "home";
+      if (v === "lesson" && p[2]) return { view: "lesson", p: base, id: decodeURIComponent(p[2]) };
+      if ((v === "course" || v === "task") && p[2]) return { view: "product", p: base, tab: v === "task" ? "tasks" : "overview", study: v, id: decodeURIComponent(p[2]) };
+      return { view: "product", p: base, tab: { home: "overview", learn: "overview", kids: "overview", tasks: "tasks", live: "live", growth: "progress", resources: "resources", addchild: "add" }[v] || "overview" }; }
     const R = roleOf(), want = p[0] || "home";
     if (R && !R.pages.includes(want)) { if (want !== "home" || R.home !== "#/home") { const h = R.home; setTimeout(() => { history.replaceState(null, "", h); render(); if (want !== "home") toast("That page isn't part of your account."); }, 0); return { view: "none" }; } }
     if (p[0] === "school") return can("mySchool") ? { view: "school" } : { view: "home", denied: true };
-    if (PRODUCTS[p[0]]) { const tabs = PRODUCTS[p[0]].tabs.map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
+    if (PRODUCTS[p[0]]) { const tabs = tabsOf(p[0]).map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
     return { view: "home" };
   }
-  const navKey = (c) => (c.view === "product" ? c.p : c.view);
+  const navKey = (c) => (c.view === "product" || c.view === "lesson" ? c.p : c.view);
   const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
   addEventListener("hashchange", () => render());
 
   function render(first = false) {
     if (inPortal) return;
-    if (ME && ME.learn && /^#\/p(\/|$)/.test(location.hash)) { enterPortal(location.hash); return; }
     const next = parse(), prev = cur; if (next.view === "none") return;
     if (next.view === "login") {
       if (location.hash !== "#/login") history.replaceState(null, "", "#/login");
@@ -112,10 +123,10 @@
     }
     // tab change inside a product page
     if (prev.view === "product" && next.view === "product" && prev.p === next.p) {
-      if (prev.tab === next.tab) return;
+      if (prev.tab === next.tab && prev.study === next.study && prev.id === next.id) return;
       // swap the section at once with a short fade (a view transition here stacked with the reveal and left a blank gap)
       const pane = $("#pane");
-      pane.innerHTML = personalise(paneHTML(next.p, next.tab));
+      pane.innerHTML = personalise(paneHTML(next.p, next.tab, next.study, next.id)); postPane(pane, next.p);
       setTabs(next.tab);
       const ln = $(".lnav"); if (ln && scrollY > ln.offsetTop) scrollTo({ top: ln.offsetTop, behavior: "instant" });
       enhance(pane);
@@ -132,9 +143,10 @@
       clearNames();
       if (!$(".shell")) { root.innerHTML = shellHTML(); bindShell(); }
       const screen = $("#screen");
-      screen.innerHTML = personalise(next.view === "home" ? homeHTML() : next.view === "school" ? schoolHTML() : productHTML(next.p, next.tab));
-      if (ME.learn && (next.view === "home" || (next.view === "product" && ["learn", "ayati", "passport"].includes(next.p)))) { const t = ME.role === "teacher", first = screen.firstElementChild;
-        const strip = `<a class="x-hero sk-live rv" href="#/p/${t ? "learn" : next.p === "passport" ? "growth" : "learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${t ? "Your training, certificates and progress" : next.p === "passport" ? "Your saved skills and certificates" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
+      screen.innerHTML = next.view === "lesson" ? "" : personalise(next.view === "home" ? homeHTML() : next.view === "school" ? schoolHTML() : productHTML(next.p, next.tab, next.study, next.id));
+      if (next.view === "lesson") window.SkilidoPortal.lesson(next.id); else if (next.view === "product") postPane($("#pane"), next.p);
+      if (ME.learn && ME.role !== "teacher" && next.view === "home") { const t = ME.role === "teacher", first = screen.firstElementChild;
+        const strip = `<a class="x-hero sk-live rv" href="${t ? "#/ayati" : "#/learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${ME.role === "parent" ? "Your children's lessons and progress" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
         if (first) first.insertAdjacentHTML("afterend", strip); }
       { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
       next.view === "home" ? bindHome() : next.view === "product" && bindProduct(next.p, next.tab);
@@ -160,7 +172,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=119"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=121"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -174,11 +186,15 @@
     if (!w) return false;
     const m = w.me, gname = (g) => (g === -1 ? "LKG" : g === 0 ? "UKG" : g != null ? `Grade ${g}` : ""), self = { id: m.id || "me", name: m.name, kind: "fly", cls: [gname(m.grade), m.classCode && m.classCode !== "SKLDEM" ? m.classCode : ""].filter(Boolean).join(" ") || "Skilido", school: m.school || "Accord School" };
     const children = m.role === "parent" ? (w.family || []).map((k) => ({ id: k.id, name: k.name, kind: "fly", cls: k.cls || k.gradeName || "", school: k.school || "Skilido" })) : m.role === "student" ? [self] : [{ ...DEMO_ME.person.children[0] }];
+    if (m.role !== "admin") { const P = window.SkilidoPortal; P.embed({ root,
+      exit: () => { ME = null; S = null; childIx = 0; cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", "#/login"); render(true); },
+      rerender: () => { if (cur.view === "product") return repaintPane(); cur = { view: null }; render(true); },
+      switched: async () => { await siteFromLearn(); root.innerHTML = ""; cur = { view: null }; history.replaceState(null, "", "#/home"); render(true); } }); }
     adopt({ ...DEMO_ME, learn: true, role: m.role, smode: !!w.smode, contact: m.mobile || m.email || "", person: { ...DEMO_ME.person, id: m.id || "me", name: m.name, children: children.length ? children : [{ ...DEMO_ME.person.children[0] }] } });
     return true;
   }
   async function openSite(start) {
-    if (await siteFromLearn()) { const here = /^#\/(home|school|learn|ayati|passport|lifelab)(\/|$)/.test(location.hash) ? location.hash : null, r = ME.role === "admin" ? null : here || (ME.role === "teacher" ? "#/ayati" : "#/home"); if (!r) return enterPortal("#/p/home"); cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", r); render(true); return true; }
+    if (await siteFromLearn()) { const here = /^#\/(home|school|learn|ayati|passport|lifelab|p)(\/|$)/.test(location.hash) && location.hash !== "#/p/home" ? location.hash : null, r = ME.role === "admin" ? null : here || (ME.role === "teacher" ? "#/ayati" : "#/home"); if (!r) return enterPortal("#/p/home"); cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", r); render(true); return true; }
     return enterPortal(start);
   }
   const hasPortalSession = () => { try { return !!(localStorage.getItem("skilido.lt") || sessionStorage.getItem("skilido.lt")); } catch { return false; } };
@@ -224,9 +240,9 @@
     Object.assign(DEMO, { id: view.contact, name: p.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "").split(" ")[0] || "there", full: p.name || "Skilido family", child: c.name.split(" ")[0], childFull: c.name, grade: c.cls || "", school: c.school || "", ctx: [c.name, c.cls, c.school].filter(Boolean).join(" · ") });
   }
   // sample copy in the designed pages names the sample child; show the signed-in child's details instead
-  const personalise = (html) => !ME || (ME.demo && !ME.learn) || !kid() ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
+  const personalise = (html) => !ME || (ME.demo && !ME.learn) || !kid() || html.includes('class="pt-embed') ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
   async function boot() {
-    if (hasPortalSession()) { if (/^#\/p(\/|$)/.test(location.hash)) { const want = location.hash; if (await siteFromLearn()) { if (ME.role === "admin") return enterPortal(want); return enterPortal(want); } } else if (await openSite("#/p/home")) return; }
+    if (hasPortalSession() && (await openSite("#/p/home"))) return;
     const r = await api("GET", "/api/me");
     API.live = r.status !== 0;
     if (r.ok) adopt(r.data);
@@ -532,7 +548,7 @@
                 ${p.children.length > 1 ? `<p class="me-lab">Viewing</p>${p.children.map((c, i) => `<button role="menuitemradio" aria-checked="${i === childIx}" class="me-kid" data-child="${i}"><span class="av">${esc(c.name[0])}</span><span><b>${esc(c.name)}</b><small>${esc([c.cls, c.school].filter(Boolean).join(" · "))}</small></span>${i === childIx ? ic("check") : ""}</button>`).join("")}` : `<p class="me-ctx">Viewing ${esc(DEMO.ctx)}</p>`}
                 <p class="me-links">${p.links.map((l) => `<span>${ic("check")}${SYS[l.sys][0]}</span>`).join("")}</p>
                 <button role="menuitem" data-addschool>${ic("plus")}Add a school child</button>
-                ${ME.learn ? `<a role="menuitem" class="me-live" href="#/p/${ME.role === "teacher" ? "learn" : "home"}">${ic("book")}${ME.role === "teacher" ? "My training and certificates" : "My lessons and progress"}</a>` : ""}
+                ${ME.learn ? `<a role="menuitem" class="me-live" href="${ME.role === "teacher" ? "#/ayati" : "#/learn"}">${ic("book")}${ME.role === "teacher" ? "My training and certificates" : "My lessons and progress"}</a>` : ""}
                 <button role="menuitem" id="signout">${ic("logout")}${ME.smode ? "Exit Student mode" : "Sign out"}</button>
               </div>
             </div>
@@ -627,7 +643,8 @@
     PP[id] = r.ok ? { state: "ready", data: r.data } : { state: "error", message: (r.data && r.data.message) || "We couldn't load the passport." };
     if (kid() && kid().id === id) { useSkills(PP[id].data); if (cur.view === "product" && cur.p === "passport") repaintPane(); }
   }
-  function repaintPane() { const pane = $("#pane"); if (!pane) return; pane.innerHTML = personalise(paneHTML(cur.p, cur.tab)); enhance(pane); }
+  function repaintPane() { const pane = $("#pane"); if (!pane) return; pane.innerHTML = personalise(paneHTML(cur.p, cur.tab, cur.study, cur.id)); enhance(pane); postPane(pane, cur.p); }
+  function postPane(el, k) { if (el && realPane(k) && window.SkilidoPortal) window.SkilidoPortal.after(el); }
   const skeleton = (n = 3) => `<div class="sk-wrap" aria-busy="true" aria-label="Loading">${Array.from({ length: n }, (_, i) => `<div class="sk-card" style="--i:${i}"><i></i><i></i><i></i></div>`).join("")}</div>`;
   const errorBox = (msg, retry) => `<div class="card errbox">${ic("shield")}<div><b>${esc(msg)}</b><small>Your data is safe. Check your connection and try again.</small></div><button class="btn btn-acc btn-sm" data-retry="${retry}">Try again</button></div>`;
 
@@ -800,23 +817,23 @@
   }
 
   // illustrated banner for every inner tab: title on the left, a floating 3D object on the right
-  const BANNER_ART = { "Assessments": "x-qshield", "LEAP": "x-fly", "Home tasks": "x-qhouse", "My skills": "x-mychart", "Evidence": "x-qvideo", "Growth journey": "x-schart", "Recommendations": "x-lifelab",
+  const BANNER_ART = { "My courses": "x-learn", "My training": "x-ayati", "Tasks": "x-myclip", "Live sessions": "x-mic", "Workshops": "x-mic", "Assignments": "x-clip2", "Resources": "x-folder", "Add a child": "x-qhouse", "Assessments": "x-qshield", "LEAP": "x-fly", "Home tasks": "x-qhouse", "My skills": "x-mychart", "Evidence": "x-qvideo", "Growth journey": "x-schart", "Recommendations": "x-lifelab",
     "Badges": "t-stickers", "Courses": "x-capbook", "Modules": "x-books", "Live": "x-mic", "Certificates": "x-qshield", "Open challenges": "x-lifelab", "Post a challenge": "x-clip2" };
   const banner = (icon, title, sub) => `<section class="pbx3 rv">${deco()}<div class="pbx3-t"><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div><span class="pbx3-art float" aria-hidden="true">${BANNER_ART[title] ? art(BANNER_ART[title]) : gi(icon, null, "gi-lg")}</span></section>`;
 
   /* ================= PRODUCT PORTALS (inside Skilido) ================= */
-  function productHTML(k, tab) {
+  function productHTML(k, tab, study, id) {
     const p = PRODUCTS[k];
     return `
     <div class="prod" data-prod="${k}" style="--c:${p.c};--d:${p.d};--t:${p.t}">
       <div class="lnav">
         <div class="lnav-in">
-          <a class="ln-t" href="#/${k}/${p.tabs[0][0]}"><span class="gi gi-xs">${ic(p.icon)}</span><span>${p.name}</span></a>
-          <nav class="ltabs" aria-label="${p.name} sections"><span class="lpill" aria-hidden="true"></span>${p.tabs.map(([t, l, i]) => `<a class="lt" data-tab="${t}" href="#/${k}/${t}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
-          <span class="ln-demo" title="Designed preview with sample data">Preview</span>
+          <a class="ln-t" href="#/${k}/${tabsOf(k)[0][0]}"><span class="gi gi-xs">${ic(p.icon)}</span><span>${p.name}</span></a>
+          <nav class="ltabs" aria-label="${p.name} sections"><span class="lpill" aria-hidden="true"></span>${tabsOf(k).map(([t, l, i]) => `<a class="lt" data-tab="${t}" href="#/${k}/${t}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
+          ${realPane(k) ? "" : `<span class="ln-demo" title="Designed preview with sample data">Preview</span>`}
         </div>
       </div>
-      <div id="pane" class="pane">${paneHTML(k, tab)}</div>
+      <div id="pane" class="pane">${paneHTML(k, tab, study, id)}</div>
     </div>`;
   }
   function bindProduct(k, tab) { requestAnimationFrame(() => setTabs(tab, false)); }
@@ -831,7 +848,15 @@
     nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2, behavior: anim && !reduce.matches ? "smooth" : "auto" });
   }
   addEventListener("resize", () => cur.view === "product" && setTabs(cur.tab, false));
-  const paneHTML = (k, tab) => ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
+  function realHTML(k, tab, study, id) {
+    const P = window.SkilidoPortal; if (!P || !P.ready()) return skeleton(3);
+    if (study) return P.html(study, id);
+    const par = ME.role === "parent", view = { overview: par ? "kids" : "learn", tasks: "tasks", live: "live", progress: "growth", resources: "resources", add: "addchild" }[tab] || "learn";
+    const B = { "learn/overview": par ? null : ["book", "My courses", "Stories, ventures and speaking skills, one small step at a time. Every answer is saved to your account."], "ayati/overview": ["cap", "My training", "Your Ayati Academy modules, sessions and certificates. Mandatory training comes first."], "learn/tasks": ["checkbox", "Tasks", "Hand in your work here. Your teacher's feedback and score appear when it is checked."], "learn/live": ["video", "Live sessions", "Register, join from here and watch recordings afterwards."], "learn/add": ["plus", "Add a child", "Connect your child with the school slip, or add them directly."],
+      "ayati/tasks": ["checkbox", "Assignments", "Practical tasks from your training, with feedback from Ayati Academy."], "ayati/live": ["video", "Workshops", "Live training with Ayati facilitators. Attendance is recorded when you join."], "ayati/resources": ["folder", "Resources", "Workshop recordings, handouts and a guide for every training session."] }[`${k}/${tab}`];
+    return (B ? banner(...B) : "") + P.html(view);
+  }
+  const paneHTML = (k, tab, study, id) => realPane(k) ? realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
   // a row of illustrated "how it works" / "next up" cards
   const how3 = (id, title, sub, items) => `<section class="sec3">${secHead(id, title, sub)}<div class="grid3 g-how">${items.map(([obj, t, d, c = "#7C3AED", href], i) =>
     `<${href ? `a href="${href}"${href.startsWith("http") ? ` data-x="${Object.keys(PLATFORMS).find((k) => PLATFORMS[k].url === href)}"` : ""}` : "div"} class="how3 rv" style="--c:${c};--i:${i}"><span class="how3-obj">${art(obj)}</span><span class="how3-n">${i + 1}</span><b>${t}</b><p>${d}</p></${href ? "a" : "div"}>`).join("")}</div></section>`;
