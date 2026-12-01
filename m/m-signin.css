@@ -324,3 +324,52 @@ h2, h3, p { margin: 0; } img { display: block; max-width: 100%; } [hidden] { dis
 }
 .dr-scr.dark .dr-dots.pinbox.ok i, .dr-scr.dark .dr-dots.pinbox.ok i.f { background: #12805A; box-shadow: none; }
 .dr-scr.dark .dr-dots.pinbox.ok i::before { background: #fff; }
+
+/* Welcome (phone), from the approved design: glass app tiles around Leapy, a soft glow, sparkles, everything centred. */
+.wl-scr { background: radial-gradient(120% 60% at 50% 30%, #2A34B8 0%, transparent 62%), radial-gradient(90% 40% at 110% 60%, rgba(90, 80, 230, .45), transparent 60%), radial-gradient(80% 35% at -10% 95%, rgba(80, 70, 220, .45), transparent 60%), linear-gradient(180deg, #0E1365 0%, #151B78 55%, #0D1260 100%) !important; }
+.wl-scr > .dr-bd { text-align: center; align-items: center; }
+.wl-scr .dr-logo { margin: 0 auto; width: 142px; height: auto; }
+.wl-scr .dr-h { font-size: clamp(30px, 8.6vw, 38px) !important; line-height: 1.12; letter-spacing: -.02em; max-width: 340px; margin-left: auto; margin-right: auto; }
+.wl-scr .dr-p { font-size: 16.5px; line-height: 1.5; color: rgba(225, 228, 255, .8) !important; max-width: 320px; margin-left: auto; margin-right: auto; }
+.wl-scr .dr-ft { align-items: center; }
+.wl-scr .dr-btn.sun { width: 100%; min-height: 58px; border-radius: 999px; font-size: 19px; background: linear-gradient(180deg, #FFDB4D, #F9C51F); color: #0B1043; box-shadow: 0 12px 30px -8px rgba(255, 200, 40, .55), 0 0 0 1px rgba(255, 255, 255, .25) inset; }
+.wl-scr .dr-btn.ghost { font-size: 18px; } .wl-scr .dr-link { font-size: 17px; color: rgba(225, 228, 255, .9) !important; }
+.dr-orbit.wl { position: relative; flex: none; width: calc(100% + 44px); margin: 6px -22px 4px; min-height: 0; aspect-ratio: 726 / 390; }
+.wl-glow { position: absolute; left: 50%; top: 52%; width: 66%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(120, 140, 255, .35), rgba(90, 100, 240, .12) 60%, transparent); box-shadow: 0 0 0 1px rgba(160, 170, 255, .12); animation: wlGlow 5s ease-in-out infinite; }
+@keyframes wlGlow { 50% { transform: translate(-50%, -50%) scale(1.06); opacity: .8; } }
+.wl-t { position: absolute; display: block; animation: wlIn .7s cubic-bezier(.34, 1.56, .64, 1) both, wlFloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * 90ms), calc(var(--i) * -1.2s + .8s); filter: drop-shadow(0 16px 22px rgba(5, 8, 60, .45)); }
+.wl-t img { display: block; width: 100%; height: auto; }
+.wl-leo { z-index: 2; animation-name: wlIn, wlFloatC; }
+@keyframes wlIn { from { opacity: 0; transform: translateY(18px) scale(.86); } }
+@keyframes wlFloat { 50% { transform: translateY(-7px) rotate(1.2deg); } }
+@keyframes wlFloatC { 50% { transform: translateY(-5px) scale(1.015); } }
+.wl-spk { position: absolute; width: 22px; height: 22px; background: #FFC93C; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: wlTw 2.6s ease-in-out infinite; }
+.wl-spk.s1 { left: 61%; top: 6%; } .wl-spk.s2 { left: 6.5%; top: 62%; width: 17px; height: 17px; animation-delay: -1.3s; }
+@keyframes wlTw { 50% { transform: scale(.6) rotate(20deg); opacity: .55; } }
+.wl-rays { position: absolute; left: 34.5%; top: 9%; width: 9%; height: 11%; }
+.wl-rays i { position: absolute; bottom: 0; width: 4px; height: 55%; border-radius: 4px; background: #FFC93C; transform-origin: bottom; animation: wlWink 2.2s ease-in-out infinite; }
+.wl-rays i:nth-child(1) { left: 0; transform: rotate(-55deg); } .wl-rays i:nth-child(2) { left: 40%; height: 70%; transform: rotate(-20deg); animation-delay: .3s; } .wl-rays i:nth-child(3) { left: 82%; transform: rotate(8deg); animation-delay: .6s; }
+@keyframes wlWink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .wl-t, .wl-glow, .wl-spk, .wl-rays i { animation: none !important; } }
+.wl-scr > .dr-bd { justify-content: flex-start !important; padding-top: 4px; padding-bottom: 2px; }
+.wl-scr .dr-logo { margin: 4px auto 6px; }
+.dr-orbit.wl { margin: 14px -22px auto; }
+.wl-scr .dr-h { margin-top: 18px; }
+.dr-orbit.wl { aspect-ratio: 375 / 330; flex: none; }
+.wl-spk.s1 { left: 63%; top: 4%; } .wl-spk.s2 { left: 4%; top: 55%; }
+.wl-rays { left: 33%; top: 5%; width: 10%; height: 11%; }
+.dr-orbit.wl { margin-bottom: 0; } .wl-scr .dr-h { margin-top: auto; padding-top: 14px; } .wl-scr .dr-bd > .dr-p { margin-bottom: auto; }
+@media (max-height: 780px) { .wl-scr .dr-logo { width: 124px; } }
+@media (max-height: 700px) { .wl-scr .dr-h { font-size: 28px !important; } .wl-scr .dr-p { font-size: 15px; } }
+
+/* spacing to the design: bigger artwork, heading close under it, the free space above the buttons */
+.dr-orbit.wl { aspect-ratio: 375 / 352; margin-top: 10px; }
+.wl-scr .dr-h { margin-top: 14px !important; padding-top: 0; }
+.wl-scr .dr-p { margin-top: 10px; }
+.wl-scr .dr-ft { gap: 6px; padding-top: 14px; }
+.wl-scr .dr-btn.ghost { min-height: 48px; }
+
+/* the artwork grows to fill the free height, keeping the design's proportions */
+.dr-orbit.wl { flex: 1 1 auto !important; aspect-ratio: auto !important; min-height: 190px; max-height: 420px; width: calc(100% + 44px); margin: 8px -22px 0 !important; container-type: size; display: grid; place-items: center; }
+.wl-box { position: relative; width: min(100cqw, 100cqh * 375 / 352); aspect-ratio: 375 / 352; }
+.wl-scr .dr-bd > .dr-p { margin-bottom: 0; }

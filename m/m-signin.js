@@ -50,7 +50,11 @@
   function decorate(scr) {
     const orbit = $(".dr-apps", scr);
     if (orbit) {
-      orbit.classList.remove("dr-apps");
+      orbit.classList.remove("dr-apps"); orbit.classList.add("wl"); scr.classList.add("wl-scr");
+      const pp = $(".dr-p", scr); if (pp) pp.textContent = "Learning, Skill Passport, FLY and the Club — all in one place.";
+      orbit.innerHTML = `<div class="wl-box"><span class="wl-glow"></span><span class="wl-rays"><i></i><i></i><i></i></span><span class="wl-spk s1"></span><span class="wl-spk s2"></span>` + [["learn", 0, "left:5%;top:3%;width:28%"], ["pass", 1, "right:4%;top:4%;width:28%"], ["fly", 2, "left:9%;top:53%;width:23.5%"], ["club", 3, "right:6%;top:52%;width:25%"], ["leo", 4, "left:29%;top:17%;width:42%"]]
+        .map(([k, i, pos]) => `<span class="wl-t wl-${k}" style="--i:${i};${pos}"><img src="${here("art/wl-" + k + ".webp?v=1")}" alt=""></span>`).join("") + "</div>";
+      return;
       orbit.innerHTML = [["f2", 0, -3, "left:9%;top:14%", 92, "#FFC72C"], ["leapy", 1, 3, "left:40%;top:34%", 118, "#fff"], ["f1", 2, 4, "right:8%;top:6%", 78, "#E9E5FF"], ["club", 3, -2, "right:13%;top:58%", 66, "#FBF6EC", "fit", 12], ["fly", 4, 2, "left:14%;top:64%", 62, "#1D1B4B", "fit", 6]]
         .map(([k, i, r, pos, s, bg, fit, pad]) => `<span class="dr-orb${fit ? " fit" : ""}" style="--i:${i};--r:${r}deg;${pos};width:${s}px;height:${s}px;background:${bg}${pad ? `;padding:${pad}px` : ""}"><img src="${here(ART[k])}" alt=""></span>`).join("");
     }

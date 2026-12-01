@@ -167,7 +167,7 @@
   /* first visit on a phone: the artifact's splash and three welcome screens, then the real sign-in */
   async function intro(done) {
     let seen = false; try { seen = localStorage.getItem("skilido.m.intro") === "1"; } catch {}
-    if (seen || !MQ.matches) return done();
+    if (!MQ.matches) return done();
     need("m-signin", "SkilidoMobileSignIn").catch(() => {});   // ready before the welcome screens end
     try { await mount({ role: "parent", name: "", children: [], demo: true, introOnly: true, signIn: async () => {
       try { localStorage.setItem("skilido.m.intro", "1"); } catch {}
@@ -179,6 +179,10 @@
     catch { return done(); }
     if (!app) return done();
     app.showSplash();
+    // returning visitors: the hero splash and Skilido animation every time, then straight to sign-in (the three welcome screens show once)
+    if (seen) { let gone = false; const go = () => { if (gone || !app) return; gone = true; finish(); };
+      const finish = async () => { const el = host; host = null; app = null; key = ""; done(); await until(() => window.SkilidoMobileSignIn?.mounted?.(), 1500); fadeAway(el, 90).then(() => { if (!host) document.documentElement.classList.remove("m-on"); }); };
+      setTimeout(go, matchMedia("(prefers-reduced-motion: reduce)").matches ? 1400 : 6700); }
   }
 
   // crossing the phone/laptop line swaps the whole interface; the simplest correct thing is a fresh start
