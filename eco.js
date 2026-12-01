@@ -7,6 +7,9 @@
  */
 (() => {
   const host = location.hostname || "localhost", proto = location.protocol === "https:" ? "https:" : "http:";
+  // Live site: on only once the hosted worlds are set in index.html (window.SK_ECO_ORIGINS = { fly, club, spotlight }).
+  // Until then nothing changes: FLY, Bazaar, Club and Spotlight keep opening their own sites as before.
+  if (!/^(localhost|127\.0\.0\.1)$/.test(host) && !(window.SK_ECO_ORIGINS && window.SK_ECO_ORIGINS.fly && window.SK_ECO_ORIGINS.club)) return;
   const base = +location.port || 4321;   // locally the worlds sit on the next three ports (ecosystems/serve.mjs)
   const O = Object.assign({ fly: `${proto}//${host}:${base + 1}`, club: `${proto}//${host}:${base + 2}`, spotlight: `${proto}//${host}:${base + 3}` }, window.SK_ECO_ORIGINS || {});
   const FLY_ROLE = { student: "student", parent: "guardian", teacher: "teacher", admin: "coordinator" };
