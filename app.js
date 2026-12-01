@@ -212,7 +212,7 @@
       const screen = $("#screen");
       screen.innerHTML = next.view === "lesson" ? "" : personalise(next.view === "home" ? homeHTML() : next.view === "school" ? schoolHTML() : productHTML(next.p, next.tab, next.study, next.id));
       if (next.view === "lesson") window.SkilidoPortal.lesson(next.id); else if (next.view === "product") postPane($("#pane"), next.p);
-      if (ME.learn && ME.role !== "teacher" && next.view === "home") { const t = ME.role === "teacher", first = screen.firstElementChild;
+      if (ME.learn && ME.role !== "teacher" && next.view === "home" && !$(".hm-acct", screen)) { const t = ME.role === "teacher", first = screen.firstElementChild;
         const strip = `<a class="x-hero sk-live rv" href="${t ? "#/ayati" : "#/learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${ME.role === "parent" ? "Your children's lessons and progress" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
         if (first) first.insertAdjacentHTML("afterend", strip); }
       { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com(?!\/bazaar)/.test(h)) || (R.hide.includes("bazaar") && /fly\.skilido\.com\/bazaar/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
@@ -841,66 +841,71 @@
   const c3 = ({ tag = "a", attrs = "", c, obj, title, sub, ext = false, cls = "", i = 0, alt = "" }) =>
     `<${tag} class="c3 rv ${cls}" ${attrs} style="--c:${c};--i:${i}"><span class="c3-obj">${art(obj, alt)}</span><span class="c3-t"><b>${title}</b><small>${sub}</small></span><span class="go3" aria-hidden="true">${ic(ext ? "ext" : "arrow")}</span></${tag}>`;
   const secHead = (id, title, sub, more = "", center = false) => `<div class="sh3${center ? " sh3-c" : ""}"><h2 id="${id}">${center ? `<i class="rays rays-l" aria-hidden="true"></i>` : `<i class="rays" aria-hidden="true"></i>`}${title}${center ? `<i class="rays rays-r" aria-hidden="true"></i>` : ""}</h2>${sub ? `<p>${sub}</p>` : ""}${more}</div>`;
+  /* HOME (home.css .hm): hero, Explore Skilido (four worlds + one wide), next LEAP activity, My Skilido, Coming up, footer, account bar.
+     Every picture is the site's own 3D art; rays, tiles and chips are drawn in code. */
+  const rays = (cls = "") => `<svg class="hm-rays ${cls}" viewBox="0 0 30 26" aria-hidden="true"><path d="M4 16 L10 19"/><path d="M8 6 L12 12"/><path d="M18 3 L18 10"/></svg>`;
+  const HM_TILES = { learn: ["#DCEBFF", "#EEF5FF", "#2563EB", "x-learn", "Learn", "3L & LEAP programmes with stories, activities and practice."], fly: ["#FFE3D3", "#FFF2EA", "#EA580C", "x-rocket", "FLY", "A Venture Lab for curious young founders."],
+    bazaar: ["#FFE7D2", "#FFF5EC", "#EA580C", "x-bazaar", "FLY Bazaar", "Kids' own creations and products."], lifelab: ["#FFF1C9", "#FFF9E8", "#D97706", "x-lifelab", "Life Lab", "Build life skills like confidence, empathy and teamwork."],
+    spotlight: ["#F6DDF7", "#FDF1FD", "#A21CAF", "x-mic", "Spotlight", "The national stage for young talent and achievers."], club: ["#ECE8FF", "#F7F5FF", "#5B4BDB", null, "Family Club", "Icons Family Club: activities, perks and parent circles."] };
   function homeHTML() {
-    const left = TODOS.filter(([id]) => !done.has(id)).length;
+    const left = TODOS.filter(([id]) => !done.has(id)).length, par = isParent(), R = roleOf(), hide = R ? R.hide : ROLE.parent.hide;
+    const worlds = EXPLORE.map(([k]) => k).filter((k) => !hide.includes(k) && k !== "passport" && k !== "ayati"), grid = worlds.slice(0, 4), wide = worlds[4];
+    const href = (k) => (PRODUCTS[k] ? `href="#/${k}"` : `href="${PLATFORMS[k].url}" data-x="${k}" aria-label="${PLATFORMS[k].name}, opens inside Skilido"`);
+    const out = (k) => k === "spotlight";   // Spotlight opens its own stage: the arrow points out
+    const tile = (k, i) => { const [a, b, c, obj, t, d] = HM_TILES[k]; return `<a class="hm-card hm-world" ${href(k)} style="--a:${a};--b:${b};--c:${c};--i:${i}"><span class="hm-art">${rays()}${obj ? art(obj) : `<span class="hm-club">${ic("users")}</span>`}</span><span class="hm-t"><b>${t}</b><small>${d}</small></span><span class="hm-go">${ic(out(k) ? "ext" : "arrow")}</span></a>`; };
+    const my = [["x-mybook", "#DCEBFF", "#EEF5FF", "#2563EB", "Continue learning", "Story 6 · The Clever Crow", "#/learn/learning"], ["x-myclip", "#FFE6D9", "#FFF4EE", "#EA580C", "My activities", left ? `${left} task${left > 1 ? "s" : ""} to complete` : "All done this week", "#/learn/learning"], ["x-mychart", "#DDF5E4", "#F0FBF3", "#16A34A", "My progress", "See how you're growing", par ? "#/learn" : "#/passport"]];
     return `
-    <div class="dash">
-      <section class="hx2">${deco()}
-        <div class="hx2-copy">
-          <p class="hello"><span class="av-s">${avatar(kid())}</span>Hi ${DEMO.child}! Ready to learn today? ${ic("sparkle", "ic hello-sp")}</p>
-          <h1 tabindex="-1">Learn. Build. ${swoosh("Grow.")}</h1>
-          <p class="hx2-sub">Real-world learning for confident, future-ready kids.</p>
-          <div class="ctas2">
-            <a class="btn btn-sun btn-lg" href="#/learn">${ic("play", "ic ic-solid")}Start learning ${ic("arrow")}</a>
-            <a class="btn btn-glass btn-lg" href="#/learn/home">${ic("cal")}View my plan</a>
-          </div>
-          <ul class="trust">
-            <li style="--c:#7C3AED"><span class="tr-ic">${ic("shield")}</span>Age-appropriate learning</li>
-            <li style="--c:#16A34A"><span class="tr-ic">${ic("chart")}</span>Skill-based growth</li>
-            <li style="--c:#E11D74"><span class="tr-ic">${ic("star")}</span>Trusted by parents & educators</li>
-          </ul>
+    <div class="dash hm">
+      <section class="hm-hero" aria-labelledby="hm-h1"><span class="hm-glow" aria-hidden="true"></span>
+        <div class="hm-copy">
+          <p class="hm-hello"><span class="hm-av">${avatar(kid())}</span>Hi ${DEMO.child}! Ready to learn today? ${ic("sparkle", "ic hm-spark")}</p>
+          <h1 id="hm-h1" tabindex="-1"><span class="hm-w" style="--i:0">Learn.</span> <span class="hm-w" style="--i:1">Build.</span> <span class="hm-w hm-grow" style="--i:2">Grow.<svg class="hm-swoosh" viewBox="0 0 220 26" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18 C 60 5, 150 3, 216 13"/></svg>${rays("hm-rays-h1")}</span></h1>
+          <p class="hm-sub">Real-world learning for confident, future-ready kids.</p>
+          <div class="hm-ctas"><a class="hm-btn sun" href="#/learn">${ic("play", "ic ic-solid")}Start learning ${ic("arrow")}</a><a class="hm-btn glass" href="#/learn${par ? "/learning" : "/home"}">${ic("cal")}View my plan</a></div>
+          <ul class="hm-trust">${[["shield", "#7C3AED", "Age-appropriate", "learning"], ["chart", "#16A34A", "Skill-based", "growth"], ["star", "#E11D74", "Trusted by", "parents & educators"]].map(([i, c, a, b], n) => `<li style="--c:${c};--i:${n}"><span>${ic(i)}</span>${a}<br>${b}</li>`).join("")}</ul>
         </div>
-        <div class="hx2-art float">${learningScene("kits")}</div>
+        <div class="hm-scene" aria-hidden="true">${learningScene("kits")}</div>
       </section>
 
-      ${isParent() ? "" : ME.person.reviews ? `<div class="card xlink rv" style="--x:#F59E0B">${gi("clock", "#F59E0B")}<span><b>The school office is confirming you</b><small>My School appears here as soon as they approve. Nothing about the student is shown before that.</small></span></div>` : !can("mySchool") ? `<a class="card xlink rv" href="#/home" data-addschool style="--x:#2563EB">${gi("library", "#2563EB")}<span><b>Does your child's school use Skilido?</b><small>Add the class code and Student ID from the school to unlock My School. Your progress stays.</small></span>${ic("arrow")}</a>` : ""}
-      <section class="sec3" aria-labelledby="ex-h">
-        ${secHead("ex-h", "Explore Skilido", "A complete learning ecosystem for your child's growth.", "", true)}
-        <div class="grid3 g-explore">${EXPLORE.filter(([k]) => !(roleOf() && roleOf().hide.includes(k)) && !(k === "passport" && isParent())).map(([k, obj, sub], i) => {
-          const isP = !!PRODUCTS[k], x = isP ? PRODUCTS[k] : PLATFORMS[k];
-          return c3({ attrs: isP ? `data-p="${k}" href="#/${k}"` : `data-x="${k}" href="${x.url}" aria-label="${x.name}, opens its own website"`, c: x.c, obj, title: x.name, sub, ext: !isP, i, cls: "c3-tile" }).replace('class="c3-obj"', 'class="c3-obj pc-art"');
-        }).join("")}</div>
+      <section class="hm-sec" aria-labelledby="hm-ex">
+        <header class="hm-head center">${rays("l")}<h2 id="hm-ex">Explore Skilido</h2>${rays("r")}<p>A complete learning ecosystem for your child's growth.</p></header>
+        <div class="hm-worlds">${grid.map(tile).join("")}</div>
+        ${wide ? (() => { const [a, b, c, obj, t, d] = HM_TILES[wide]; return `<a class="hm-card hm-wide" ${href(wide)} style="--a:${a};--b:${b};--c:${c};--i:4"><span class="hm-wide-ic">${obj ? art(obj) : `<span class="hm-club">${ic("users")}</span>`}</span><span class="hm-t"><b>${t}</b><small>${d}</small></span><span class="hm-go">${ic(out(wide) ? "ext" : "arrow")}</span></a>`; })() : ""}
       </section>
 
-      <a class="na2 rv" href="#/learn/leap">${deco()}
-        <span class="na2-pic">${art("x-rocket")}</span>
-        <span class="na2-t"><small>Your next LEAP activity <i class="rays" aria-hidden="true"></i></small><b>Find a problem worth solving</b><span>Continue Module 4 · Picking the best problem</span></span>
-        <span class="na2-art" aria-hidden="true">${art("x-bulbbooks")}</span>
-        <span class="na2-p"><span class="bar3"><span style="--w:62%"></span></span><em>62%</em></span>
-        <span class="btn btn-sun">Continue ${ic("arrow")}</span>
+      <a class="hm-card hm-next" href="#/learn/learning" style="--i:0">
+        <span class="hm-next-pic">${art("x-rocket")}</span>
+        <span class="hm-next-t"><small>Your next LEAP activity ${rays("s")}</small><b>Find a problem worth solving</b><span>Continue Module 4 · Picking the best problem</span></span>
+        <span class="hm-next-bulb" aria-hidden="true">${art("x-lifelab")}</span>
+        <span class="hm-meter"><span class="hm-bar" role="img" aria-label="62 percent done"><i style="--w:62%"></i></span><em>62%</em></span>
+        <span class="hm-btn sun">Continue ${ic("arrow")}</span>
       </a>
 
-      <section class="sec3" aria-labelledby="my-h">
-        ${secHead("my-h", "My Skilido", `Pick up where you left off, ${DEMO.name}!`, `<span class="grade">${ic("cap")}${DEMO.child} · Grade 5</span>`)}
-        <div class="grid3 g-my">
-          ${[["x-mybook", "#0A84FF", "Continue learning", "Story 6 · The Clever Crow", "#/learn/stories"], ["x-myclip", "#F26B1D", "My activities", left ? `${left} task${left > 1 ? "s" : ""} to complete` : "All done this week", "#/learn/overview"], ["x-mychart", "#16A34A", "My progress", "See how you're growing", "#/passport"], ["x-mycal", "#7C3AED", "My events", "What's coming up", "#/ayati/live"]]
-            .map(([obj, c, t, sub, href], i) => c3({ attrs: `href="${href}"`, c, obj, title: t, sub, i, cls: "c3-wide" })).join("")}
+      <section class="hm-sec" aria-labelledby="hm-my">
+        <header class="hm-head">${rays("l")}<h2 id="hm-my">My Skilido</h2><p>Pick up where you left off, ${DEMO.name}!</p></header>
+        <div class="hm-mine">${my.map(([obj, a, b, c, t, s, h], i) => `<a class="hm-card hm-my" href="${h}" style="--a:${a};--b:${b};--c:${c};--i:${i}"><span class="hm-art">${rays()}${art(obj)}</span><span class="hm-t"><b>${t}</b><small>${s}</small></span><span class="hm-go">${ic("arrow")}</span></a>`).join("")}</div>
+      </section>
+
+      <section class="hm-sec" aria-labelledby="hm-up">
+        <header class="hm-head">${rays("l")}<h2 id="hm-up">Coming up</h2><p>Live sessions and events.</p></header>
+        <div class="hm-rows">
+          <a class="hm-row" href="#/learn/learning" style="--c:#F26B1D;--c2:#FB923C;--i:0"><span class="hm-row-ic">${ic("rocket")}</span><span><b>LEAP class · Picking the best problem</b><small>Learn · with Ms. Priya</small></span><span class="hm-chip blue">${ic("cal")}Tuesday</span></a>
+          <a class="hm-row" href="${PLATFORMS.spotlight.url}" data-x="spotlight" style="--c:#C026D3;--c2:#E879F9;--i:1"><span class="hm-row-ic">${ic("cal")}</span><span><b>Spotlight 2027 school registrations</b><small>Opens spotlight.skilido.com</small></span><span class="hm-chip pink">${ic("ext")}Open now</span></a>
         </div>
       </section>
 
-      <section class="sec3" aria-labelledby="up-h">
-        ${secHead("up-h", "Coming up", "Live sessions and events.")}
-        <div class="ulist2">
-          <a class="urow2 rv" href="#/ayati/live" style="--c:#7C3AED">${gi("mic", "#7C3AED", "gi-sm")}<span><b>Coaching shy speakers in class</b><small>Ayati Academy · teacher workshop</small></span><span class="when">Today · 7:00 PM</span></a>
-          <a class="urow2 rv" href="#/learn/overview" style="--c:#0A84FF;--i:1">${gi("rocket", "#F26B1D", "gi-sm")}<span><b>LEAP class · Picking the best problem</b><small>Learn · with Ms. Priya</small></span><span class="when">Tuesday</span></a>
-          <a class="urow2 rv" href="${PLATFORMS.spotlight.url}" data-x="spotlight" style="--c:#C026D3;--i:2">${gi("cal", "#C026D3", "gi-sm")}<span><b>Spotlight 2027 school registrations</b><small>Opens spotlight.skilido.com</small></span><span class="when">Open now</span></a>
-        </div>
-      </section>
-      <nav class="platform-links" aria-label="More Skilido platforms"><a href="${PLATFORMS.spotlight.url}" data-x="spotlight">${ic("mic")}Spotlight ${ic("ext")}</a><a href="${PLATFORMS.club.url}" data-x="club">${ic("users")}Icons Family Club ${ic("ext")}</a></nav><p class="foot">© 2026 ADK Education Park Private Limited · <a href="https://skilido.com/privacy">Privacy</a> · <a href="https://skilido.com/terms">Terms</a> · <a href="mailto:support@skilido.com">Help</a></p>
+      <footer class="hm-foot"><p>© 2026 ADK Education Park Private Limited · <a href="https://skilido.com/privacy">Privacy</a> · <a href="https://skilido.com/terms">Terms</a> · <a href="mailto:support@skilido.com">Help</a></p><i aria-hidden="true"></i>
+        <nav aria-label="More Skilido platforms"><a href="${PLATFORMS.spotlight.url}" data-x="spotlight">${ic("mic")}Spotlight ${ic("ext")}</a>${hide.includes("club") ? "" : `<a href="${PLATFORMS.club.url}" data-x="club">${ic("users")}Icons Family Club ${ic("ext")}</a>`}</nav></footer>
+
+      <a class="hm-acct" href="#/learn"><span class="hm-acct-ic">${ic("book")}</span><span class="hm-acct-t"><small>Skilido Learn · your account</small><b>${par ? "Your children's lessons and progress" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="hm-btn sun sm">${ic("play", "ic ic-solid")}Open</span></a>
     </div>`;
   }
   function bindHome() {
-    $$(".c3, .na2").forEach((t) => t.addEventListener("pointermove", (e) => { const r = t.getBoundingClientRect(); t.style.setProperty("--mx", `${e.clientX - r.left}px`); t.style.setProperty("--my", `${e.clientY - r.top}px`); }));
+    $$(".hm-card, .hm-hero").forEach((t) => t.addEventListener("pointermove", (e) => { const r = t.getBoundingClientRect(); t.style.setProperty("--mx", `${e.clientX - r.left}px`); t.style.setProperty("--my", `${e.clientY - r.top}px`); }));
+    if (reduce.matches || !("IntersectionObserver" in window)) return;
+    $(".hm")?.classList.add("hm-anim");
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("hm-on"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    $$(".hm-sec, .hm-next, .hm-foot").forEach((el) => io.observe(el));
   }
 
   // illustrated banner for every inner tab: title on the left, a floating 3D object on the right
