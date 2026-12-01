@@ -10,7 +10,7 @@
  * sprites) so a lesson looks like part of the app; m-lesson.css adds the lesson parts. */
 (() => {
   "use strict";
-  const BASE = "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn", TK = "skilido.lt";
+  const BASE = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (() => { try { return sessionStorage.getItem("skilido.learnmock"); } catch { return null; } })() ? location.origin + "/staging/learn" : "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn")   /* localhost only: staging/learn-mock.mjs */, TK = "skilido.lt";
   const V = (/\?v=[\w.]+$/.exec((document.currentScript && document.currentScript.src) || "") || ["?v=dev"])[0];
   const ROOT = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();   // the site root, wherever the page is
   const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -4,7 +4,7 @@
  * Returning on a remembered device: PIN only. Leaving Student mode: the parent's PIN. */
 (() => {
   "use strict";
-  const BASE = "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn", TK = "skilido.lt", WHO = "skilido.who", BACK = "skilido.back";
+  const BASE = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (() => { try { return sessionStorage.getItem("skilido.learnmock"); } catch { return null; } })() ? location.origin + "/staging/learn" : "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn")   /* localhost only: staging/learn-mock.mjs */, TK = "skilido.lt", WHO = "skilido.who", BACK = "skilido.back";
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

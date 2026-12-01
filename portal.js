@@ -3,7 +3,7 @@
  * nothing here is hardcoded progress. Routes live under #/p/... so the rest of the site is untouched. */
 (() => {
   "use strict";
-  const BASE = "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn", TK = "skilido.lt";
+  const BASE = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (() => { try { return sessionStorage.getItem("skilido.learnmock"); } catch { return null; } })() ? location.origin + "/staging/learn" : "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn")   /* localhost only: staging/learn-mock.mjs */, TK = "skilido.lt";
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -106,6 +106,113 @@
   const towardRows = () => ST.courses.filter((c) => c.pct < 100 && (c.mine || c.done || c.kind === "mandatory")).map((c) => ({ href: `#/p/course/${c.id}`, art: courseArt(c), c: c.colour, t: esc(c.title), s: `${c.done} of ${c.total} ${kid() ? "lessons" : "sessions"} · ${c.total - c.done} to go for the certificate`, bar: c.pct }));
   const sr = (t) => `<h1 class="x-sr" tabindex="-1">${t}</h1>`;
 
+
+  /* ---------- Learn, redesigned (learn.css): students get a playful quest, teachers a calm professional academy ---------- */
+  const ART3 = { "3l-1": "x-masks", "3l-2": "x-headph", "3l-3": "x-qbook", "3l-4": "x-mic", "leap-1": "x-lifelab", "leap-2": "x-rocket", "leap-3": "x-fly", "ayati-1": "x-capbook", "ayati-2": "x-micbooks", "ayati-3": "x-bulbbooks", "ayati-4": "x-ayati", "ayati-5": "x-books" };
+  const art3 = (c, cls = "") => `<img class="${cls}" src="assets/art/${ART3[c.id] || (c.id.startsWith("3l") ? "x-masks" : c.id.startsWith("leap") ? "x-rocket" : "x-books")}.webp" alt="" decoding="async" loading="lazy">`;
+  const ring = (pct, size = 120, stroke = 12, label = "") => { const r = (size - stroke) / 2, C = 2 * Math.PI * r; return `<span class="lx-ring" style="--s:${size}px" role="img" aria-label="${pct} percent${label ? ` ${label}` : ""}"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="lx-ring-bg" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="lx-ring-fg" stroke-width="${stroke}" stroke-dasharray="${C}" style="--off:${C * (1 - pct / 100)};--full:${C}"/></svg><b>${pct}<i>%</i></b></span>`; };
+  const unitName = (u, k) => { const m = /^(Theme \d+|Module \d+|Story cycles):?\s*(?:·\s*)?(.*)$/.exec(String(u).replace(/\s*\(.*\)$/, "")); return m ? [m[1], m[2] || u] : [`Part ${k + 1}`, u]; };
+  const streak = () => { const days = new Set(allLessons().filter((l) => l.completedAt).map((l) => new Date(l.completedAt).toDateString())); let n = 0; const d = new Date(); if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1); while (days.has(d.toDateString())) { n++; d.setDate(d.getDate() - 1); } return { n, week: [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() - 6 + i); return [x.toLocaleDateString("en-IN", { weekday: "narrow" }), days.has(x.toDateString()), i === 6]; }) }; };
+  const SKC = ["#F26B1D", "#0A84FF", "#16A34A", "#C026D3", "#7C3AED", "#E11D74", "#F59E0B"], SKI = { Communication: "mic", "Critical Thinking": "bulb", Creativity: "sparkle", "Emotional Intelligence": "heart", Collaboration: "users", Leadership: "crown", "Problem-Solving": "target", "Financial Literacy": "chart", Confidence: "star", Assessment: "checkbox" };
+  const nextOf = (c) => { const l = c.lessons.find((x) => x.state === "started") || c.lessons.find((x) => x.state === "new"); return l ? { ...l, course: c } : null; };
+  /* the winding lesson trail: nodes on a gentle wave, the walked part of the path in the course colour */
+  function trail(ls, c) {
+    const W = 132, H = 232, mid = 118, amp = 46, pts = ls.map((l, i) => [i * W + W / 2, Math.round(mid + amp * Math.sin(i * 1.05))]);
+    const path = (p) => p.map(([x, y], i) => (i ? `C${p[i - 1][0] + W / 2},${p[i - 1][1]} ${x - W / 2},${y} ${x},${y}` : `M${x},${y}`)).join(" ");
+    const lastDone = ls.reduce((a, l, i) => (l.state === "done" ? i : a), -1), cur = ls.findIndex((l) => l.state === "started") >= 0 ? ls.findIndex((l) => l.state === "started") : lastDone + 1;
+    return `<div class="lq-trail-wrap" tabindex="0" aria-label="Lesson path"><div class="lq-trail" style="width:${ls.length * W}px;height:${H}px;--c:${c.colour}">
+      <svg class="lq-path" viewBox="0 0 ${ls.length * W} ${H}" aria-hidden="true"><path d="${path(pts)}" class="lq-path-bg"/>${cur > 0 ? `<path d="${path(pts.slice(0, Math.min(cur, ls.length - 1) + 1))}" class="lq-path-fg" pathLength="1"/>` : ""}</svg>
+      ${ls.map((l, i) => { const st = i === cur && l.state !== "done" ? "now" : l.state; return `<a class="lq-node ${st}" href="#/p/lesson/${l.id}" style="left:${pts[i][0]}px;top:${pts[i][1]}px;--i:${i}" aria-label="${esc(l.title)}, ${st === "done" ? "completed" : st === "now" ? "you are here" : "not started"}">
+        ${st === "now" ? `<span class="lq-here">${l.state === "started" ? `Step ${l.position + 1}` : "Start here"}</span>` : ""}<span class="lq-dot">${st === "done" ? ic("check") : st === "now" ? ic("play") : `<i>${i + 1}</i>`}</span>${st === "done" && l.accuracy != null && l.accuracy >= 0.9 ? `<span class="lq-star">${ic("star")}</span>` : ""}<span class="lq-lbl">${esc(l.title)}<small>${l.minutes} min</small></span></a>`; }).join("")}
+    </div></div>`;
+  }
+  const LX = {
+    quest() {
+      const L = allLessons(), mine = ST.courses.filter((c) => c.mine), cur = mine.find((c) => c.pct < 100) || mine[0] || ST.courses[0];
+      if (!cur) return empty("book", "No lessons yet", "Your lessons appear here as soon as your class is set up.");
+      const resume = L.find((l) => l.state === "started"), nx = resume || nextOf(cur), done = L.filter((l) => l.state === "done").length, sk = streak();
+      const due = ST.assignments.filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)), live = ST.sessions.filter((x) => x.phase === "live" || x.phase === "upcoming").slice(0, 2);
+      const units = [...new Set(cur.lessons.map((l) => l.unit))], uNow = nx ? nx.unit : units[units.length - 1];
+      const worlds = [...ST.courses].sort((a, b) => (b.mine - a.mine) || (b.pct === 100) - (a.pct === 100) || a.sort - b.sort);
+      return `<div class="lx lq">
+      <section class="lq-hero" style="--c:${cur.colour}">
+        <span class="lq-blob b1" aria-hidden="true"></span><span class="lq-blob b2" aria-hidden="true"></span>
+        <div class="lq-hero-t">
+          <span class="lq-eyebrow">${esc(gradeName(ST.me.grade))} · ${esc(cur.title)}</span>
+          <h1 tabindex="-1">${resume ? `Welcome back, ${esc(firstName())}.<br>Your quest is waiting.` : `Hi ${esc(firstName())}!<br>Ready for today’s quest?`}</h1>
+          <div class="lq-chips">
+            <span class="lq-chip fire">${ic("sparkle")}<b>${sk.n}</b> day streak</span>
+            <span class="lq-chip sun">${ic("star")}<b>${done}</b> lessons won</span>
+            <span class="lq-chip leaf">${ic("award")}<b>${ST.certificates.length}</b> certificate${ST.certificates.length === 1 ? "" : "s"}</span>
+          </div>
+          <div class="lq-week" aria-label="Learning days this week">${sk.week.map(([d, on, today]) => `<span class="${on ? "on" : ""}${today ? " today" : ""}"><i>${on ? ic("check") : ""}</i>${d}</span>`).join("")}</div>
+        </div>
+        ${nx ? `<a class="lq-next" href="#/p/lesson/${nx.id}" style="--c:${nx.course.colour}">
+          <span class="lq-next-art">${art3(nx.course, "float")}</span>
+          <span class="lq-next-t"><small>${resume ? `Continue · step ${resume.position + 1}` : "Your next lesson"}</small><b>${esc(nx.title)}</b><em>${ic("clock")}${nx.minutes} min · ${esc(unitName(nx.unit, 0)[1])}</em></span>
+          <span class="lq-play" aria-hidden="true">${ic("play")}</span><span class="sr">${resume ? "Continue" : "Start"}</span></a>` : ""}
+        <div class="lq-level">${ring(cur.pct, 132, 14, `of ${esc(cur.title)}`)}<span><b>${esc(cur.title)}</b><small>${cur.done} of ${cur.total} lessons</small></span></div>
+      </section>
+
+      <section class="lq-sec" aria-labelledby="lq-map-h"><header class="lq-h"><div><span class="lq-kick">Quest map</span><h2 id="lq-map-h">${esc(unitName(uNow, units.indexOf(uNow))[1])}</h2></div><a class="lq-more" href="#/p/course/${cur.id}">Whole map ${ic("chev")}</a></header>
+        <div class="lq-chapters">${units.map((u, k) => { const ls = cur.lessons.filter((l) => l.unit === u), dn = ls.filter((l) => l.state === "done").length, [n] = unitName(u, k), st = dn === ls.length ? "clear" : u === uNow ? "now" : dn ? "part" : "lock"; return `<span class="lq-chap ${st}" style="--c:${cur.colour}" title="${esc(u)}">${st === "clear" ? ic("check") : st === "lock" ? ic("lock") : ic("play")}${esc(n)}<small>${dn}/${ls.length}</small></span>`; }).join("")}</div>
+        <div class="lq-map">${trail(cur.lessons.filter((l) => l.unit === uNow), cur)}</div>
+      </section>
+
+      <div class="lq-duo">
+        <section class="lq-sec" aria-labelledby="lq-ms-h"><header class="lq-h"><div><span class="lq-kick">Today</span><h2 id="lq-ms-h">Missions</h2></div><a class="lq-more" href="#/p/tasks">All tasks ${ic("chev")}</a></header>
+          <div class="lq-missions">${[...live.map((x) => `<a class="lq-mis is-live" href="#/p/live"><span class="lq-mis-i">${ic("video")}</span><span><b>${esc(x.title)}</b><small>${x.phase === "live" ? "Live now · join from here" : `${fmtDate(x.startsAt)} · ${fmtTime(x.startsAt)}`}</small></span>${x.phase === "live" ? `<em class="hot">Join</em>` : `<em>${x.registered ? "Booked" : "Book"}</em>`}</a>`),
+            ...due.slice(0, 3).map((a) => `<a class="lq-mis ${a.status}" href="#/p/task/${a.id}"><span class="lq-mis-i">${ic(a.status === "draft" ? "file" : "checkbox")}</span><span><b>${esc(a.title)}</b><small>${a.status === "overdue" ? "Late · hand it in today" : a.status === "draft" ? "Draft saved · finish it" : `Due ${fmtDate(a.dueAt)}`}</small></span><em>+${a.maxScore}</em></a>`)].join("") || `<div class="lq-mis none"><span class="lq-mis-i">${ic("check")}</span><span><b>All missions done</b><small>New tasks and live classes appear here.</small></span></div>`}</div></section>
+        <section class="lq-sec" aria-labelledby="lq-pu-h"><header class="lq-h"><div><span class="lq-kick">Power-ups</span><h2 id="lq-pu-h">Skills you’re growing</h2></div><a class="lq-more" href="#/p/growth">Passport ${ic("chev")}</a></header>
+          <div class="lq-powers">${ST.skills.slice(0, 6).map((s, i) => `<div class="lq-pow" style="--c:${SKC[i % SKC.length]};--i:${i}"><span class="lq-pow-i">${ic(SKI[s.name] || "star")}</span><b>${esc(s.name)}</b><span class="lq-pips" role="img" aria-label="Level ${s.level} of 5">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span><small>Level ${s.level} · ${esc(s.label)}</small></div>`).join("") || `<p class="lq-none">Finish a lesson to unlock your first power-up.</p>`}</div></section>
+      </div>
+
+      <section class="lq-sec" aria-labelledby="lq-w-h"><header class="lq-h"><div><span class="lq-kick">Worlds</span><h2 id="lq-w-h">Every level, one adventure</h2></div></header>
+        <div class="lq-worlds">${worlds.map((c, i) => `<a class="lq-world ${c.pct === 100 ? "won" : c.mine ? "mine" : "far"}" href="#/p/course/${c.id}" style="--c:${c.colour};--i:${i}">
+          <span class="lq-world-art">${art3(c)}</span><span class="lq-tag">${c.pct === 100 ? `${ic("check")}Completed` : c.mine ? `${ic("play")}Your level` : c.min_grade > (ST.me.grade ?? 0) ? "Coming next" : "Look back"}</span>
+          <b>${esc(c.title)}</b><small>${esc(c.subtitle)}</small><span class="lq-world-f"><span class="lq-bar"><i style="--w:${c.pct}%"></i></span><em>${c.done}/${c.total}</em></span></a>`).join("")}</div></section>
+      </div>`;
+    },
+    academy() {
+      const L = allLessons(), done = L.filter((l) => l.state === "done").length, pct = L.length ? Math.round(done / L.length * 100) : 0, resume = L.find((l) => l.state === "started");
+      const due = ST.assignments.filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)), ses = ST.sessions.filter((x) => x.phase === "live" || x.phase === "upcoming"), att = ST.sessions.filter((x) => x.attended).length;
+      const must = ST.courses.filter((c) => c.kind === "mandatory" && c.pct < 100), nx = resume || (must[0] && nextOf(must[0])) || ST.courses.map(nextOf).find(Boolean);
+      const status = (c) => c.pct === 100 ? `<span class="ac-pill ok">${ic("check")}Certified</span>` : c.done ? `<span class="ac-pill run">In progress</span>` : c.kind === "mandatory" ? `<span class="ac-pill must">Required</span>` : `<span class="ac-pill">Not started</span>`;
+      return `<div class="lx ac">
+      <section class="ac-head"><div class="ac-head-t"><span class="ac-eyebrow">Ayati Academy · Professional development</span><h1 tabindex="-1">${esc(ST.me.name)}</h1><p>${esc([ST.me.stage, ST.me.school].filter(Boolean).join(" · ") || "Teacher")} · training plan for this term</p></div>
+        <dl class="ac-kpis">${[[`${pct}%`, "Programme complete", pct], [ST.certificates.length, `of ${ST.courses.length} certificates`], [att, "Workshops attended"], [due.length, "Assignments open", null, due.some((a) => a.status === "overdue") ? "warn" : ""]].map(([v, l, p, cls]) => `<div class="${cls || ""}"><dt>${l}</dt><dd>${v}</dd>${p != null ? `<span class="ac-kbar"><i style="--w:${p}%"></i></span>` : ""}</div>`).join("")}</dl></section>
+      ${nx ? `<a class="ac-resume" href="#/p/lesson/${nx.id}"><span class="ac-resume-art">${art3(nx.course)}</span><span class="ac-resume-t"><small>${resume ? `Resume · step ${resume.position + 1}` : nx.course.kind === "mandatory" ? "Required next" : "Recommended next"}</small><b>${esc(nx.title)}</b><em>${esc(nx.course.title)} · ${nx.minutes} min</em></span><span class="ac-btn">${ic("play")}${resume ? "Resume" : "Begin session"}</span></a>` : ""}
+      <div class="ac-grid"><div class="ac-main">
+        <section class="ac-card" aria-labelledby="ac-p-h"><header class="ac-h"><h2 id="ac-p-h">Programme</h2><span>${ST.courses.length} modules · ${L.length} sessions</span></header>
+          <div class="ac-table" role="table" aria-label="Programme modules"><div class="ac-tr ac-th" role="row"><span role="columnheader">Module</span><span role="columnheader">Progress</span><span role="columnheader">Sessions</span><span role="columnheader">Status</span></div>
+          ${ST.courses.map((c, i) => `<a class="ac-tr" role="row" href="#/p/course/${c.id}" style="--c:${c.colour}"><span role="cell" class="ac-mod"><span class="ac-n">${String(i + 1).padStart(2, "0")}</span><span><b>${esc(c.title)}</b><small>${esc(c.subtitle)}</small></span></span><span role="cell" class="ac-prog"><span class="ac-bar"><i style="--w:${c.pct}%"></i></span><em>${c.pct}%</em></span><span role="cell" class="ac-num">${c.done}<small>/${c.total}</small></span><span role="cell">${status(c)}</span></a>`).join("")}</div></section>
+        <section class="ac-card" aria-labelledby="ac-a-h"><header class="ac-h"><h2 id="ac-a-h">Assignments</h2><a href="#/p/tasks">View all ${ic("chev")}</a></header>
+          <div class="ac-list">${ST.assignments.slice(0, 4).map((a) => `<a class="ac-row" href="#/p/task/${a.id}"><span class="ac-ri ${a.status}">${ic(STATUS[a.status][1])}</span><span><b>${esc(a.title)}</b><small>${a.status === "evaluated" ? `Scored ${a.score} of ${a.maxScore}` : a.status === "submitted" ? "Awaiting review" : `Due ${fmtDate(a.dueAt)} · ${until(a.dueAt)}`}</small></span><span class="ac-pill ${a.status === "evaluated" ? "ok" : a.status === "overdue" ? "must" : a.status === "draft" ? "run" : ""}">${STATUS[a.status][0]}</span></a>`).join("") || `<p class="ac-none">No assignments yet.</p>`}</div></section>
+      </div><aside class="ac-side">
+        <section class="ac-card" aria-labelledby="ac-w-h"><header class="ac-h"><h2 id="ac-w-h">Upcoming workshops</h2><a href="#/p/live">Calendar ${ic("chev")}</a></header>
+          <ol class="ac-agenda">${ses.slice(0, 4).map((x) => { const d = new Date(x.startsAt); return `<li class="ph-${x.phase}"><span class="ac-date"><small>${d.toLocaleDateString("en-IN", { month: "short" })}</small><b>${d.getDate()}</b></span><span><b>${esc(x.title)}</b><small>${fmtTime(x.startsAt)} · ${x.minutes} min · ${esc(x.host)}</small>${x.mandatory ? `<em>Mandatory</em>` : ""}</span>${x.phase === "live" ? `<a class="ac-mini hot" href="#/p/live">Join</a>` : x.registered ? `<span class="ac-mini ok">${ic("check")}</span>` : `<button class="ac-mini" data-act="reg" data-id="${x.id}">Register</button>`}</li>`; }).join("") || `<li class="none">Nothing scheduled.</li>`}</ol></section>
+        <section class="ac-card" aria-labelledby="ac-c-h"><header class="ac-h"><h2 id="ac-c-h">Certification ladder</h2><a href="#/p/growth">Records ${ic("chev")}</a></header>
+          <ol class="ac-ladder">${ST.courses.map((c) => { const cert = ST.certificates.find((x) => x.courseId === c.id); return `<li class="${cert ? "ok" : c.done ? "run" : ""}"><i>${cert ? ic("check") : ""}</i><span><b>${esc(c.title)}</b><small>${cert ? `No. ${esc(cert.number)}` : `${c.total - c.done} session${c.total - c.done === 1 ? "" : "s"} to certificate`}</small></span></li>`; }).join("")}</ol></section>
+        <a class="ac-card ac-link" href="#/p/resources">${ic("folder")}<span><b>Teaching resources</b><small>Recordings, handouts and session guides</small></span>${ic("chev")}</a>
+      </aside></div></div>`;
+    },
+    course(id) {
+      const c = ST.courses.find((x) => x.id === id); if (!c) return empty("book", "Course not found", "It may not be part of your account.", `<a class="btn btn-acc" href="#/p/learn">Back</a>`);
+      const units = [...new Set(c.lessons.map((l) => l.unit))], nx = nextOf(c), mins = c.lessons.reduce((a, l) => a + l.minutes, 0), dur = mins < 90 ? `${mins} min` : `${Math.round(mins / 6) / 10} hrs`;
+      if (kid()) return `<div class="lx lq"><a class="lx-back" href="#/p/learn">${ic("back")}Learn</a>
+        <section class="lq-hero lq-world-hero" style="--c:${c.colour}"><span class="lq-blob b1" aria-hidden="true"></span><span class="lq-blob b2" aria-hidden="true"></span>
+          <div class="lq-hero-t"><span class="lq-eyebrow">${esc(c.subtitle)}</span><h1 tabindex="-1">${esc(c.title)}</h1><div class="lq-chips"><span class="lq-chip sun">${ic("star")}<b>${c.done}</b> of ${c.total} won</span><span class="lq-chip leaf">${ic("clock")}${dur} of adventure</span><span class="lq-chip fire">${ic("layers")}${units.length} chapters</span></div>
+          ${nx ? `<a class="lq-go" href="#/p/lesson/${nx.id}">${ic("play")}${nx.state === "started" ? "Continue" : c.done ? "Next lesson" : "Start the adventure"}</a>` : `<span class="lq-go done">${ic("award")}World complete</span>`}</div>
+          <span class="lq-world-big">${art3(c, "float")}</span><div class="lq-level">${ring(c.pct, 120, 13)}</div></section>
+        ${units.map((u, k) => { const ls = c.lessons.filter((l) => l.unit === u), dn = ls.filter((l) => l.state === "done").length, [n, t] = unitName(u, k); return `<section class="lq-sec lq-unit ${dn === ls.length ? "clear" : ""}" style="--c:${c.colour}"><header class="lq-h"><div><span class="lq-kick">${esc(n)}</span><h2>${esc(t)}</h2></div><span class="lq-count">${dn === ls.length ? `${ic("check")}Cleared` : `${dn} of ${ls.length}`}</span></header><div class="lq-map">${trail(ls, c)}</div></section>`; }).join("")}</div>`;
+      return `<div class="lx ac"><a class="lx-back" href="#/p/learn">${ic("back")}Academy</a>
+        <section class="ac-head ac-course" style="--c:${c.colour}"><div class="ac-head-t"><span class="ac-eyebrow">${c.kind === "mandatory" ? "Required module" : "Module"} · ${ST.courses.indexOf(c) + 1} of ${ST.courses.length}</span><h1 tabindex="-1">${esc(c.title)}</h1><p>${esc(c.subtitle)}</p></div>
+          <dl class="ac-kpis">${[[`${c.pct}%`, "Complete", c.pct], [`${c.done}/${c.total}`, "Sessions"], [dur, "Total time"]].map(([v, l, p]) => `<div><dt>${l}</dt><dd>${v}</dd>${p != null ? `<span class="ac-kbar"><i style="--w:${p}%"></i></span>` : ""}</div>`).join("")}</dl>
+          ${nx ? `<a class="ac-btn" href="#/p/lesson/${nx.id}">${ic("play")}${nx.state === "started" ? "Resume" : c.done ? "Next session" : "Begin module"}</a>` : ""}</section>
+        ${units.map((u, k) => { const ls = c.lessons.filter((l) => l.unit === u), [n, t] = unitName(u, k); return `<section class="ac-card"><header class="ac-h"><h2><span class="ac-un">${esc(n)}</span>${esc(t)}</h2><span>${ls.filter((l) => l.state === "done").length} of ${ls.length} complete</span></header><div class="ac-list">${ls.map((l, i) => `<a class="ac-row ac-ses ${l.state}" href="#/p/lesson/${l.id}"><span class="ac-ri ${l.state === "done" ? "evaluated" : l.state === "started" ? "draft" : ""}">${l.state === "done" ? ic("check") : l.state === "started" ? ic("play") : `<i>${i + 1}</i>`}</span><span><b>${esc(l.title)}</b><small>${esc(l.outcome || "")}</small></span><span class="ac-meta">${ic("clock")}${l.minutes} min</span>${l.state === "done" ? `<span class="ac-pill ok">${l.accuracy != null ? `${Math.round(l.accuracy * 100)}%` : "Done"}</span>` : l.state === "started" ? `<span class="ac-pill run">Step ${l.position + 1}</span>` : `<span class="ac-pill">Open</span>`}</a>`).join("")}</div></section>`; }).join("")}</div>`;
+    },
+  };
+
   /* ---------- views ---------- */
   const V = {
     home() {
@@ -163,24 +270,8 @@
         <section class="pt-sec">${head(kid() ? "Live sessions" : "Workshops", next ? `Next: ${fmtDate(next.startsAt)}` : "", `<a class="tlink" href="#/p/live">All ${ic("chev")}</a>`)}<div class="pt-list">${next ? `<a class="pt-task" href="#/p/live"><span class="gi gi-sm" style="--c:#DB2777">${ic("video")}</span><span class="pt-lt"><b>${esc(next.title)}</b><small>${fmtDate(next.startsAt)} · ${fmtTime(next.startsAt)} · ${esc(next.host)}</small></span><span class="pt-tag ${next.registered ? "ok" : "soon"}">${next.registered ? "Registered" : `Starts ${until(next.startsAt)}`}</span></a>` : empty("video", "No sessions scheduled", "New sessions appear here when they are announced.")}</div></section></div>
       <section class="pt-sec">${head(kid() ? "My courses" : "My modules", "", `<a class="tlink" href="#/p/learn">All ${ic("chev")}</a>`)}<div class="pt-grid">${mine.slice(0, 4).map(courseCard).join("")}</div></section>`;
     },
-    learn() {
-      const grp = (title, sub, list) => (list.length ? `<section class="pt-sec">${head(title, sub)}<div class="pt-grid">${list.map(courseCard).join("")}</div></section>` : "");
-      const banner = (t, sub, n) => EMBED ? "" : `<section class="pt-banner"><div><h1 tabindex="-1">${t}</h1><p>${sub}</p></div><span class="pt-art xl">${spr(n)}</span></section>`;
-      const go = allLessons().find((l) => l.state === "started"), strip = go ? `<a class="pt-cont" href="#/p/lesson/${go.id}" style="--c:${go.course.colour}"><span class="pt-art">${courseArt(go.course)}</span><span class="pt-lt"><small>Continue where you stopped · step ${go.position + 1}</small><b>${esc(go.title)}</b></span><span class="btn btn-acc btn-sm" style="--c:${go.course.colour}">${ic("play")}Continue</span></a>` : "";
-      const L = allLessons(), done = L.filter((l) => l.state === "done").length, pct = L.length ? Math.round(done / L.length * 100) : 0;
-      const sum = xstats([[`${pct}%`, kid() ? "Of all lessons" : "Of all training"], [done, kid() ? "Lessons done" : "Sessions done"], [ST.certificates.length, "Certificates"]]);
-      if (kid()) return `${banner("Learn", "Stories, ventures and skills, one small step at a time.", 0)}${sum}${strip}${grp("Your level", `Made for ${gradeName(ST.me.grade)}.`, ST.courses.filter((c) => c.mine))}${grp("Other levels", "Look back or look ahead.", ST.courses.filter((c) => !c.mine))}`;
-      return `${banner("Ayati Academy", "Practical training for your classroom, with certificates.", 4)}${sum}${strip}<div class="x-cols x-tight"><div class="x-col">${xrows("Your certificates", certRows(), "", { ic: "award", c: "#F59E0B", t: "No certificates yet", s: "Finish every session in a module to earn its certificate." })}${(() => { const n = ST.courses.filter((c) => c.pct < 100).sort((a, b) => b.pct - a.pct || a.total - a.done - (b.total - b.done))[0], nl = n && (n.lessons.find((l) => l.state === "started") || n.lessons.find((l) => l.state !== "done")); return n ? xblk(`Next certificate ${xbadge(`${n.total - n.done} to go`, "sun")}`, `${esc(n.title)} · ${n.done} of ${n.total} sessions done`, `${xbar(n.pct, n.colour)}${nl ? `<a class="x-mini" style="margin-top:12px" href="#/p/lesson/${nl.id}">${ic("play")}&nbsp;${esc(nl.title)}</a>` : ""}`) : ""; })()}</div><div class="x-col">${xrows("Progress by module", ST.courses.map((c) => ({ href: `#/p/course/${c.id}`, art: courseArt(c), c: c.colour, t: esc(c.title), s: `${c.done} of ${c.total} sessions${c.pct === 100 ? " · certificate earned" : ""}`, bar: c.pct })))}</div></div>
-        ${grp("Mandatory", "Required this term.", ST.courses.filter((c) => c.kind === "mandatory" && c.pct < 100))}${grp("Recommended", "Chosen for your goals and classroom.", ST.courses.filter((c) => c.kind !== "mandatory" && c.pct < 100))}${grp("Completed", "Certificates are in Progress.", ST.courses.filter((c) => c.pct === 100))}
-        ${xrows("", [{ href: "#/p/resources", ic: "folder", c: "#7C3AED", t: "Teaching resources", s: "Workshop recordings, handouts and session guides" }])}`;
-    },
-    course(id) {
-      const c = ST.courses.find((x) => x.id === id); if (!c) return empty("book", "Course not found", "It may not be part of your account.", `<a class="btn btn-acc" href="#/p/learn">Back</a>`);
-      const units = [...new Set(c.lessons.map((l) => l.unit))];
-      const next = c.lessons.find((l) => l.state === "started") || c.lessons.find((l) => l.state === "new"), mins = c.lessons.reduce((a, l) => a + l.minutes, 0);
-      return `<a class="pt-back" href="#/p/learn">${ic("back")}${kid() ? "Learn" : "Training"}</a><section class="pt-chead" style="--c:${c.colour}"><span class="pt-art lg">${courseArt(c)}</span><div class="pt-chead-t"><h1 tabindex="-1">${esc(c.title)}</h1><p>${esc(c.subtitle)}</p>${bar(c.pct, "#fff")}<small>${c.done} of ${c.total} completed · about ${mins < 90 ? `${mins} minutes` : `${Math.round(mins / 6) / 10} hours`} in all</small></div>${next ? `<a class="btn btn-white" href="#/p/lesson/${next.id}">${ic("play")}${next.state === "started" ? "Continue" : c.done ? "Next lesson" : "Start"}</a>` : ""}</section>
-        ${units.map((u, k) => { const ls = c.lessons.filter((l) => l.unit === u), m = /^(Theme \d+|Module \d+|Story cycles):?\s*(?:·\s*)?(.*)$/.exec(u.replace(/\s*\(.*\)$/, "")) || [0, `Part ${k + 1}`, u]; return `<section class="pt-unit" style="--c:${c.colour}"><header><span class="pt-unit-n">${esc(m[1])}</span><h2>${esc(m[2] || u)}</h2><span class="pt-unit-c">${ls.filter((l) => l.state === "done").length} of ${ls.length} done</span></header><div class="pt-unit-list">${ls.map((l) => lessonRow(l, c)).join("")}</div></section>`; }).join("")}`;
-    },
+    learn() { return kid() ? LX.quest() : LX.academy(); },
+    course(id) { return LX.course(id); },
     tasks() {
       const order = ["overdue", "draft", "upcoming", "submitted", "evaluated"], groups = { "To do": ST.assignments.filter((a) => ["overdue", "draft", "upcoming"].includes(a.status)), "Handed in": ST.assignments.filter((a) => a.status === "submitted"), "Checked": ST.assignments.filter((a) => a.status === "evaluated") };
       return `<h1 class="pt-title" tabindex="-1">${kid() ? "Tasks" : "Assignments"}</h1>${Object.entries(groups).map(([t, list]) => `<section class="pt-sec">${head(`${t} <span class="pt-n">${list.length}</span>`)}<div class="pt-list">${list.length ? list.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(taskCard).join("") : empty("check", "Nothing here", t === "To do" ? "You're up to date." : "Work appears here after you hand it in.")}</div></section>`).join("")}`;
@@ -439,6 +530,7 @@
     dashboard: () => ({ resume: ST && kid() ? allLessons().find((lesson) => lesson.state === "started") : null }),
     notificationButton: () => `<button class="ibtn" type="button" data-act="bell" aria-label="Notifications">${ic("bell")}${ST?.notifications?.some((note) => !note.read) ? '<i class="dot"></i>' : ""}</button>`,
     role: () => (ST ? ST.me.role : null),
+    family: () => FAM,
     /* the phone app hands the device to a child the same way the portal does (child's own PIN, then Student mode) */
     async studentMode(id) { if (!FAM) { const f = await api("GET", "/family"); FAM = f.ok ? f.data.children : []; } return act("smode", { dataset: { id } }); },
     html(view, arg) { if (!ST || !V[view]) return empty("book", "We couldn't load this", "Please refresh the page.", ""); LP = null; return `<div class="pt-embed pt-page" data-view="${view}">${V[view](arg).replace(/<h1 class="pt-title"[^>]*>[\s\S]*?<\/h1>/, "")}</div>`; },

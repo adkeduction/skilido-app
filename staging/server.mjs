@@ -6,6 +6,7 @@
  */
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
+import * as learnMock from "./learn-mock.mjs";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
@@ -264,6 +265,10 @@ export async function createApp(opts = {}) {
       if (url.pathname === "/api/hub" || url.pathname === "/api/hub/act") return await hub.handle(req, res, url, send, readJson);
       if (url.pathname.startsWith("/api/")) return await api(req, res, url, ip);
       if (url.pathname.startsWith("/sso/")) return sso(req, res, url);
+      // staging aid: a stand-in learning service (staging/learn-mock.mjs) for designing the signed-in Learn pages on localhost
+      if (url.pathname.startsWith("/staging/learn/")) return learnMock.handle(req, res, url, send);
+      if (url.pathname === "/staging/learn-mock") { const as = ["student", "teacher", "parent"].includes(url.searchParams.get("as")) ? url.searchParams.get("as") : "student"; res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }); return res.end(`<!doctype html><meta charset="utf-8"><title>Mock sign-in</title><script src="/staging/learn-mock.js?as=${as}"></script>`); }
+      if (url.pathname === "/staging/learn-mock.js") { const as = url.searchParams.get("as"); res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }); return res.end(`try{sessionStorage.setItem("skilido.learnmock","1");localStorage.removeItem("skilido.lt");sessionStorage.setItem("skilido.lt","mock-${as}");}catch(e){}location.replace("/#/${as === "teacher" ? "ayati" : "learn"}");`); }
       // staging aid: one click signs in the synthetic family Neha Sharma (FLY + Club linked) to try the in-place ecosystems
       if (url.pathname === "/staging/quick-signin") {
         const contact = "9000000101", code = "000000", fake = { headers: {} };

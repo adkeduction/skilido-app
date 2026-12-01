@@ -56,7 +56,7 @@
   ];
   /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
   const ROLE = {
-    parent: { home: "#/home", nav: ["home", "school", "learn", "passport", "lifelab", "bazaar", "club"], pages: ["home", "school", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // parents shop FLY Bazaar; FLY itself is the child's
+    parent: { home: "#/home", nav: ["home", "learn", "lifelab", "bazaar", "club"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // Growth (learn) holds Learn + Skill Passport + Icons Club; My School lives in the Club   // parents shop FLY Bazaar; FLY itself is the child's
     student: { home: "#/home", nav: ["home", "learn", "fly", "bazaar", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
     teacher: { home: "#/ayati", nav: ["ayati"], pages: ["ayati", "p"], hide: ["fly", "bazaar", "club", "learn", "passport", "lifelab", "spotlight"] },
   };
@@ -66,8 +66,10 @@
     parent: { learn: [["overview", "My children", "users"], ["add", "Add a child", "plus"]] },
     teacher: { ayati: [["overview", "My training", "cap"], ["tasks", "Assignments", "checkbox"], ["live", "Workshops", "video"], ["resources", "Resources", "folder"], ["progress", "Certificates", "award"]] },
   };
-  const realPane = (k) => !!(ME && ME.learn && LTABS[ME.role] && LTABS[ME.role][k]);
-  const tabsOf = (k) => (realPane(k) ? LTABS[ME.role][k] : PRODUCTS[k].tabs);
+  const isParent = () => !!ME && (!ME.learn || ME.role === "parent");
+  const GROWTH_TABS = [["overview", "Overview", "trend"], ["learning", "Learning", "book"], ["passport", "Skill Passport", "idcard"], ["club", "Icons Club", "users"]];
+  const realPane = (k) => !!(ME && ME.learn && LTABS[ME.role] && LTABS[ME.role][k]) && !(k === "learn" && isParent());
+  const tabsOf = (k) => (k === "learn" && isParent() ? (ME.learn ? [...GROWTH_TABS, ["add", "Add a child", "plus"]] : GROWTH_TABS) : realPane(k) ? LTABS[ME.role][k] : PRODUCTS[k].tabs);
   const PORTAL_TABS = { kids: ["Children", "users", "#/p/kids"], lessons: ["My lessons", "play", "#/p/learn"], training: ["My training", "award", "#/p/learn"], assign: ["Assignments", "checkbox", "#/p/tasks"] };
   const roleOf = () => (ME && ME.learn && ROLE[ME.role]) || null;
   const NAV = [["home", "Home", "home"], ["learn", "Learn", "book"], ["ayati", "Ayati", "cap"], ["passport", "Passport", "idcard"], ["lifelab", "LifeLab", "bulb"]];
@@ -105,6 +107,7 @@
       return { view: "product", p: base, tab: { home: "overview", learn: "overview", kids: "overview", tasks: "tasks", live: "live", growth: "progress", resources: "resources", addchild: "add" }[v] || "overview" }; }
     const R = roleOf(), want = p[0] || "home";
     if (R && !R.pages.includes(want)) { if (want !== "home" || R.home !== "#/home") { const h = R.home; setTimeout(() => { history.replaceState(null, "", h); render(); if (want !== "home") toast("That page isn't part of your account."); }, 0); return { view: "none" }; } }
+    if (isParent() && (p[0] === "school" || p[0] === "passport")) { const to = p[0] === "school" ? "#/home" : "#/learn/passport"; setTimeout(() => { history.replaceState(null, "", to); render(); }, 0); return { view: "none" }; }   // parents: Skill Passport is inside Growth; My School is in Icons Club
     if (p[0] === "school") return can("mySchool") ? { view: "school" } : { view: "home", denied: true };
     if (PRODUCTS[p[0]]) { const tabs = tabsOf(p[0]).map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
     return { view: "home" };
@@ -195,7 +198,7 @@
       const ln = $(".lnav"); if (ln && scrollY > ln.offsetTop) scrollTo({ top: ln.offsetTop, behavior: "instant" });
       enhance(pane);
       pane.classList.toggle("pane-in", false); void pane.offsetWidth; pane.classList.toggle("pane-in", true);
-      document.title = `${PRODUCTS[next.p].name} · Skilido`;
+      document.title = `${next.p === "learn" && isParent() ? "Growth" : PRODUCTS[next.p].name} · Skilido`;
       cur = next;
       return;
     }
@@ -215,7 +218,7 @@
       { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com(?!\/bazaar)/.test(h)) || (R.hide.includes("bazaar") && /fly\.skilido\.com\/bazaar/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
       next.view === "home" ? bindHome() : next.view === "product" && bindProduct(next.p, next.tab);
       setNav(navKey(next));
-      document.title = next.view === "home" ? "Skilido" : next.view === "school" ? "My School · Skilido" : `${PRODUCTS[next.p].name} · Skilido`;
+      document.title = next.view === "home" ? "Skilido" : next.view === "school" ? "My School · Skilido" : `${next.p === "learn" && isParent() ? "Growth" : PRODUCTS[next.p].name} · Skilido`;
       if (next.denied) { history.replaceState(null, "", "#/home"); toast("My School is available to verified partner-school families."); }
       if (opening) { const a = $(".phx-art"); if (a) a.style.viewTransitionName = "hero"; }
       if (closing) { const a = $(`[data-p="${prev.p}"] .pc-art`); if (a) { a.style.viewTransitionName = "hero"; a.closest("a").scrollIntoView({ block: "center" }); } }
@@ -236,7 +239,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=132"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=201"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -590,7 +593,7 @@
     const all = can("mySchool") ? [NAV[0], ["school", "My School", "library"], ...NAV.slice(1)] : NAV, p = ME.person, R = roleOf();
     const NAV_X = { fly: ["fly", "FLY", "rocket"], bazaar: ["bazaar", "FLY Bazaar", "store"], club: ["club", "Icons Club", "users"] };
     const items = (R ? R.nav : ROLE.parent.nav).map((k) => (NAV_X[k] ? [...NAV_X[k], PLATFORMS[k].url] : PORTAL_TABS[k] ? [k, PORTAL_TABS[k][0], PORTAL_TABS[k][1], PORTAL_TABS[k][2]] : all.find((n) => n[0] === k) || (k === "school" ? ["school", "My School", "library"] : null))).filter(Boolean);
-    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}"${NAV_X[k] ? ` data-x="${k}"` : ""} href="${href || `#/${k === "home" ? "home" : k}`}">${ic(i)}<span>${k === "ayati" ? (cls === "tbl" ? "Training" : "Teacher Training") : k === "passport" && cls !== "tbl" ? "Skill Passport" : l}</span></a>`).join("");
+    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}"${NAV_X[k] ? ` data-x="${k}"` : ""} href="${href || `#/${k === "home" ? "home" : k}`}">${ic(k === "learn" && isParent() ? "trend" : i)}<span>${k === "ayati" ? (cls === "tbl" ? "Training" : "Teacher Training") : k === "passport" && cls !== "tbl" ? "Skill Passport" : k === "learn" && isParent() ? "Growth" : l}</span></a>`).join("");
     return `
     <div class="shell">
       <header class="gbar">
@@ -725,7 +728,7 @@
   async function loadPassport(id) {
     const r = await api("GET", `/api/passport?child=${encodeURIComponent(id)}`);
     PP[id] = r.ok ? { state: "ready", data: r.data } : { state: "error", message: (r.data && r.data.message) || "We couldn't load the passport." };
-    if (kid() && kid().id === id) { useSkills(PP[id].data); if (cur.view === "product" && cur.p === "passport") repaintPane(); }
+    if (kid() && kid().id === id) { useSkills(PP[id].data); if (cur.view === "product" && (cur.p === "passport" || cur.p === "learn")) repaintPane(); }
   }
   function repaintPane() { const pane = $("#pane"); if (!pane) return; pane.innerHTML = personalise(paneHTML(cur.p, cur.tab, cur.study, cur.id)); enhance(pane); postPane(pane, cur.p); }
   function postPane(el, k) { if (el && realPane(k) && window.SkilidoPortal) window.SkilidoPortal.after(el); }
@@ -860,10 +863,10 @@
         <div class="hx2-art float">${learningScene("kits")}</div>
       </section>
 
-      ${ME.person.reviews ? `<div class="card xlink rv" style="--x:#F59E0B">${gi("clock", "#F59E0B")}<span><b>The school office is confirming you</b><small>My School appears here as soon as they approve. Nothing about the student is shown before that.</small></span></div>` : !can("mySchool") ? `<a class="card xlink rv" href="#/home" data-addschool style="--x:#2563EB">${gi("library", "#2563EB")}<span><b>Does your child's school use Skilido?</b><small>Add the class code and Student ID from the school to unlock My School. Your progress stays.</small></span>${ic("arrow")}</a>` : ""}
+      ${isParent() ? "" : ME.person.reviews ? `<div class="card xlink rv" style="--x:#F59E0B">${gi("clock", "#F59E0B")}<span><b>The school office is confirming you</b><small>My School appears here as soon as they approve. Nothing about the student is shown before that.</small></span></div>` : !can("mySchool") ? `<a class="card xlink rv" href="#/home" data-addschool style="--x:#2563EB">${gi("library", "#2563EB")}<span><b>Does your child's school use Skilido?</b><small>Add the class code and Student ID from the school to unlock My School. Your progress stays.</small></span>${ic("arrow")}</a>` : ""}
       <section class="sec3" aria-labelledby="ex-h">
         ${secHead("ex-h", "Explore Skilido", "A complete learning ecosystem for your child's growth.", "", true)}
-        <div class="grid3 g-explore">${EXPLORE.filter(([k]) => !(roleOf() && roleOf().hide.includes(k))).map(([k, obj, sub], i) => {
+        <div class="grid3 g-explore">${EXPLORE.filter(([k]) => !(roleOf() && roleOf().hide.includes(k)) && !(k === "passport" && isParent())).map(([k, obj, sub], i) => {
           const isP = !!PRODUCTS[k], x = isP ? PRODUCTS[k] : PLATFORMS[k];
           return c3({ attrs: isP ? `data-p="${k}" href="#/${k}"` : `data-x="${k}" href="${x.url}" aria-label="${x.name}, opens its own website"`, c: x.c, obj, title: x.name, sub, ext: !isP, i, cls: "c3-tile" }).replace('class="c3-obj"', 'class="c3-obj pc-art"');
         }).join("")}</div>
@@ -907,14 +910,14 @@
 
   /* ================= PRODUCT PORTALS (inside Skilido) ================= */
   function productHTML(k, tab, study, id) {
-    const p = PRODUCTS[k];
+    const p = k === "learn" && isParent() ? { ...PRODUCTS.learn, name: "Growth", icon: "trend", c: "#4F46E5", d: "#27238A", t: "#EEF0FF" } : PRODUCTS[k];
     return `
     <div class="prod" data-prod="${k}" style="--c:${p.c};--d:${p.d};--t:${p.t}">
       <div class="lnav">
         <div class="lnav-in">
           <a class="ln-t" href="#/${k}/${tabsOf(k)[0][0]}"><span class="gi gi-xs">${ic(p.icon)}</span><span>${p.name}</span></a>
           <nav class="ltabs" aria-label="${p.name} sections"><span class="lpill" aria-hidden="true"></span>${tabsOf(k).map(([t, l, i]) => `<a class="lt" data-tab="${t}" href="#/${k}/${t}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
-          ${realPane(k) ? "" : `<span class="ln-demo" title="Designed preview with sample data">Preview</span>`}
+          ${realPane(k) || (k === "learn" && isParent()) ? "" : `<span class="ln-demo" title="Designed preview with sample data">Preview</span>`}
         </div>
       </div>
       <div id="pane" class="pane">${paneHTML(k, tab, study, id)}</div>
@@ -936,11 +939,11 @@
     const P = window.SkilidoPortal; if (!P || !P.ready()) return skeleton(3);
     if (study) return P.html(study, id);
     const par = ME.role === "parent", view = { overview: par ? "kids" : "learn", tasks: "tasks", live: "live", progress: "growth", resources: "resources", add: "addchild" }[tab] || "learn";
-    const B = { "learn/overview": par ? null : ["book", "My courses", "Stories, ventures and speaking skills, one small step at a time. Every answer is saved to your account."], "ayati/overview": ["cap", "My training", "Your Ayati Academy modules, sessions and certificates. Mandatory training comes first."], "learn/tasks": ["checkbox", "Tasks", "Hand in your work here. Your teacher's feedback and score appear when it is checked."], "learn/live": ["video", "Live sessions", "Register, join from here and watch recordings afterwards."], "learn/add": ["plus", "Add a child", "Connect your child with the school slip, or add them directly."],
+    const B = { "learn/overview": null, "ayati/overview": null, "learn/tasks": ["checkbox", "Tasks", "Hand in your work here. Your teacher's feedback and score appear when it is checked."], "learn/live": ["video", "Live sessions", "Register, join from here and watch recordings afterwards."], "learn/add": ["plus", "Add a child", "Connect your child with the school slip, or add them directly."],
       "ayati/tasks": ["checkbox", "Assignments", "Practical tasks from your training, with feedback from Ayati Academy."], "ayati/live": ["video", "Workshops", "Live training with Ayati facilitators. Attendance is recorded when you join."], "ayati/resources": ["folder", "Resources", "Workshop recordings, handouts and a guide for every training session."] }[`${k}/${tab}`];
     return (B ? banner(...B) : "") + P.html(view);
   }
-  const paneHTML = (k, tab, study, id) => realPane(k) ? realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
+  const paneHTML = (k, tab, study, id) => k === "learn" && isParent() ? growthPane(tab) : realPane(k) ? realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
   // a row of illustrated "how it works" / "next up" cards
   const how3 = (id, title, sub, items) => `<section class="sec3">${secHead(id, title, sub)}<div class="grid3 g-how">${items.map(([obj, t, d, c = "#7C3AED", href], i) =>
     `<${href ? `a href="${href}"${href.startsWith("http") ? ` data-x="${Object.keys(PLATFORMS).find((k) => PLATFORMS[k].url === href)}"` : ""}` : "div"} class="how3 rv" style="--c:${c};--i:${i}"><span class="how3-obj">${art(obj)}</span><span class="how3-n">${i + 1}</span><b>${t}</b><p>${d}</p></${href ? "a" : "div"}>`).join("")}</div></section>`;
@@ -1016,8 +1019,6 @@
       ["x-mycal", "Term 2 review", "12 February · Ms. Priya, Accord School.", "#7C3AED"],
       ["x-lifelab", "Before then", "Finish the Save Water challenge for Problem-Solving.", "#16A34A", "#/lifelab/challenges"],
       ["x-mic", "Spotlight entry", "A stage performance counts towards Confidence.", "#C026D3", PLATFORMS.spotlight.url]]),
-    "lifelab/challenges": () => EXTRA["lifelab/open"](),
-    "lifelab/open": () => how3("hw-h", "How a challenge works", "Four steps, about two weeks, one real result.", [["x-headph", "Understand", "Talk to the people who have the problem.", "#0EA5E9"], ["x-lifelab", "Ideate", "Sketch ideas as a team and pick one.", "#F59E0B"], ["x-qhouse", "Build", "Make a simple prototype and test it.", "#16A34A"], ["x-mic", "Present", "Show the result and earn verified evidence.", "#7C3AED"]]),
     "lifelab/post": () => how3("gc-h", "What makes a good challenge", "Reviewers look for these three things.", [["x-qhouse", "Real and local", "A problem children can see at school, at home or nearby.", "#16A34A"], ["x-qshield", "Safe to solve", "No risk, no money, and an adult nearby.", "#F59E0B"], ["x-schart", "Clear success", "A result you can measure in two to three weeks.", "#0A84FF"]]),
   };
 
@@ -1264,6 +1265,73 @@
       <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="medal">${ic(on ? BADGE_ICON[b] || "award" : "lock")}</span><b>${b}</b><small>${on ? "Earned" : b === next ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div>`; }
   }
 
+
+  /* ================= GROWTH (parents): Learn + Skill Passport + Icons Club + LifeLab in one tab (learn.css .gr) ================= */
+  const CLUB_MISSIONS = [["Gratitude jar", "heart", "#E11D74", "done", "12 Nov"], ["Cook a family meal", "home", "#F59E0B", "done", "19 Nov"], ["Story night at dinner", "book", "#0A84FF", "done", "24 Nov"], ["Nature walk and sketch", "leaf", "#16A34A", "now", "This week"], ["Teach grandparents a game", "dice", "#7C3AED", "next", "Next"]];
+  const CLUB_TIERS = [["Silver", 0], ["Gold", 300], ["Platinum", 600], ["Icon", 1000]];
+  const portalKid = () => { const k = kid(), F = window.SkilidoPortal?.family?.(); return (k && F && F.find((x) => x.id === k.id)) || null; };
+  function growthData() {
+    const k = kid(), first = (k ? k.name : DEMO.child).split(" ")[0], pk = portalKid(), e = passportData(), d = e && e.state === "ready" ? e.data : null;
+    if (d) useSkills(d);
+    const skills = pk && pk.skills.length ? pk.skills.map((s) => [s.name, s.level, null]) : SKILLS.slice();
+    const courses = pk ? pk.courses.map((c) => [c.title, c.pct, c.colour, `${c.done} of ${c.total} lessons`]) : [["LEAP · Young Founders", 62, "#F26B1D", "Module 4 · Find a problem worth solving"], ["3L Stories", 60, "#0A84FF", "Story 6 of 10 · The Clever Crow"]];
+    const club = (d && d.club) || DEMO_PP.club, pts = club.familyPoints, tier = [...CLUB_TIERS].reverse().find((t) => pts >= t[1]) || CLUB_TIERS[0], nxt = CLUB_TIERS[CLUB_TIERS.indexOf(tier) + 1];
+    const badges = d && d.fly ? d.fly.badges : pk ? [] : DEMO_PP.fly.badges;
+    return { k, first, pk, d, skills, courses, club, pts, tier, nxt, badges, lessons: pk ? pk.lessonsDone : 38, next: pk ? (pk.next && pk.next.title) : "Picking the best problem", tasks: pk ? pk.tasksDue : TODOS.filter(([id]) => !done.has(id)).length, stars: starsEarned(), missions: CLUB_MISSIONS.filter((m) => m[3] === "done").length };
+  }
+  const grRing = (pct, c, size = 64) => { const r = (size - 8) / 2, C = 2 * Math.PI * r; return `<span class="gr-ring" style="--c:${c};--s:${size}px"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}"/><circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-dasharray="${C}" style="--off:${C * (1 - pct / 100)};--full:${C}"/></svg><b>${pct}%</b></span>`; };
+  function growthPane(tab) {
+    const G = growthData(), { first } = G;
+    const head = (kick, title, sub, art2) => `<section class="gr-head rv"><div><span class="gr-kick">${kick}</span><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${art2 ? `<span class="gr-head-art float" aria-hidden="true">${art(art2)}</span>` : ""}</section>`;
+    if (tab === "learning") {
+      const P = window.SkilidoPortal, real = ME && ME.learn && P && P.ready();
+      return head("Growth · Learning", `What ${esc(first)} is learning`, "Courses, lessons and tasks from Learn, LEAP and 3L.", "x-learn") + (real ? P.html("kids") : learnPane("overview"));
+    }
+    if (tab === "passport") return passportOverview();
+    if (tab === "add") { const P = window.SkilidoPortal; return P && P.ready() ? head("Growth · Family", "Add a child", "Connect with the school slip, or register them directly.", "x-qhouse") + P.html("addchild") : ""; }
+    if (tab === "club") {
+      const { club, pts, tier, nxt } = G, toNext = nxt ? Math.round((pts - tier[1]) / (nxt[1] - tier[1]) * 100) : 100;
+      return `<div class="lx gr">
+        <section class="gr-club rv"><span class="gr-club-shine" aria-hidden="true"></span>
+          <div class="gr-card"><span class="gr-card-chip" aria-hidden="true"></span><small>Icons Family Club</small><b>${esc(club.card || tier[0])} family</b><span class="gr-card-n">${esc((G.k ? G.k.name : DEMO.full).toUpperCase())}</span><span class="gr-card-pts"><em>${pts}</em> growth points</span></div>
+          <div class="gr-club-t"><span class="gr-kick light">Icons Club progress</span><h1 tabindex="-1">${esc(first)}’s family is ${nxt ? `${nxt[1] - pts} points from ${nxt[0]}` : "at the top tier"}</h1>
+            <div class="gr-tiers">${CLUB_TIERS.map(([n, at]) => `<span class="${pts >= at ? "on" : ""}${n === tier[0] ? " cur" : ""}"><i></i>${n}<small>${at}</small></span>`).join("")}<span class="gr-tiers-fill" style="--w:${Math.min(100, (CLUB_TIERS.indexOf(tier) + toNext / 100) / (CLUB_TIERS.length - 1) * 100)}%"></span></div>
+            <div class="gr-club-stats"><div><b data-count="${club.childPoints ?? pts}">0</b><small>Points ${esc(first)} earned</small></div><div><b>${G.missions}</b><small>Missions done</small></div><div><b>2</b><small>Experiences this term</small></div></div>
+            <a class="btn btn-sun" href="${PLATFORMS.club.url}" data-x="club">Open Icons Club ${ic("arrow")}</a></div></section>
+        <section class="gr-sec rv"><header class="gr-h"><div><span class="gr-kick">Family missions</span><h2>Do it together, grow together</h2></div></header>
+          <ol class="gr-journey">${CLUB_MISSIONS.map(([t, i, c, st, when], n) => `<li class="${st}" style="--c:${c};--i:${n}"><span class="gr-jn">${st === "done" ? ic("check") : ic(i)}</span><b>${t}</b><small>${st === "done" ? `Done · ${when}` : st === "now" ? "This week’s mission" : "Unlocks next"}</small></li>`).join("")}</ol></section>
+        <div class="gr-duo">
+          <section class="gr-sec gr-panel rv"><header class="gr-h"><div><span class="gr-kick">What the Club grows</span><h2>Skills from family time</h2></div></header>
+            ${[["Communication", 72, "#0A84FF", "Story nights and dinner talks"], ["Empathy", 64, "#E11D74", "Gratitude jar and kindness week"], ["Confidence", 58, "#F26B1D", "Spotlight stage and family shows"], ["Curiosity", 49, "#16A34A", "Nature walks and Science Walk"]].map(([n, p, c, s], i) => `<div class="gr-meter" style="--c:${c};--i:${i}"><span><b>${n}</b><small>${s}</small></span><span class="gr-bar"><i style="--w:${p}%"></i></span><em>${p}</em></div>`).join("")}</section>
+          <section class="gr-sec gr-panel rv"><header class="gr-h"><div><span class="gr-kick">Coming up</span><h2>Club experiences</h2></div></header>
+            ${[["Science Walk", "Sat 30 Nov · 9:00 AM", "Booked", "#16A34A", "t-journey"], ["Pitch day for families", "Fri 6 Dec · 5:30 PM", "Free for Gold", "#F59E0B", "x-mic"], ["Puppet theatre workshop", "Sun 15 Dec · 11:00 AM", "Free for Gold", "#C026D3", "t-puppets"]].map(([t, w, tag, c, a2]) => `<a class="gr-exp" style="--c:${c}" href="${PLATFORMS.club.url}" data-x="club"><span class="gr-exp-art">${art(a2)}</span><span><b>${t}</b><small>${w}</small></span><em>${tag}</em></a>`).join("")}</section>
+        </div></div>`;
+    }
+    // overview: one calm picture of the child, then each world's progress, then what moved and what to do together
+    const top = [...G.skills].sort((a, b) => b[1] - a[1])[0], lv = top ? top[1] : 0, learnPct = G.courses.length ? Math.round(G.courses.reduce((a, c) => a + c[1], 0) / G.courses.length) : 0;
+    const pillars = [
+      ["learning", "Learning", "x-learn", "#0A84FF", grRing(learnPct, "#0A84FF"), `<b>${G.lessons}</b> lessons done`, G.next ? `Next: ${esc(G.next)}` : "All caught up"],
+      ["passport", "Skill Passport", "x-passport", "#2563EB", `<span class="gr-lvl"><b>L${lv}</b><small>of 5</small></span>`, top ? `<b>${esc(top[0])}</b> is strongest` : "Starts with verified evidence", `${G.badges.length} badge${G.badges.length === 1 ? "" : "s"} earned`],
+      ["club", "Icons Club", "ic-club", "#4F46E5", `<span class="gr-lvl gold"><b>${esc(G.tier[0])}</b><small>tier</small></span>`, `<b>${G.pts}</b> growth points`, `${G.missions} family missions done`],
+      ["lifelab", "LifeLab", "x-lifelab", "#F59E0B", `<span class="gr-lvl sun"><b>${G.stars}</b><small>stars</small></span>`, `<b>${MY_CH.filter((c) => c[6] === "active").length}</b> challenges active`, "Bronze Changemaker next"]];
+    const wins = [["award", "#2563EB", "Confidence moved to Level 4", "Skill Passport · verified by Ms. Priya", "12 Nov"], ["star", "#F59E0B", "+30 LifeLab stars", "Zero-waste lunchbox week", "14 Nov"], ["heart", "#4F46E5", "Story night at dinner", "Icons Club · family mission", "24 Nov"], ["book", "#0A84FF", "Finished Story 5", "3L Stories · 92% first try", "26 Nov"], ["rocket", "#F26B1D", "LEAP module 4 · 62%", "Find a problem worth solving", "Today"]];
+    return `<div class="lx gr">
+      <section class="gr-hero rv"><span class="gr-hero-bg" aria-hidden="true"></span>
+        <div class="gr-id"><span class="gr-av">${avatar(G.k, "avx-xl")}</span><div><span class="gr-kick light">Growth · this term</span><h1 tabindex="-1">${esc(first)} is growing</h1><p>${esc([G.k && G.k.cls, G.k && G.k.school].filter(Boolean).join(" · ") || "Skilido family")}</p>
+          <div class="gr-tags"><span>${ic("book")}Learning</span><span>${ic("idcard")}Skill Passport</span><span>${ic("users")}Icons Club</span><span>${ic("bulb")}LifeLab</span></div></div></div>
+        <div class="gr-hero-stats">${[[G.lessons, "Lessons completed"], [G.skills.filter((s) => s[2] && s[1] > s[2]).length, "Skills moved up"], [G.pts, "Club points"], [G.stars, "LifeLab stars"]].map(([v, l], i) => `<div style="--i:${i}"><b data-count="${v}">0</b><small>${l}</small></div>`).join("")}</div></section>
+      <div class="gr-pillars">${pillars.map(([t, n, a2, c, big, l1, l2], i) => `<a class="gr-pillar rv" href="#/${t === "lifelab" ? "lifelab/challenges" : `learn/${t}`}" style="--c:${c};--i:${i}"><span class="gr-pillar-art">${art(a2)}</span><span class="gr-pillar-n">${n}</span>${big}<span class="gr-pillar-t">${l1}<small>${l2}</small></span><span class="gr-go">${ic("arrow")}</span></a>`).join("")}</div>
+      <div class="gr-duo">
+        <section class="gr-sec gr-panel rv"><header class="gr-h"><div><span class="gr-kick">Skill Passport</span><h2>Before and now</h2></div><a class="gr-more" href="#/learn/passport">Open passport ${ic("chev")}</a></header>${growth(false)}
+          <div class="gr-badges">${ALL_BADGES.map((b) => { const on = G.badges.includes(b); return `<span class="${on ? "on" : ""}" title="${b}${on ? "" : " · not yet earned"}">${ic(on ? BADGE_ICON[b] || "award" : "lock")}<small>${b}</small></span>`; }).join("")}</div></section>
+        <section class="gr-sec gr-panel rv"><header class="gr-h"><div><span class="gr-kick">Recent wins</span><h2>Across every world</h2></div></header>
+          <ol class="gr-wins">${wins.map(([i, c, t, s, d], n) => `<li style="--c:${c};--i:${n}"><span class="gr-wi">${ic(i)}</span><span><b>${t}</b><small>${s}</small></span><em>${d}</em></li>`).join("")}</ol></section>
+      </div>
+      <section class="gr-sec rv"><header class="gr-h"><div><span class="gr-kick">This week, together</span><h2>Three small things that help ${esc(first)} grow</h2></div><a class="gr-more" href="#/learn/learning">All learning ${ic("chev")}</a></header>
+        <div class="gr-together">${[["x-masks", "#C026D3", "Act out Story 6", "Swap roles with the Crow. 10 minutes.", "Communication"], ["x-mic", "#0A84FF", "One-minute talk at dinner", `${esc(first)} explains a water-saving idea.`, "Confidence"], ["t-journey", "#16A34A", "Nature walk and sketch", "This week’s Icons Club mission.", "Curiosity"]].map(([a2, c, t, s, sk], i) => `<article class="gr-tog" style="--c:${c};--i:${i}"><span class="gr-tog-art">${art(a2)}</span><b>${t}</b><small>${s}</small><span class="gr-tog-sk">${ic("target")}Builds ${sk}</span></article>`).join("")}</div></section>
+    </div>`;
+  }
+
   /* ================= AYATI ACADEMY ================= */
     const registered = new Set();
   const PROGRAMS = [
@@ -1383,17 +1451,56 @@
         <small>${goal - n} more for the <b>Bronze Changemaker</b> badge · ${open} stars waiting in active challenges</small></div>
       <ul class="stars3-h">${STAR_HISTORY.map(([t, s, d]) => `<li><span>${t}<small>${d}</small></span><em>+${s}</em></li>`).join("")}</ul></section>`;
   }
+  /* LifeLab, redesigned (learn.css .ll): a warm challenge board. Buttons keep data-submit / data-joinch for enhancePortal. */
+  const LL_STAGES = [["Understand", "search", "Notice the problem and ask people about it"], ["Ideate", "bulb", "Think of many fixes, then pick the best"], ["Build", "box", "Make it, test it, improve it"], ["Present", "mic", "Show what changed, with evidence"]];
+  const LL_TIERS = [["Bronze Changemaker", 150, "#C2773A"], ["Silver Changemaker", 300, "#94A3B8"], ["Gold Changemaker", 600, "#E0A82E"]];
+  function llHero(kick, title, sub) {
+    const n = starsEarned(), tier = LL_TIERS.find((t) => n < t[1]) || LL_TIERS[LL_TIERS.length - 1], pct = Math.min(100, Math.round(n / tier[1] * 100)), r = 52, C = 2 * Math.PI * r;
+    const active = MY_CH.filter((c) => c[6] === "active"), waiting = active.reduce((a, c) => a + c[9], 0);
+    return `<section class="ll-hero rv"><span class="ll-sun" aria-hidden="true"></span>
+      <div class="ll-hero-t"><span class="ll-kick">${kick}</span><h1 tabindex="-1">${title}</h1><p>${sub}</p>
+        <div class="ll-hero-stats"><div><b>${active.length}</b><small>Active</small></div><div><b>${MY_CH.filter((c) => c[6] === "done").length + STAR_HISTORY.length - 1}</b><small>Completed</small></div><div><b>${waiting}</b><small>Stars waiting</small></div></div></div>
+      <div class="ll-meter"><span class="ll-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}"/><circle class="fg" cx="60" cy="60" r="${r}" stroke-dasharray="${C}" style="--off:${C * (1 - pct / 100)};--full:${C}"/></svg><span>${ic("star")}<b data-count="${n}">0</b><small>stars</small></span></span>
+        <span class="ll-meter-t"><b>${tier[1] - n} to ${tier[0]}</b><small>${DEMO.child}'s next LifeLab badge</small></span>
+        <span class="ll-tiers">${LL_TIERS.map(([t, at, c]) => `<i class="${n >= at ? "on" : ""}" style="--c:${c}" title="${t} · ${at} stars">${ic("award")}</i>`).join("")}</span></div></section>`;
+  }
+  function llActive([id, t, where, img, photo, c, st, due, days, stars, x], i) {
+    const sub = submitted.has(id), step = x.step || 1;
+    return `<article class="ll-ch rv" style="--c:${c};--i:${i}"><span class="ll-ch-pic ${photo ? "is-photo" : "is-obj"}">${art(img)}<span class="ll-due${days <= 7 ? " soon" : ""}">${ic("clock")}${days} day${days === 1 ? "" : "s"} left</span></span>
+      <div class="ll-ch-b"><div class="ll-ch-top"><span class="ll-pill">${ic("star")}${stars} stars</span><span class="ll-where">${where}</span></div><h3>${t}</h3>
+        <ol class="ll-stages" aria-label="Stage ${step} of 4">${LL_STAGES.map(([n, icn], k) => `<li class="${k + 1 < step ? "done" : k + 1 === step ? "now" : ""}">${ic(k + 1 < step ? "check" : icn)}<span>${n}</span></li>`).join("")}</ol>
+        ${x.idea ? `<p class="ll-idea">${ic("bulb")}<span><b>${DEMO.child}'s idea</b>${x.idea}</span></p>` : `<p class="ll-idea">${ic(LL_STAGES[step - 1][1])}<span><b>Now: ${LL_STAGES[step - 1][0]}</b>${LL_STAGES[step - 1][2]}.</span></p>`}
+        <div class="ll-ch-f"><small>${ic("cal")}Submit by ${due}</small><button class="ll-btn" data-submit="${id}" data-stars="${stars}" aria-pressed="${sub}">${sub ? `${ic("check")}Submitted · in review` : `${ic("plus")}Submit work`}</button></div></div></article>`;
+  }
+  function llOpen([id, t, where, img, photo, c, kind, due, days, stars], i) {
+    const j = joinedCh.has(id);
+    return `<article class="ll-op rv" style="--c:${c};--i:${i}"><span class="ll-op-pic ${photo ? "is-photo" : "is-obj"}">${art(img)}</span><span class="ll-kind">${kind}</span>
+      <div class="ll-op-b"><b>${t}</b><small>${where}</small><div class="ll-op-f"><span class="ll-pill">${ic("star")}${stars}</span><span class="ll-due-s${days <= 14 ? " soon" : ""}">${ic("clock")}Join by ${due}</span></div>
+        <button class="ll-btn ghost" data-joinch="${id}" data-stars="${stars}" data-due="${due}" aria-pressed="${j}">${j ? `${ic("check")}Joined` : `Join challenge ${ic("arrow")}`}</button></div></article>`;
+  }
   function lifelabPane(tab) {
-    if (tab === "challenges") return hero(`Real problems. ${swoosh("Real impact.")}`, `${DEMO.child}'s challenges from school, family and community.`,
-        `<span class="art-main art-obj">${art("x-lifelab", "")}</span>`) + starsCard() + `
-      <section class="sec3">${secHead("ac-h", "Active challenges", "Submit before the deadline to earn the stars.")}
-        <div class="grid3 g-ch">${MY_CH.filter((c) => c[6] === "active").map(myCard).join("")}</div></section>
-      <section class="sec3">${secHead("dn-h", "Completed", "Verified by a Skill Champion.")}
-        <div class="grid3 g-ch">${MY_CH.filter((c) => c[6] === "done").map(myCard).join("")}</div></section>`;
-    if (tab === "open") return banner("search", "Open challenges", "Matched to grade and interests. Earn stars for every finished challenge.") + `
-      <div class="grid3 g-ch">${[...OPEN_CH].sort((a, b) => a[8] - b[8]).map(openCard).join("")}</div>`;
-    return banner("plus", "Post a challenge", "Children solve real problems and earn verified evidence.") + `
-      <form class="card pform rv" id="pform" novalidate>
+    if (tab === "challenges") {
+      const doneList = [...MY_CH.filter((c) => c[6] === "done").map((c) => [c[1], c[9], c[7].replace("Completed ", "")]), ...STAR_HISTORY.slice(1)];
+      return `<div class="lx ll">${llHero("LifeLab · real problems, real impact", `${DEMO.child}'s challenge board`, "Challenges from school, family and the community. Every finished one is checked by a Skill Champion and earns stars.")}
+      <section class="ll-path rv" aria-label="How a challenge works">${LL_STAGES.map(([n, icn, d], k) => `<div style="--i:${k}"><span class="ll-path-n">${k + 1}</span><span class="ll-path-i">${ic(icn)}</span><b>${n}</b><small>${d}</small></div>`).join("")}</section>
+      <section class="ll-sec"><header class="ll-h"><div><span class="ll-kick dark">In progress</span><h2>Active challenges</h2></div><a class="ll-more" href="#/lifelab/open">Find more ${ic("chev")}</a></header>
+        <div class="ll-active">${MY_CH.filter((c) => c[6] === "active").map(llActive).join("")}</div></section>
+      <div class="ll-duo">
+        <section class="ll-sec ll-panel rv"><header class="ll-h"><div><span class="ll-kick dark">Trophy shelf</span><h2>Completed</h2></div><a class="ll-more" href="#/passport">On the passport ${ic("chev")}</a></header>
+          <ul class="ll-shelf">${doneList.map(([t, s, d], i) => `<li style="--i:${i}"><span class="ll-trophy">${ic("award")}</span><span><b>${t}</b><small>Verified · ${d}</small></span><em>+${s}</em></li>`).join("")}</ul></section>
+        <section class="ll-sec ll-panel rv"><header class="ll-h"><div><span class="ll-kick dark">Open near you</span><h2>Join next</h2></div><a class="ll-more" href="#/lifelab/open">All ${ic("chev")}</a></header>
+          <div class="ll-mini">${[...OPEN_CH].sort((a, b) => a[8] - b[8]).slice(0, 3).map(([, t, , img, , c, kind, , days, stars]) => `<a class="ll-mini-r" href="#/lifelab/open" style="--c:${c}"><span class="ll-mini-pic">${art(img)}</span><span><b>${t}</b><small>${kind} · ${days} days left</small></span><span class="ll-pill">${ic("star")}${stars}</span></a>`).join("")}</div></section>
+      </div></div>`;
+    }
+    if (tab === "open") {
+      const kinds = ["All", ...new Set(OPEN_CH.map((c) => c[6]))];
+      return `<div class="lx ll">${llHero("LifeLab · open challenges", "Pick a problem worth solving", "Matched to grade and interests. Join with friends, family or the whole class.")}
+        <div class="ll-filter" role="group" aria-label="Filter challenges">${kinds.map((k, i) => `<button type="button" class="ll-chip" data-llf="${k}" aria-pressed="${i === 0}">${k}</button>`).join("")}</div>
+        <div class="ll-grid">${[...OPEN_CH].sort((a, b) => a[8] - b[8]).map(llOpen).join("")}</div></div>`;
+    }
+    return `<div class="lx ll">${llHero("LifeLab · post a challenge", "Have a real problem children could solve?", "Schools, families and communities post challenges. The Skilido team reviews each one before it goes live.")}
+      <div class="ll-post">
+      <form class="card pform ll-form rv" id="pform" novalidate>
         <div class="fld fld-light"><input id="pt" placeholder=" "><label for="pt">Challenge title</label></div>
         <span class="ferr" id="pt-err" role="alert"></span>
         <div class="fld fld-light fld-ta"><textarea id="pd" rows="3" placeholder=" "></textarea><label for="pd">What's the problem?</label></div>
@@ -1401,7 +1508,8 @@
         <div class="opts">${["Grades 3–5", "Grades 6–8", "Grades 9–10"].map((g, i) => `<button type="button" class="opt" aria-pressed="${i === 0}">${g}</button>`).join("")}</div>
         <button class="btn btn-acc btn-block" type="submit">${ic("plus")}Send for review</button>
         <p class="fine">${ic("shield")}The Skilido team reviews every challenge before it goes live.</p>
-      </form>`;
+      </form>
+      <aside class="ll-panel ll-tips rv"><span class="ll-kick dark">Good challenges</span><h2>What makes a great one</h2><ul>${[["target", "A real, small problem", "Something children can see and touch."], ["users", "Someone who cares", "A person who will hear the children's ideas."], ["clock", "Two or three weeks", "Enough time to understand, build and present."]].map(([i, t, d]) => `<li>${ic(i)}<span><b>${t}</b><small>${d}</small></span></li>`).join("")}</ul></aside></div></div>`;
   }
 
   /* ---------- portal interactions ---------- */
@@ -1430,6 +1538,11 @@
       on ? joinedCh.add(id) : joinedCh.delete(id);
       b.setAttribute("aria-pressed", on); b.innerHTML = on ? `${ic("check")}Joined` : `Join challenge ${ic("arrow")}`;
       toast(on ? `${DEMO.child} joined. Join by ${b.dataset.due} and earn up to ${b.dataset.stars} stars.` : "Left the challenge.");
+    }));
+    // LifeLab open challenges: filter by where the problem comes from
+    $$("[data-llf]", scope).forEach((b) => b.addEventListener("click", () => {
+      $$("[data-llf]", scope).forEach((x) => x.setAttribute("aria-pressed", x === b));
+      $$(".ll-op", scope).forEach((c) => { c.hidden = b.dataset.llf !== "All" && c.querySelector(".ll-kind").textContent !== b.dataset.llf; });
     }));
     // to-do ticks
     const countTodos = () => { const c = $("#todo-count", scope); if (c) { const left = TODOS.filter(([id]) => !done.has(id)).length; c.textContent = left ? `${left} left` : "All done"; c.classList.toggle("all", !left); } };

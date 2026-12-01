@@ -6,7 +6,7 @@
  * The host element becomes full screen; the portal renders in its own shadow root. */
 (() => {
   "use strict";
-  const BASE = "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn", TK = "skilido.lt";
+  const BASE = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (() => { try { return sessionStorage.getItem("skilido.learnmock"); } catch { return null; } })() ? location.origin + "/staging/learn" : "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn")   /* localhost only: staging/learn-mock.mjs */, TK = "skilido.lt";
   const V = (/\?v=[\w.]+$/.exec((document.currentScript && document.currentScript.src) || "") || ["?v=dev"])[0];
   const CSS_URL = (() => { try { return new URL("m-portal.css" + V, document.currentScript.src).href; } catch { return "m/m-portal.css" + V; } })();
   const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -109,7 +109,7 @@ function qr(seed){let s=seed,n=25,o="";const rnd=()=>(s=(s*1103515245+12345)&0x7
  return `<svg viewBox="-1 -1 27 27" fill="#0A1048" aria-label="Sample QR code">${o}</svg>`}
 
 /* ---------------- data ---------------- */
-const VERT={foryou:{n:"For you"},learn:{n:"Learn",art:"learn"},fly:{n:"FLY",art:"fly"},club:{n:"Club",art:"house"},bazaar:{n:"Bazaar",art:"bazaar"}};
+const VERT={foryou:{n:"For you"},learn:{get n(){return P()?"Growth":"Learn"},art:"learn"},fly:{n:"FLY",art:"fly"},club:{n:"Club",art:"house"},bazaar:{n:"Bazaar",art:"bazaar"}};
 const SVCC={learn:["#2F7BF0","#1447C4"],fly:["#F26B1D","#C2330A"],club:["#6A62F2","#3A2FC0"],bazaar:["#FFCE3D","#F29A00"],passport:["#27B866","#0E7A3C"],ayati:["#8B5CF6","#5229C2"],lifelab:["#F2B11B","#C47F00"],spotlight:["#D23CE6","#7A12A0"]};
 const PRODUCTS=[
  {id:"bracelet",n:"Bead bracelet charms",team:"Team Bloom",price:120,art:"p1",cat:"Craft",d:"Hand-strung bead bracelets with a charm. Pick a colour at school."},
@@ -210,7 +210,7 @@ function growthCard(){const l=L();if(!l)return null;const top=[...l.skills].sort
   return `<button class="card streak pr" data-a="push" data-v="passport" style="width:100%;text-align:left"><img src="${X.trophy}" alt=""><div><b>${l.lessonsDone} lesson${l.lessonsDone===1?"":"s"} done</b><span>${l.certs.length} certificate${l.certs.length===1?"":"s"}${top?" · strongest: "+esc(top.name)+" (Level "+top.level+")":""}</span><div class="days">${l.skills.slice(0,7).map(k=>`<i class="${k.level>=3?"on":""}" title="${esc(k.name)}">${esc(k.name[0])}</i>`).join("")}</div></div></button>`}
 
 /* ---------------- HOME ---------------- */
-const STRIP={learn:[["grid","All","top"],["book","Stories","l-st"],["rocket","LEAP","l-leap"],["video","Live","l-live"],["home","At home","l-home"]],
+const STRIP={get learn(){return P()?[["grid","All","top"],["chart","Growth","l-gr"],["star","Club","l-club"],["book","Learning","l-st"],["video","Live","l-live"],["home","At home","l-home"]]:[["grid","All","top"],["book","Stories","l-st"],["rocket","LEAP","l-leap"],["video","Live","l-live"],["home","At home","l-home"]]},
  fly:[["home","Home","home"],["book","Learn","learn"],["brush","Build","build"],["users","Experts","experts"],["chat","Squad","squad"],["rocket","Boost","boost"],["bag","Shop","shop"],["shield","Passport","passport"]],
  club:[["check","My Missions","missions"],["video","Learn & Grow","learn"],["star","Spotlight","spotlight"],["compass","My City","city"],["ticket","My Club","club"],["school","My School","school"]],
  bazaar:[["grid","All"],["dice","Games"],["brush","Craft"],["book","Books"],["plant","Plants"]]};
@@ -270,9 +270,22 @@ function hForYou(){
   <div style="height:14px"></div>
   <button class="dark pr" data-a="vert" data-v="fly"><img src="${X.rocket}" alt=""><span style="flex:1"><b>Founder journey</b><span>Stage ${JI()+1} of 8 · ${HN.team} are in Build. Next: meet the mentor.</span></span>${ic("right")}</button>`;
 }
+/* parents: Growth = Learn + Skill Passport + Icons Club progress in one place (m-polish.css .gro/.gsk/.gcl) */
+function pGrowth(){const l=L(),sk=l&&l.skills.length?l.skills.slice(0,4).map(s=>[s.name,s.level,null]):[["Communication",3,2],["Confidence",4,3],["Critical Thinking",3,null],["Problem-Solving",2,null]];
+  const lessons=l?l.lessonsDone:38,up=sk.filter(s=>s[2]&&s[1]>s[2]).length,pts=420,stars=120,SC=["#2F7BF0","#F26B1D","#7C4DEB","#22B35E"];
+  return `<div id="l-gr">${sh(esc(K.c)+"'s growth","Learning · Skill Passport · Icons Club")}</div>
+  <div class="px"><div class="gro"><div class="gro-top"><img src="${X.aarav}" alt=""><div><small>This term</small><b>${esc(K.c)} is growing</b></div></div>
+    <div class="gro-st">${[[lessons,"Lessons"],[up,"Skills up"],[pts,"Club points"],[stars,"LifeLab stars"]].map(([v,t],i)=>`<div style="--i:${i}"><b>${v}</b><span>${t}</span></div>`).join("")}</div></div></div>
+  ${sh("Skill Passport","Verified by teachers",`<button data-a="push" data-v="passport">Open</button>`)}
+  <div class="px"><div class="card gsk">${sk.map(([n,v,f],i)=>`<div class="gsk-r" style="--c:${SC[i%4]};--i:${i}"><span><b>${esc(n)}</b><small>Level ${v} of 5${f&&v>f?" · up from "+f:""}</small></span><span class="gsk-p">${[1,2,3,4,5].map(k=>`<i class="${k<=v?"on":""}${f&&k>f&&k<=v?" new":""}"></i>`).join("")}</span></div>`).join("")}</div></div>
+  <div id="l-club">${sh("Icons Club progress","Gold family · "+(600-pts)+" points to Platinum",`<button data-a="vert" data-v="club">Open</button>`)}</div>
+  <div class="px"><div class="gcl"><div class="gcl-card"><small>Icons Family Club</small><b>Gold family</b><span><em>${pts}</em> growth points</span></div>
+    <div class="gcl-tiers">${[["Silver",0],["Gold",300],["Platinum",600],["Icon",1000]].map(([t,at])=>`<span class="${pts>=at?"on":""}"><i></i>${t}</span>`).join("")}</div>
+    <div class="gcl-ms">${[["Gratitude jar",1],["Family meal",1],["Story night",1],["Nature walk",0]].map(([t,d])=>`<span class="${d?"on":"now"}">${ic(d?"check":"star")}<em>${t}</em></span>`).join("")}</div></div></div>`;
+}
 function hLearnReal(l){const kid=!P(),n=l.next;
   const lessonsOf=c=>c.lessons?`data-a="sheet" data-v="course:${esc(c.id)}"`:`data-a="say" data-v="${esc(c.title)}: ${c.done} of ${c.total} lessons done"`;
-  return `${sh(kid?"Continue learning":K.c+"'s next lesson")}
+  return `${kid?"":pGrowth()}${sh(kid?"Continue learning":K.c+"'s next lesson")}
   ${n?`<div class="px"><button class="card pr" style="display:flex;gap:14px;padding:14px;width:100%;align-items:center" data-a="${kid?"lesson":"say"}" data-v="${kid?esc(n.id):esc(K.c+" opens it on their own profile: Hand the phone over from Profile.")}"><span class="ico3" style="--c:${n.colour||"#2F7BF0"};width:84px;height:84px;border-radius:22px"><img src="${X.sbook}" alt="" style="width:62px;max-height:62px"></span><span style="flex:1;min-width:0"><span class="pill p-info">${esc(n.course)}</span><b style="display:block;font:800 19px/1.15 var(--display);letter-spacing:-.02em;margin-top:8px">${esc(n.title)}</b><span class="dots5">${[0,1,2,3,4].map(i=>`<i class="${i<Math.round(n.pct/20)?"on":i===Math.round(n.pct/20)?"now":""}"></i>`).join("")}</span><span style="display:block;font-size:12.5px;color:var(--mu);margin-top:6px">${esc(n.why)}</span></span></button></div>`
    :`<div class="rows"><div class="row"><span class="ico3" style="--c:#27B866"><img src="${X.check||X.shield}" alt=""></span><span class="t"><b>All caught up</b><span>New lessons appear here</span></span></div></div>`}
   <div id="l-st">${sh(kid?"My courses":K.c+"'s courses",l.courses.length+" course"+(l.courses.length===1?"":"s"))}</div>
@@ -285,7 +298,7 @@ function hLearnReal(l){const kid=!P(),n=l.next;
   <button class="row pr" data-a="push" data-v="passport"><span class="ico3" style="--c:#22B35E"><img src="${X.chart}" alt=""></span><span class="t"><b>See what Learn has built</b><span>${l.skills.length} skills · ${l.certs.length} certificate${l.certs.length===1?"":"s"}</span></span><span class="go">${ic("right")}</span></button></div>`}
 function hLearn(){const l=L();if(l)return hLearnReal(l);
   const mods=[["Spot problems around you","Done","#27B866","#0E7A3C","shield"],["Ask why, five times","Done","#12A594","#0A7468","twords"],["Talk to real people","Done","#2F7BF0","#1447C4","tppl"],["Pick the best problem",S.leap+"% · continue","#7C4DEB","#5229C2","rocket"],["Build a prototype","New","#F26B1D","#C2330A","bulb"]];
-  return `${sh("Today's story")}
+  return `${P()?pGrowth():""}${sh("Today's story")}
   <div class="px"><button class="card pr" style="display:flex;gap:14px;padding:14px;width:100%;align-items:center" data-a="push" data-v="story"><span class="ico3" style="--c:#2F7BF0;width:84px;height:84px;border-radius:22px"><img src="${X.sbook}" alt="" style="width:62px;max-height:62px"></span><span style="flex:1;min-width:0"><span class="pill p-info">Story 6 · 3L</span><b style="display:block;font:800 19px/1.15 var(--display);letter-spacing:-.02em;margin-top:8px">The Clever Crow</b><span class="dots5">${STEPS.map((_,i)=>`<i class="${i<S.step?"on":i===S.step?"now":""}"></i>`).join("")}</span><span style="display:block;font-size:12.5px;color:var(--mu);margin-top:6px">${S.step>4?"All five steps done":"Next: "+STEPS[S.step]}</span></span></button></div>
   <div id="l-st">${sh("More stories","Listen, understand, become, speak, reflect")}</div>
   <div class="hs" style="gap:12px;padding:2px 16px 10px">${[["The Lion and the Mouse","Story 5 · done","v1","#22A455","Done","p-ok"],["The Honest Woodcutter","Story 7 · unlocks next","books","#7C4DEB","Locked","p-wait"],["The Ant and the Dove","Story 8","headph","#F26B1D","Locked","p-wait"]].map(([t,s,a,c,p,pc])=>`<button class="sv pr" style="--c:${c}" data-a="say" data-v="${p==="Done"?"Story 5 is finished. Replays arrive with the story library.":"Finish Story 6 to unlock this one"}"><span class="im">${im(a)}<span class="pill ${pc}">${p}</span></span><span class="bd"><b>${t}</b><span>${s}</span></span></button>`).join("")}</div>

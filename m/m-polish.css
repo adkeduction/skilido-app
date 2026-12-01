@@ -60,3 +60,43 @@ h2,h3,h4,.sh h3,.sc b,.row .t b,.dark b,.cont b,.al b,.prod b,.kc b,.sv .bd b,.f
 
 /* FLY, Icons Club and FLY Bazaar open under the top tabs (eco.js); their own bottom tabs take the place of the dock */
 :host(.eco-open) #dock,:host(.eco-open) #cartbar,:host(.eco-open) #mini{display:none}
+
+/* parents · Growth (Learn + Skill Passport + Icons Club) */
+.gro{position:relative;overflow:hidden;border-radius:26px;padding:18px;color:#fff;background:linear-gradient(130deg,#241C6B,#4B3BD1 60%,#7C5CF5);box-shadow:0 20px 40px -24px #3B2FA8;animation:gro-in .6s cubic-bezier(.22,1,.36,1) both}
+.gro::after{content:"";position:absolute;right:-60px;top:-80px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,94,.45),transparent 65%)}
+.gro-top{display:flex;gap:12px;align-items:center;position:relative;z-index:1}
+.gro-top img{width:56px;height:56px;border-radius:18px;object-fit:cover;object-position:top;background:rgba(255,255,255,.15)}
+.gro-top small{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#C7C3FF}
+.gro-top b{font:800 22px/1.15 var(--display);letter-spacing:-.02em}
+.gro-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;position:relative;z-index:1}
+.gro-st div{padding:10px 6px;border-radius:14px;background:rgba(255,255,255,.13);text-align:center;animation:gro-in .5s cubic-bezier(.34,1.56,.64,1) both;animation-delay:calc(.15s + var(--i)*70ms)}
+.gro-st b{display:block;font:800 19px/1 var(--display)}
+.gro-st span{display:block;font-size:10.5px;font-weight:700;color:#DCD8FF;margin-top:4px}
+.gsk{padding:6px 14px}
+.gsk-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid rgba(20,18,58,.07)}
+.gsk-r:first-child{border-top:0}
+.gsk-r b{display:block;font:800 15px/1.2 var(--display)}
+.gsk-r small{font-size:12px;color:var(--mu)}
+.gsk-p{display:flex;gap:4px}
+.gsk-p i{width:16px;height:8px;border-radius:4px;background:color-mix(in oklab,var(--c) 16%,#fff)}
+.gsk-p i.on{background:var(--c);animation:gro-pip .4s cubic-bezier(.34,1.56,.64,1) both;animation-delay:calc(var(--i)*80ms + .2s)}
+.gsk-p i.new{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--c)}
+.gcl{border-radius:26px;padding:16px;color:#fff;background:linear-gradient(130deg,#1B1647,#2E2A8A 55%,#4F46E5)}
+.gcl-card{border-radius:18px;padding:14px 16px;color:#3A2600;background:linear-gradient(135deg,#F9DB8B,#E9B949 45%,#FCE7A6 60%,#D49B2A);box-shadow:0 16px 28px -16px rgba(0,0,0,.6);transform:rotate(-2deg);animation:gcl-in .8s cubic-bezier(.34,1.56,.64,1) both}
+.gcl-card small{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.gcl-card b{display:block;font:800 22px/1.15 var(--display);margin:4px 0}
+.gcl-card span{font-size:12.5px;font-weight:700}.gcl-card em{font-style:normal;font:800 17px/1 var(--display)}
+.gcl-tiers{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0 14px}
+.gcl-tiers::before{content:"";position:absolute;left:12.5%;right:12.5%;top:7px;height:3px;border-radius:3px;background:linear-gradient(90deg,#F6C453 0 40%,rgba(255,255,255,.2) 40%)}
+.gcl-tiers span{position:relative;display:grid;justify-items:center;gap:4px;font-size:11px;font-weight:800;color:#BEB9F5}
+.gcl-tiers i{width:17px;height:17px;border-radius:50%;background:#2E2A8A;box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.3)}
+.gcl-tiers .on{color:#fff}.gcl-tiers .on i{background:#F6C453;box-shadow:none}
+.gcl-ms{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gcl-ms span{display:grid;justify-items:center;gap:5px;padding:9px 4px;border-radius:14px;background:rgba(255,255,255,.1);text-align:center}
+.gcl-ms .i{width:18px;height:18px}
+.gcl-ms span.on .i{color:#7CE3A6}.gcl-ms span.now{background:rgba(246,196,83,.22);box-shadow:inset 0 0 0 1.5px #F6C453}.gcl-ms span.now .i{color:#F6C453}
+.gcl-ms em{font-style:normal;font-size:10.5px;font-weight:700;line-height:1.2}
+@keyframes gro-in{from{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes gro-pip{from{transform:scaleX(0)}}
+@keyframes gcl-in{from{opacity:0;transform:rotate(-10deg) translateY(16px) scale(.92)}}
+@media (prefers-reduced-motion:reduce){.gro,.gro-st div,.gsk-p i,.gcl-card{animation:none!important}}

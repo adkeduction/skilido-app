@@ -57,7 +57,7 @@
   }
 
   /* ---------- real data: the Skilido One learn service (same token and headers as portal.js) ---------- */
-  const LEARN = "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn";
+  const LEARN = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (() => { try { return sessionStorage.getItem("skilido.learnmock"); } catch { return null; } })() ? location.origin + "/staging/learn" : "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/learn")   /* localhost only: staging/learn-mock.mjs */;
   const token = () => { try { return localStorage.getItem("skilido.lt") || sessionStorage.getItem("skilido.lt") || ""; } catch { return ""; } };
   async function api(method, path, body) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
