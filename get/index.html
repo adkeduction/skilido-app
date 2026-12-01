@@ -15,101 +15,68 @@
 <meta name="apple-mobile-web-app-title" content="Skilido">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="/m/art/wl-leo.webp?v=1">
 <script src="/get/early.js?v=1"></script>
-<style>
-  :root { --navy: #0E1365; --ink: #0B1043; --sun: #FFD233; --t2: rgba(225, 228, 255, .82); --card: rgba(255, 255, 255, .08); --line: rgba(255, 255, 255, .14); --spring: cubic-bezier(.34, 1.56, .64, 1); }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
-  body { min-height: 100svh; color: #fff; font: 16px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
-    background: radial-gradient(120% 50% at 50% 18%, #2A34B8 0%, transparent 62%), radial-gradient(90% 40% at 110% 70%, rgba(90, 80, 230, .4), transparent 60%), linear-gradient(180deg, #0E1365 0%, #151B78 55%, #0D1260 100%); background-attachment: fixed; }
-  main { max-width: 460px; margin: 0 auto; padding: calc(22px + env(safe-area-inset-top)) 20px calc(72px + env(safe-area-inset-bottom)); display: grid; gap: 20px; }
-  .top { display: grid; justify-items: center; text-align: center; gap: 10px; }
-  .logo { width: 132px; height: auto; }
-  .app { position: relative; width: 104px; height: 104px; margin-top: 10px; border-radius: 26px; box-shadow: 0 20px 40px -14px rgba(0, 0, 30, .7), 0 0 0 1px rgba(255, 255, 255, .18); animation: pop .7s var(--spring) both, bob 4s ease-in-out 1s infinite; }
-  .app img { width: 100%; height: 100%; border-radius: inherit; display: block; }
-  .app::after { content: ""; position: absolute; inset: -14px; border-radius: 36px; background: radial-gradient(closest-side, rgba(120, 140, 255, .35), transparent); z-index: -1; animation: glow 3s ease-in-out infinite; }
-  @keyframes pop { from { opacity: 0; transform: scale(.6); } } @keyframes bob { 50% { transform: translateY(-6px); } } @keyframes glow { 50% { opacity: .5; transform: scale(1.1); } }
-  h1 { margin: 6px 0 0; font: 800 clamp(28px, 8vw, 34px)/1.12 "Plus Jakarta Sans", sans-serif; letter-spacing: -.02em; }
-  .sub { margin: 0; color: var(--t2); font-size: 16.5px; max-width: 340px; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-  .tabs button { min-height: 44px; border: 0; border-radius: 999px; background: none; color: var(--t2); font: 600 15px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .25s, color .25s; }
-  .tabs button svg { width: 18px; height: 18px; }
-  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); }
-  .panel { display: grid; gap: 12px; }
-  .panel[hidden] { display: none; }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s; }
-  .steps li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); animation: rise .5s ease both; animation-delay: calc(var(--i) * 90ms + .2s); }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
-  .steps li::before { counter-increment: s; content: counter(s); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--sun); color: var(--ink); font: 800 17px "Plus Jakarta Sans", sans-serif; }
-  .steps b { display: block; font-weight: 600; font-size: 16px; }
-  .steps small { display: block; color: var(--t2); font-size: 14px; line-height: 1.4; margin-top: 2px; }
-  .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .12); }
-  .ico svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .btn { width: 100%; min-height: 56px; border: 0; border-radius: 999px; font: 700 18px "Plus Jakarta Sans", sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; transition: transform .2s var(--spring); }
-  .btn:active { transform: scale(.97); }
-  .btn svg { width: 20px; height: 20px; }
-  .sun { background: linear-gradient(180deg, #FFDB4D, #F9C51F); color: var(--ink); box-shadow: 0 12px 30px -8px rgba(255, 200, 40, .55); }
-  .ghost { background: none; color: #fff; min-height: 48px; font: 600 16px Inter, sans-serif; }
-  .note { margin: 0; text-align: center; color: var(--t2); font-size: 14px; }
-  .note a { color: var(--sun); }
-  .done { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 22px 18px; border-radius: 24px; background: rgba(46, 191, 113, .14); box-shadow: inset 0 0 0 1px rgba(110, 230, 160, .35); }
-  .done[hidden] { display: none; }
-  .done .tick { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: #22C55E; animation: pop .6s var(--spring) both; }
-  .done .tick svg { width: 30px; height: 30px; stroke: #fff; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  .done h2 { margin: 0; font: 800 22px "Plus Jakarta Sans", sans-serif; }
-  .done p { margin: 0; color: var(--t2); }
-  .arrow { position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); color: var(--sun); animation: nudge 1.2s ease-in-out infinite; pointer-events: none; }
-  .arrow[hidden] { display: none; }
-  .arrow svg { width: 34px; height: 34px; stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  @keyframes nudge { 50% { transform: translate(-50%, 6px); } }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
-</style>
+<link rel="stylesheet" href="/get/get.css?v=4">
 </head>
 <body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
 <main>
-  <header class="top">
-    <img class="logo" src="/assets/brand/skilido-light.webp" alt="Skilido" width="132" height="40">
-    <span class="app"><img src="/assets/app/icon-192.png" alt="Skilido app icon" width="104" height="104"></span>
-    <h1>Get the Skilido app</h1>
-    <p class="sub">Learning, Skill Passport, FLY and the Club for your whole family. It takes a few seconds and no app store.</p>
+  <header class="hero">
+    <img class="logo" src="/assets/brand/skilido-light.webp" alt="Skilido" width="118" height="36">
+    <div class="cluster" aria-hidden="true">
+      <span class="ring"></span>
+      <span class="spk s1"></span><span class="spk s2"></span><span class="spk s3"></span>
+      <img class="tile t-learn" src="/m/art/wl-learn.webp?v=1" alt="">
+      <img class="tile t-pass" src="/m/art/wl-pass.webp?v=1" alt="">
+      <img class="tile t-fly" src="/m/art/wl-fly.webp?v=1" alt="">
+      <img class="tile t-club" src="/m/art/wl-club.webp?v=1" alt="">
+      <span class="core"><img src="/m/art/wl-leo.webp?v=1" alt=""><span class="badge"><img src="/assets/app/icon-192.png" alt=""></span></span>
+    </div>
+    <h1>Get the <span>Skilido</span> app</h1>
+    <p class="sub">Learning, Skill Passport, FLY and the Club for your whole family. Free, quick, and no app store needed.</p>
+    <ul class="chips"><li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free</li><li><svg viewBox="0 0 24 24"><path d="M13 3L4 14h7l-1 7 9-11h-7z"/></svg>Under a minute</li><li><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8.4-8 9-4.6-.6-8-4-8-9V6z"/></svg>Safe for kids</li></ul>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="Your phone">
-    <button role="tab" id="t-ios" aria-controls="p-ios" aria-selected="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>iPhone</button>
-    <button role="tab" id="t-and" aria-controls="p-and" aria-selected="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18c0 .6.4 1 1 1h1v3.5a1.5 1.5 0 003 0V19h2v3.5a1.5 1.5 0 003 0V19h1c.6 0 1-.4 1-1V8H6zM3.5 8A1.5 1.5 0 002 9.5v7a1.5 1.5 0 003 0v-7A1.5 1.5 0 003.5 8zm17 0A1.5 1.5 0 0019 9.5v7a1.5 1.5 0 003 0v-7A1.5 1.5 0 0020.5 8zm-5-5.8l1.3-1.3a.5.5 0 00-.7-.7l-1.5 1.5A5.9 5.9 0 0012 1c-1 0-1.9.2-2.6.7L7.9.2a.5.5 0 00-.7.7l1.3 1.3A5.9 5.9 0 006 7h12a5.9 5.9 0 00-2.5-4.8zM10 5H9V4h1zm5 0h-1V4h1z"/></svg>Android</button>
-  </div>
+  <section class="card">
+    <div class="seg" role="tablist" aria-label="Your phone">
+      <span class="thumb" aria-hidden="true"></span>
+      <button role="tab" id="t-ios" aria-controls="p-ios" aria-selected="false"><svg viewBox="0 0 24 24" class="fill" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>iPhone</button>
+      <button role="tab" id="t-and" aria-controls="p-and" aria-selected="false"><svg viewBox="0 0 24 24" class="fill" aria-hidden="true"><path d="M6 18c0 .6.4 1 1 1h1v3.5a1.5 1.5 0 003 0V19h2v3.5a1.5 1.5 0 003 0V19h1c.6 0 1-.4 1-1V8H6zM3.5 8A1.5 1.5 0 002 9.5v7a1.5 1.5 0 003 0v-7A1.5 1.5 0 003.5 8zm17 0A1.5 1.5 0 0019 9.5v7a1.5 1.5 0 003 0v-7A1.5 1.5 0 0020.5 8zm-5-5.8l1.3-1.3a.5.5 0 00-.7-.7l-1.5 1.5A5.9 5.9 0 0012 1c-1 0-1.9.2-2.6.7L7.9.2a.5.5 0 00-.7.7l1.3 1.3A5.9 5.9 0 006 7h12a5.9 5.9 0 00-2.5-4.8zM10 5H9V4h1zm5 0h-1V4h1z"/></svg>Android</button>
+    </div>
 
-  <section class="panel" id="p-ios" role="tabpanel" aria-labelledby="t-ios" hidden>
-    <ol class="steps">
-      <li style="--i:0"><span><b>Open this page in Safari</b><small>If you scanned with another app, tap “Open in Safari” first.</small></span><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span></li>
-      <li style="--i:1"><span><b>Tap the Share button</b><small>The square with an arrow, at the bottom of Safari.</small></span><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg></span></li>
-      <li style="--i:2"><span><b>Choose “Add to Home Screen”</b><small>Scroll down the list if you don't see it.</small></span><span class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span></li>
-      <li style="--i:3"><span><b>Tap “Add”, then open Skilido</b><small>The Skilido icon is now on your home screen.</small></span><span class="ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></li>
-    </ol>
+    <div class="panel" id="p-ios" role="tabpanel" aria-labelledby="t-ios" hidden>
+      <p class="lead">Add it to your Home Screen in 3 taps</p>
+      <ol class="steps">
+        <li><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 11H6a1 1 0 00-1 1v8a1 1 0 001 1h12a1 1 0 001-1v-8a1 1 0 00-1-1h-1"/></svg></span><span class="tx"><b>Tap <em>Share</em></b><small>The square with an arrow in Safari's toolbar</small></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg></span><span class="tx"><b>Tap <em>Add to Home Screen</em></b><small>Scroll down the list if you don't see it</small></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx"><b>Tap <em>Add</em> and open Skilido</b><small>The icon is now on your Home Screen</small></span></li>
+      </ol>
+      <p class="tip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg><span>Using another app's browser? Open this page in <b>Safari</b> first.</span></p>
+    </div>
+
+    <div class="panel" id="p-and" role="tabpanel" aria-labelledby="t-and" hidden>
+      <button class="cta" id="install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install Skilido</button>
+      <p class="lead" id="and-lead">Install Skilido from Chrome in 3 taps</p>
+      <ol class="steps" id="and-steps">
+        <li><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.3" class="dot"/><circle cx="12" cy="12" r="1.3" class="dot"/><circle cx="12" cy="18.5" r="1.3" class="dot"/></svg></span><span class="tx"><b>Tap the menu <em>⋮</em></b><small>Three dots, top right of Chrome</small></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="tx"><b>Tap <em>Install app</em></b><small>Some phones say “Add to Home screen”</small></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx"><b>Tap <em>Install</em> and open Skilido</b><small>The icon is now with your apps</small></span></li>
+      </ol>
+      <p class="tip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg><span>Using another app's browser? Open this page in <b>Chrome</b> first.</span></p>
+    </div>
+
+    <div class="done" id="done" hidden aria-live="polite">
+      <span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <h2>You're all set</h2>
+      <p>Skilido is on your phone. Open it from your home screen any time.</p>
+      <a class="cta" href="/?source=app">Open Skilido<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
   </section>
 
-  <section class="panel" id="p-and" role="tabpanel" aria-labelledby="t-and" hidden>
-    <button class="btn sun" id="install" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install Skilido</button>
-    <ol class="steps" id="and-steps">
-      <li style="--i:0"><span><b>Open this page in Chrome</b><small>If you scanned with another app, open it in Chrome first.</small></span><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M8.9 13.8L4.8 6.6M15.1 13.8l-4 7.1"/></svg></span></li>
-      <li style="--i:1"><span><b>Tap the menu ⋮</b><small>The three dots at the top right of Chrome.</small></span><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4" fill="#fff"/><circle cx="12" cy="12" r="1.4" fill="#fff"/><circle cx="12" cy="19" r="1.4" fill="#fff"/></svg></span></li>
-      <li style="--i:2"><span><b>Tap “Install app”</b><small>On some phones it says “Add to Home screen”.</small></span><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span></li>
-      <li style="--i:3"><span><b>Tap “Install”, then open Skilido</b><small>The Skilido icon is now with your apps.</small></span><span class="ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></li>
-    </ol>
-  </section>
-
-  <section class="done" id="done" hidden aria-live="polite">
-    <span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-    <h2>Skilido is installed</h2>
-    <p>Open it from your home screen, or carry on here.</p>
-    <a class="btn sun" href="/?source=app">Open Skilido</a>
-  </section>
-
-  <a class="btn ghost" href="/?source=qr">Continue in the browser instead</a>
-  <p class="note">Works on iPhone, iPad and Android. Nothing to pay, no app store needed.</p>
+  <a class="alt" href="/?source=qr">Continue in the browser<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </main>
-<span class="arrow" id="arrow" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span>
-
-<script src="/get/get.js?v=1" defer></script>
+<div class="pointer" id="arrow" hidden aria-hidden="true"><span>Share is down here</span><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></div>
+<script src="/get/get.js?v=2" defer></script>
 </body>
 </html>
