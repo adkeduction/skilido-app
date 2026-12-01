@@ -57,3 +57,6 @@ h2,h3,h4,.sh h3,.sc b,.row .t b,.dark b,.cont b,.al b,.prod b,.kc b,.sv .bd b,.f
 
 /* pages pushed over the tabs keep clear of the home indicator */
 .page.scr{padding-bottom:env(safe-area-inset-bottom,0px)}
+
+/* FLY, Icons Club and FLY Bazaar open under the top tabs (eco.js); their own bottom tabs take the place of the dock */
+:host(.eco-open) #dock,:host(.eco-open) #cartbar,:host(.eco-open) #mini{display:none}

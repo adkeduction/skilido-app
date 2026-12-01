@@ -1,1 +1,6 @@
 staging/data/
+# copies of the FLY, Icons Club and Spotlight apps (private code): made locally by ecosystems/update.mjs, never committed
+ecosystems/fly/
+ecosystems/club/
+ecosystems/spotlight/
+ecosystems/.repos.json

@@ -160,6 +160,14 @@
 
   function render(first = false) {
     if (inPortal) return;
+    // #/x/<world>: FLY, FLY Bazaar, Icons Club or Spotlight, running in place (eco.js). Any other route closes the layer.
+    const xw = S && window.SkilidoEco ? /^#\/x\/([a-z]+)/.exec(location.hash) : null;
+    if (xw) {
+      ecoUser();
+      if ($(".shell") || window.SkilidoMobile?.mounted()) { if (!window.SkilidoEco.route()) history.replaceState(null, "", (roleOf() || { home: "#/home" }).home); return; }
+      history.replaceState(null, "", (roleOf() || { home: "#/home" }).home); render(first); if (!window.SkilidoMobile?.wanted()) setTimeout(() => window.SkilidoEco.open(xw[1]), 0); return;
+    }
+    window.SkilidoEco?.route();
     const next = parse(), prev = cur; if (next.view === "none") return;
     if (next.view !== "login" && !siteFallback && mobileStaff()) { mountStaff(); return; }
     if (next.view !== "login" && mobileFamily()) { mountMobile(); return; }
@@ -295,6 +303,7 @@
     const p = view.person, c = kid() || { name: p.name, cls: "" };
     if (childIx >= p.children.length) childIx = 0;
     Object.assign(DEMO, { id: view.contact, name: p.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "").split(" ")[0] || "there", full: p.name || "Skilido family", child: c.name.split(" ")[0], childFull: c.name, grade: c.cls || "", school: c.school || "", ctx: [c.name, c.cls, c.school].filter(Boolean).join(" · ") });
+    ecoUser();
   }
   // sample copy in the designed pages names the sample child; show the signed-in child's details instead
   const personalise = (html) => !ME || (ME.demo && !ME.learn) || !kid() || html.includes('class="pt-embed') ? html : html.replaceAll("Aarav Sharma", esc(DEMO.childFull)).replace(/\bAarav\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 5\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
@@ -1531,8 +1540,21 @@
     const x = PLATFORMS[a.dataset.x];
     e.preventDefault();
     if (window.top !== window) { window.open(x.url, "_blank", "noopener"); return; }   // inside the review showcase
-    openPlatform(a.dataset.x, x); });
-  async function openPlatform(k, x) {
+    openPlatform(a.dataset.x, x, a); });
+  // who the worlds open as, and which worlds this role may enter (same rules as the main tabs)
+  function ecoUser() {
+    if (!window.SkilidoEco || !ME) return;
+    const R = roleOf(), role = ME.learn ? ME.role : "parent";
+    window.SkilidoEco.setUser({ role, name: DEMO.full && DEMO.full !== "Skilido family" ? DEMO.full : "" }, X_ORDER.filter((k) => !(R ? R.hide : ROLE.parent.hide).includes(k)));
+  }
+  window.SkilidoEco?.init({
+    world: (k) => { if ($(".shell") && !window.SkilidoMobile?.mounted()) setNav(k); },
+    closed: () => { if (window.SkilidoMobile?.mounted()) { document.title = "Skilido"; return; } if ($(".shell") && cur.view) { setNav(navKey(cur), false); document.title = cur.view === "home" ? "Skilido" : document.title.replace(/^[^·]+· /, (PRODUCTS[cur.p]?.name || "Skilido") + " · "); } },
+    home: () => (roleOf() || { home: "#/home" }).home,
+    denied: (k) => toast(k === "club" ? "Icons Club is on the parent's profile." : k === "fly" ? "FLY is your child's space. FLY Bazaar is open to you." : "That platform isn't part of your account."),
+  });
+  async function openPlatform(k, x, from) {
+    if (window.SkilidoEco && ME) { ecoUser(); window.SkilidoEco.open(k, from); return; }
     let url = x.url;
     if (ME && !ME.demo && k !== "spotlight") {   // FLY, Bazaar and the Club open already signed in as the linked account
       const r = await api("POST", "/api/handoff", { platform: k });

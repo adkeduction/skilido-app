@@ -234,7 +234,9 @@ export async function createApp(opts = {}) {
 
   /* ---------- static files ---------- */
   const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
-  const CSP = "default-src 'self'; img-src 'self' data: https://skilido.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
+  // the in-place ecosystems (eco.js): FLY + Bazaar, Icons Club and Spotlight copies served by ecosystems/serve.mjs
+  const ECO_FRAMES = (process.env.ECO_FRAMES || [4322, 4323, 4324].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`]).join(" "));
+  const CSP = `default-src 'self'; img-src 'self' data: https://skilido.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com ${ECO_FRAMES}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`;
   const mem = new Map();
   async function file(req, res, url) {
     let rel = decodeURIComponent(url.pathname); if (rel === "/") rel = "/index.html";
@@ -260,6 +262,19 @@ export async function createApp(opts = {}) {
       if (url.pathname === "/api/hub" || url.pathname === "/api/hub/act") return await hub.handle(req, res, url, send, readJson);
       if (url.pathname.startsWith("/api/")) return await api(req, res, url, ip);
       if (url.pathname.startsWith("/sso/")) return sso(req, res, url);
+      // staging aid: one click signs in the synthetic family Neha Sharma (FLY + Club linked) to try the in-place ecosystems
+      if (url.pathname === "/staging/quick-signin") {
+        const contact = "9000000101", code = "000000", fake = { headers: {} };
+        otps.set(contact, { hash: sha(contact + code), exp: Date.now() + 10 * MIN, tries: 0 });
+        const [st, , ex] = await H["POST /api/id/verify"](fake, null, { contact, code }, "staging");
+        if (st !== 200) return send(res, st, { error: "quick_signin_failed" });
+        const s = sessions.get(/sk_sid=([\w-]+)/.exec(ex.cookie)[1]), p = persons.get(s.person), PINS = { fly: "246810", club: "135790" }, MY_PIN = "482913";
+        if (p.pin) await H["POST /api/id/unlock"](fake, s, { pin: MY_PIN });
+        for (const f of s.found || []) if (f.state === "ask") await H["POST /api/id/link"](fake, s, { i: s.found.indexOf(f), pin: PINS[f.sys] });
+        if (!p.consents.length) await H["POST /api/id/consent"](fake, s, { version: CONSENT_VERSION, items: Object.fromEntries(CONSENT_ITEMS.map((k) => [k, true])) });
+        if (!p.pin) await H["POST /api/id/pin"](fake, s, { pin: MY_PIN });
+        res.writeHead(302, { location: "/#/home", "set-cookie": ex.cookie, "cache-control": "no-store" }); return res.end();
+      }
       if (url.pathname === "/staging/outbox") { const c = normContact(url.searchParams.get("contact")); return send(res, 200, { code: (c && outbox.get(c.value)) || null }); }
       if (url.pathname === "/staging/stats") return send(res, 200, { ...stats, persons: persons.size, sessions: sessions.size, flyCalls: fly.calls.n, clubCalls: club.calls.n, fly: fly._count(), club: club._count(), audit: audit.length });
       if (url.pathname === "/staging/audit") { if (req.headers["x-staging-admin"] !== ADMIN_KEY) return send(res, 403, { error: "forbidden" }); return send(res, 200, audit.slice(-200)); }

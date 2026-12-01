@@ -1,0 +1,30 @@
+/* Skilido One · ecosystems in place (eco.js). Nothing here restyles Skilido or the worlds: it only places them and moves between them. */
+.eco { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 40; background: #fff; isolation: isolate; --ease: cubic-bezier(.22, 1, .36, 1); }
+.eco[hidden] { display: none; }
+.eco.is-phone { z-index: 150; }
+html.eco-on { overflow: hidden; }
+html.eco-on .screen { visibility: hidden; }
+
+.eco-stage { position: absolute; inset: 0; overflow: hidden; background: #fff; }
+.eco-world { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .42s var(--ease), transform .52s var(--ease), visibility 0s linear .52s; }
+.eco-world.on { opacity: 1; visibility: visible; transition: opacity .42s var(--ease), transform .52s var(--ease), visibility 0s; }
+.eco-world.from-r { transform: translateX(48px); transition: none; }
+.eco-world.from-l { transform: translateX(-48px); transition: none; }
+.eco-world.out { visibility: visible; opacity: 0; }
+.eco-world.out.to-l { transform: translateX(-48px); }
+.eco-world.out.to-r { transform: translateX(48px); }
+.eco-world iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.eco-load { position: absolute; inset: 0; display: grid; place-items: center; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s; }
+.eco-world.loading .eco-load { opacity: 1; }
+.eco-load i { width: 32px; height: 32px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--c) 22%, transparent); border-top-color: var(--c); animation: eco-spin .8s linear infinite; }
+@keyframes eco-spin { to { transform: rotate(1turn); } }
+
+/* opening: the world rises in softly; closing: it fades away */
+.eco.in .eco-stage { animation: eco-rise .5s var(--ease) both; }
+.eco.leaving { animation: eco-out .28s ease-in both; }
+@keyframes eco-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes eco-out { to { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .eco.in .eco-stage, .eco.leaving { animation: none; }
+  .eco-world, .eco-world.on { transition: none; }
+}
