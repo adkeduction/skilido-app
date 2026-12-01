@@ -1,1 +1,0 @@
-import{E as o,h as t}from"./index-hcS1Fukd.js";import{d as a,a as r}from"./demo-BIhjL_9T.js";const i=o(async function(){var e;return((e=(await t()).get("fly_demo"))==null?void 0:e.value)==="explorer"?a():r()});export{i as g};

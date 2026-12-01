@@ -43,6 +43,10 @@ const PATCH = {
       ['import tailwindcss from "@tailwindcss/vite";', 'import tailwindcss from "@tailwindcss/vite";\nimport subpath from "../subpath.mjs";   // Skilido One: runs from /eco/fly/'],
       ["plugins: [react(), tailwindcss(),", "plugins: [react(), tailwindcss(), subpath(r(\".\")),"],
     ]);
+    // phones: the parent Bazaar banner's floating stickers sat on the title and category chips; keep one corner sticker, always behind the text
+    soft("app/parent/bazaar/page.tsx", [['<span key={i} aria-hidden className="absolute animate-float text-4xl opacity-30 sm:text-5xl"', '<span key={i} aria-hidden className={`absolute -z-10 animate-float text-4xl opacity-30 sm:text-5xl ${i ? "hidden sm:block" : ""}`}']]);
+    // phones: two product cards per row are narrow; let ADD drop under the price instead of squeezing the price into a column
+    soft("components/bazaar/product-card.tsx", [["<div className=\"mt-auto flex items-center justify-between gap-2 pt-3\">", "<div className=\"mt-auto flex flex-wrap items-center justify-between gap-2 pt-3\">"], ["<span><span className=\"block font-display text-3xl leading-none text-store-deep\">", "<span className=\"shrink-0 whitespace-nowrap\"><span className=\"block font-display text-3xl leading-none text-store-deep\">"], ["<div className=\"flex flex-1 flex-col gap-1.5 p-4\">", "<div className=\"flex flex-1 flex-col gap-1.5 p-3 sm:p-4\">"]]);
     soft("app/(public)/login/actions.ts", [["That email is not one of the demo accounts. Use one from the list below.", "That email is not on the list. Use one from the list below."]]);
   },
   club(dir) {

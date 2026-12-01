@@ -1,1 +1,0 @@
-import{j as s}from"./index-hcS1Fukd.js";import{c as d}from"./cn-D8hkR6Bs.js";function i({className:a,flat:r,...o}){return s.jsx("div",{"data-flat":r?"true":void 0,className:d("fly-surface rounded-[var(--radius-card)] border-2 border-navy/[0.07] bg-white",r?"shadow-[var(--shadow-soft)]":"shadow-[var(--shadow-pop)]",a),...o})}export{i as C};

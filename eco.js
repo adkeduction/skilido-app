@@ -17,7 +17,28 @@
   };
   const ORDER = ["fly", "bazaar", "club", "spotlight"];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 767px)");
-  let user = { role: "parent", name: "" }, allowed = ORDER.slice(), cur = null, el = null, frames = {}, hooks = {};
+  let user = { role: "parent", name: "" }, allowed = ORDER.slice(), cur = null, el = null, frames = {}, hooks = {}, hhH = 0, mini = false;
+  /* phone: scrolling down inside a world slides Skilido's slim header away so the world fills the screen; scrolling up brings it back */
+  function setMini(on) {
+    if (on === mini || !el) return; mini = on; mhost()?.classList.toggle("eco-min", on);
+    if (el.classList.contains("is-phone")) el.style.top = on ? "env(safe-area-inset-top, 0px)" : hhH + "px";
+  }
+  function watchScroll(k, frame) {
+    let d; try { d = frame.contentDocument; } catch { return; } if (!d) return;
+    const last = new WeakMap();
+    const seen = (e) => {
+      if (cur !== k || !el || !el.classList.contains("is-phone")) return;
+      const root = d.scrollingElement || d.documentElement, list = [root];
+      let t = e.target && e.target.nodeType === 1 ? e.target : null;   // plus any scrolling box under the finger or wheel
+      while (t && t !== d.documentElement && t !== d.body) { if (t.scrollHeight > t.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(t).overflowY)) list.unshift(t); t = t.parentElement; }
+      for (const b of list) { const y = b.scrollTop, dy = y - (last.get(b) ?? y); last.set(b, y);
+        if (dy === 0 && !(b === root && y < 24)) continue;   // only the box that actually moved decides
+        if (y < 24) setMini(false); else if (dy > 6) setMini(true); else if (dy < -8) setMini(false);
+        return; }
+    };
+    // scroll covers momentum; touchmove and wheel answer at once while the finger or wheel moves
+    for (const ev of ["scroll", "touchmove", "wheel"]) d.addEventListener(ev, (e) => (ev === "scroll" ? seen(e) : (setTimeout(() => seen(e), 60), setTimeout(() => seen(e), 280))), { capture: true, passive: true });
+  }
 
   function src(k) {
     // always the app's index.html with the page in ?at=, so no server rewrite rules are needed on the host
@@ -39,7 +60,7 @@
     // phone: keep Skilido's top bar and world tabs; the world fills everything under them, with its own bottom tabs
     const hh = phone.matches && mq(".hh");
     el.classList.toggle("is-phone", !!hh); mhost()?.classList.toggle("eco-open", !!hh);
-    if (hh) { el.style.top = Math.max(0, Math.round(hh.getBoundingClientRect().bottom)) + "px"; el.style.bottom = "0px"; return; }
+    if (hh) { if (!mini) hhH = Math.max(0, Math.round(hh.getBoundingClientRect().bottom)); el.style.top = mini ? "env(safe-area-inset-top, 0px)" : hhH + "px"; el.style.bottom = "0px"; return; }
     const g = document.querySelector(".gbar"); el.style.top = (g ? Math.max(0, g.getBoundingClientRect().bottom) : 0) + "px"; el.style.bottom = "0px";
   }
   function frameFor(k) {
@@ -48,7 +69,7 @@
     box.innerHTML = `<div class="eco-load" aria-hidden="true"><i></i></div>`;
     const frame = document.createElement("iframe");
     frame.title = W[k].name; frame.allow = "clipboard-write; fullscreen";
-    frame.addEventListener("load", () => box.classList.remove("loading"));
+    frame.addEventListener("load", () => { box.classList.remove("loading"); watchScroll(k, frame); });
     frame.src = src(k); box.appendChild(frame);
     el.querySelector(".eco-stage").appendChild(box);
     return (frames[k] = { box, frame });
@@ -61,7 +82,7 @@
     if (!el) build();
     const was = cur, first = el.hidden;
     if (push && location.hash !== `#/x/${k}`) history.pushState({ eco: k }, "", `#/x/${k}`);
-    cur = k; place();
+    cur = k; setMini(false); place();
     el.style.setProperty("--c", W[k].c); el.style.setProperty("--d", W[k].d);
     const f = frameFor(k);
     document.title = `${W[k].name} · Skilido`;
@@ -81,7 +102,7 @@
   function close() {
     if (!el || el.hidden) { cur = null; return; }
     const k = cur; cur = null;
-    el.classList.add("leaving"); document.documentElement.classList.remove("eco-on"); mhost()?.classList.remove("eco-open");
+    setMini(false); el.classList.add("leaving"); document.documentElement.classList.remove("eco-on"); mhost()?.classList.remove("eco-open");
     setTimeout(() => { el.hidden = true; el.classList.remove("leaving", "in"); }, reduce.matches ? 0 : 320);
     hooks.closed?.(k);
   }

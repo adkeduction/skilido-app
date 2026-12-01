@@ -28,3 +28,7 @@ html.eco-on .screen { visibility: hidden; }
   .eco.in .eco-stage, .eco.leaving { animation: none; }
   .eco-world, .eco-world.on { transition: none; }
 }
+
+/* phone: the world follows Skilido's slim header as it slides away and back (eco.js) */
+.eco.is-phone { transition: top .38s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .eco.is-phone { transition: none; } }
