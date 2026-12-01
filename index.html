@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#F5F5F7">
 <meta name="robots" content="noindex">
 <link rel="icon" href="https://skilido.com/favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skilido">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Great+Vibes&display=swap" rel="stylesheet">
@@ -91,5 +97,6 @@
 <script src="door.js?v=135" defer></script>
 <script src="eco.js?v=145" defer></script>
 <script src="app.js?v=207" defer></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
 </body>
 </html>
