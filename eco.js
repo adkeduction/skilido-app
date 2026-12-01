@@ -20,7 +20,9 @@
   let user = { role: "parent", name: "" }, allowed = ORDER.slice(), cur = null, el = null, frames = {}, hooks = {};
 
   function src(k) {
-    const u = new URL(W[k].origin().replace(/\/$/, "") + W[k].path(user), location.href);
+    // always the app's index.html with the page in ?at=, so no server rewrite rules are needed on the host
+    const u = new URL(W[k].origin().replace(/\/$/, "") + "/index.html", location.href), at = W[k].path(user);
+    if (at !== "/") u.searchParams.set("at", at);
     if (k === "fly" || k === "bazaar") { u.searchParams.set("sk", FLY_ROLE[user.role] || "student"); if (user.name) u.searchParams.set("skn", user.name); }
     if (k === "club") u.searchParams.set("mock", user.role === "teacher" ? "teacher" : "parent");
     return u.href;

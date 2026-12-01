@@ -1,1 +1,0 @@
-import{r as o,J as f,j as u}from"./index-vowhaiuX.js";const p=o.forwardRef(function({href:e,onClick:a,...i},n){const r=f();return u.jsx("a",{ref:n,href:e,...i,onClick:t=>{var s;if(a==null||a(t),t.defaultPrevented||t.button!==0||t.metaKey||t.ctrlKey||t.shiftKey)return;t.preventDefault(),(((s=window.history.state)==null?void 0:s.idx)??0)>0?r(-1):r(e)}})});export{p as B};

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>/* Skilido One: the app lives in /eco/club/; trim it off the address so the app sees its usual paths */(function(){var b="/eco/club",p=location.pathname;if(p===b||p.indexOf(b+"/")===0)history.replaceState(history.state,"",(p.slice(b.length)||"/")+location.search+location.hash)})();</script>
+    <script>/* Skilido One: the app lives in /eco/club/; show the page named in ?at= (or trim the folder off) so the app sees its usual paths */(function(){var b="/eco/club",q=new URLSearchParams(location.search),to=q.get("at"),p=location.pathname;if(to&&to.charAt(0)==="/"&&to.charAt(1)!=="/"){q.delete("at");var s=q.toString();history.replaceState(history.state,"",to+(s?"?"+s:"")+location.hash)}else if(p===b||p.indexOf(b+"/")===0)history.replaceState(history.state,"",(p.slice(b.length)||"/")+location.search+location.hash)})();</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Icons Family Club · Every family belongs</title>

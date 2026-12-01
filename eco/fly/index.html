@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>/* Skilido One: the app lives in /eco/fly/; trim it off the address so the app sees its usual paths */(function(){var b="/eco/fly",p=location.pathname;if(p===b||p.indexOf(b+"/")===0)history.replaceState(history.state,"",(p.slice(b.length)||"/")+location.search+location.hash)})();</script>
+    <script>/* Skilido One: the app lives in /eco/fly/; show the page named in ?at= (or trim the folder off) so the app sees its usual paths */(function(){var b="/eco/fly",q=new URLSearchParams(location.search),to=q.get("at"),p=location.pathname;if(to&&to.charAt(0)==="/"&&to.charAt(1)!=="/"){q.delete("at");var s=q.toString();history.replaceState(history.state,"",to+(s?"?"+s:"")+location.hash)}else if(p===b||p.indexOf(b+"/")===0)history.replaceState(history.state,"",(p.slice(b.length)||"/")+location.search+location.hash)})();</script>
     <script type="module" crossorigin src="/eco/fly/static/polyfills-CL_3wfOn.js"></script>
 
     <!-- older phones: missing helpers and old-browser styles (must run before any stylesheet) -->
@@ -27,8 +27,8 @@
         q.delete("sk"); q.delete("skn"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
       } catch (e) {} })();
     </script>
-    <script type="module" crossorigin src="/eco/fly/static/index-vowhaiuX.js"></script>
-    <link rel="stylesheet" crossorigin href="/eco/fly/static/index-AKx9_P2t.css">
+    <script type="module" crossorigin src="/eco/fly/static/index-hcS1Fukd.js"></script>
+    <link rel="stylesheet" crossorigin href="/eco/fly/static/index-DUtSQAiX.css">
   </head>
   <body class="min-h-dvh antialiased">
     <div id="root"></div>

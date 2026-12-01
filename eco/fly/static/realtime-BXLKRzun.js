@@ -1,0 +1,1 @@
+import{r as a}from"./index-hcS1Fukd.js";const c=new Map;let o="off";const r=new Set,u=()=>a.useSyncExternalStore(t=>(r.add(t),()=>r.delete(t)),()=>o,()=>o);function d(t,s,n){return()=>{}}function f(t,s,n){const e=c.get(t);e!=null&&e.ch&&e.joined&&e.ch.send({type:"broadcast",event:s,payload:n})}export{f as e,d as l,u};
