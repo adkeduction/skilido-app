@@ -239,7 +239,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=201"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=204"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -753,7 +753,7 @@
     const cover = (d, extra = "") => `<section class="ppc rv"><div class="ppc-doc"><span class="ppc-glow" aria-hidden="true"></span><span class="ppc-av">${avatar(k, "avx-xl")}${ME && !ME.demo && k ? `<button type="button" class="ppc-edit" data-avatar aria-label="Change avatar">${ic("sparkle")}</button>` : ""}</span>
         <div class="ppc-id"><small>Skill Passport</small><h1 tabindex="-1">${esc(k ? k.name : "Your child")}</h1><p>${esc([k && k.cls, k && k.school].filter(Boolean).join(" · ") || "Skilido family")}</p>
         <div class="ppc-chips">${d && d.child.verified ? `<span class="ppc-chip ok">${ic("shield")}School verified</span>` : `<span class="ppc-chip">${ic("user")}Family account</span>`}${d && d.sources.fly ? `<span class="ppc-chip">from FLY</span>` : ""}${d && d.sources.club ? `<span class="ppc-chip">from the Club</span>` : ""}</div></div>
-        <span class="ppc-no" aria-hidden="true">SK · ${esc((k ? k.id : "0000").slice(-4).toUpperCase())}</span></div>${extra}</section>`;
+        <span class="ppc-crest" aria-hidden="true">${dzi("pp-crest")}</span><span class="ppc-no" aria-hidden="true">SK · ${esc((k ? k.id : "0000").slice(-4).toUpperCase())}</span></div>${extra}</section>`;
     if (!e || e.state === "loading") return cover(null) + skeleton(4);
     if (e.state === "error") return cover(null) + errorBox(e.message, "passport");
     const d = e.data; useSkills(d);
@@ -768,23 +768,23 @@
     const now = SKILLS.map((s) => s[1]), before = SKILLS.map((s) => s[2] || s[1]), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, a1 = avg(now), a0 = avg(before), gained = SKILLS.filter((s) => s[2] && s[1] > s[2]).length;
     const low = [...SKILLS].sort((a, b) => a[1] - b[1])[0], earned = d.fly.badges, nextBadge = ALL_BADGES.find((b) => !earned.includes(b));
     const miles = [["done", "Joined Skilido", "Passport opened"], ["done", "First verified evidence", "Scored on the rubric by a teacher"], [gained ? "done" : "now", `${gained} skill${gained === 1 ? "" : "s"} moved up`, "At the last teacher review"], ["now", `LEAP venture · ${d.fly.leap}%`, `${esc(d.fly.company)} · ${esc(d.fly.role)}`], ["next", "Term 2 review", "12 February"]];
-    return cover(d, `<div class="ppc-stats"><div><b>${a1.toFixed(1)}</b><small>Average level${a1 > a0 ? ` · up from ${a0.toFixed(1)}` : ""}</small></div><div><b data-count="${d.fly.stars}">0</b><small>FLY stars</small></div><div><b>${earned.length}<i>/${ALL_BADGES.length}</i></b><small>Badges earned</small></div></div>`) + `
-      <section class="sec3" aria-labelledby="sk-h">${secHead("sk-h", "Skills", "Each level is verified against a five-level rubric.", `<a class="tlink" href="#/passport/skills">All skills ${ic("chev")}</a>`)}
-        <div class="ppx-skills">${SKILLS.map(([n, v, f], i) => { const [icn, c] = SK_STYLE[n] || ["star", "#2563EB"]; return `<a class="ppx-skill rv" href="#/passport/skills" style="--c:${c};--i:${i}">${gi(icn, c, "gi-sm")}<span class="ppx-sk-t"><b>${n}</b><small>Level ${v} · ${LEVEL_NAME[v]}</small></span>${meter(v, f)}<span class="ppx-sk-d ${f && v > f ? "is-up" : ""}">${f && v > f ? `${ic("trend")}+${v - f} since last review` : "Steady since last review"}</span></a>`; }).join("")}</div></section>
+    return `<div class="dz-pp">` + cover(d, `<div class="ppc-stats"><div class="s1"><span class="dz-si">${dzi("pp-st1")}</span><b>${a1.toFixed(1)}</b><small>Average level</small>${a1 > a0 ? `<em>${ic("trend")}up from ${a0.toFixed(1)}</em>` : ""}</div><div class="s2"><span class="dz-si">${dzi("pp-st2")}</span><b data-count="${d.fly.stars}">0</b><small>FLY stars</small></div><div class="s3"><span class="dz-si">${dzi("pp-st3")}</span><b>${earned.length}<i>/${ALL_BADGES.length}</i></b><small>Badges earned</small></div></div>`) + `
+      <section class="sec3" aria-labelledby="sk-h">${secHead("sk-h", `<span class="dz-shic">${dzi("pp-h-bolt")}</span>Skills`, "Each level is verified against a five-level rubric.", `<a class="tlink" href="#/passport/skills">All skills ${ic("chev")}</a>`)}
+        <div class="ppx-skills">${SKILLS.map(([n, v, f], i) => { const [icn, c] = SK_STYLE[n] || ["star", "#2563EB"]; return `<a class="ppx-skill rv" href="#/passport/skills" style="--c:${c};--i:${i}">${DZ_SK[n] ? `<span class="dz-skimg">${dzi(DZ_SK[n])}</span>` : gi(icn, c, "gi-sm")}<span class="ppx-sk-t"><b>${n}</b><small>Level ${v} · ${LEVEL_NAME[v]}</small></span>${meter(v, f)}<span class="ppx-sk-d ${f && v > f ? "is-up" : ""}">${f && v > f ? `${ic("trend")}+${v - f} since last review` : "Steady since last review"}</span></a>`; }).join("")}</div></section>
       <section class="duo duo-wide">
-        <div class="panel rv"><div class="panel-row"><h2 class="panel-h">Growth since the last review</h2><a class="tlink" href="#/passport/journey">Details ${ic("chev")}</a></div>${growth(true)}</div>
-        <div class="panel improve rv"><h2 class="panel-h">Improve next</h2><p class="muted">The skill with the most room to grow.</p>
-          <div class="imp" style="--c:${(SK_STYLE[low[0]] || [0, "#2563EB"])[1]}">${gi((SK_STYLE[low[0]] || ["star"])[0], (SK_STYLE[low[0]] || [0, "#2563EB"])[1])}<span><b>${low[0]}</b><small>Level ${low[1]} now · Level ${Math.min(5, low[1] + 1)} next</small>${meter(low[1])}</span></div>
-          <a class="btn btn-acc btn-sm" href="#/passport/recs" style="--c:#2563EB">See what to practise ${ic("arrow")}</a></div>
+        <div class="panel rv"><div class="panel-row"><h2 class="panel-h"><span class="dz-shic">${dzi("pp-h-chart")}</span>Growth since the last review</h2><a class="tlink" href="#/passport/journey">Details ${ic("chev")}</a></div>${growth(true)}</div>
+        <div class="panel improve rv">${dzi("pp-mtn", "dz-mtn")}<h2 class="panel-h"><span class="dz-shic">${dzi("pp-h-target")}</span>Improve next</h2><p class="muted">The skill with the most room to grow.</p>
+          <div class="imp" style="--c:${(SK_STYLE[low[0]] || [0, "#2563EB"])[1]}">${DZ_SK[low[0]] ? `<span class="dz-skimg lg">${dzi(DZ_SK[low[0]])}</span>` : gi((SK_STYLE[low[0]] || ["star"])[0], (SK_STYLE[low[0]] || [0, "#2563EB"])[1])}<span><b>${low[0]}</b><small>Level ${low[1]} now · Level ${Math.min(5, low[1] + 1)} next</small>${meter(low[1])}</span></div>
+          <a class="btn btn-acc btn-sm" href="#/passport/recs" style="--c:#6D3FE0">See what to practise ${ic("arrow")}</a></div>
       </section>
-      <section class="sec3" aria-labelledby="ml-h">${secHead("ml-h", "Milestones", "The journey so far and what comes next.")}
+      <section class="sec3" aria-labelledby="ml-h">${secHead("ml-h", `<span class="dz-shic">${dzi("pp-h-flag")}</span>Milestones`, "The journey so far and what comes next.")}
         <ol class="ppx-miles rv">${miles.map(([s, t, sub], i) => `<li class="${s}" style="--i:${i}"><span class="ppx-dot">${s === "done" ? ic("check") : s === "now" ? ic("play") : ic("clock")}</span><b>${t}</b><small>${sub}</small></li>`).join("")}</ol></section>
-      <section class="sec3" aria-labelledby="bd-h">${secHead("bd-h", "Achievements", "Badges come only from verified evidence.", `<a class="tlink" href="#/passport/badges">All badges ${ic("chev")}</a>`)}
-        <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="medal">${ic(on ? BADGE_ICON[b] || "award" : "lock")}</span><b>${b}</b><small>${on ? "Earned" : b === nextBadge ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div></section>
-      <section class="sec3" aria-labelledby="src-h">${secHead("src-h", "Across Skilido", "Read live from each platform. Different measures are shown side by side, never added together.")}
-        <div class="ppx-src"><div class="panel rv" style="--c:#F04E23"><span class="ppx-from">${gi("rocket", "#F04E23", "gi-xs")}FLY</span><b class="ppx-big">${d.fly.leap}<i>%</i></b><small>LEAP venture progress</small><span class="bar3"><span style="--w:${d.fly.leap}%"></span></span><p>${esc(d.fly.company)} · ${esc(d.fly.role)} · ${d.fly.stars} stars</p><a class="tlink" href="${PLATFORMS.fly.url}" data-x="fly">Open FLY ${ic("ext")}</a></div>
-        ${d.club ? `<div class="panel rv" style="--c:#4F46E5"><span class="ppx-from">${gi("users", "#4F46E5", "gi-xs")}Icons Family Club</span><b class="ppx-big">${d.club.childPoints ?? d.club.familyPoints}</b><small>${d.club.childPoints != null ? "Growth points for " + esc(DEMO.child) : "Family growth points"}</small><p>${esc(d.club.card)} card · family total ${d.club.familyPoints}</p><a class="tlink" href="${PLATFORMS.club.url}" data-x="club">Open the Club ${ic("ext")}</a></div>` : ""}</div></section>
-      <div class="btn-row rv"><button class="btn btn-ghost" data-toast="Downloads a one-page PDF when the Passport launches.">${ic("download")}Download</button><button class="btn btn-acc" data-toast="Shares a read-only link when the Passport launches.">${ic("share")}Share passport</button></div>`;
+      <section class="sec3" aria-labelledby="bd-h">${secHead("bd-h", `<span class="dz-shic">${dzi("pp-h-trophy")}</span>Achievements`, "Badges come only from verified evidence.", `<a class="tlink" href="#/passport/badges">All badges ${ic("chev")}</a>`)}
+        <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="dz-medal-img">${dzi(on ? ["pp-b1", "pp-b2", "pp-b3", "pp-b4", "pp-b4"][ALL_BADGES.indexOf(b)] : "pp-b5")}</span><b>${b}</b><small>${on ? "Earned" : b === nextBadge ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div></section>
+      <section class="sec3" aria-labelledby="src-h">${secHead("src-h", `<span class="dz-shic">${dzi("pp-h-layers")}</span>Across Skilido`, "Read live from each platform. Different measures are shown side by side, never added together.")}
+        <div class="ppx-src"><div class="panel rv" style="--c:#F04E23"><span class="ppx-from">${dzi("pp-fly", "dz-from")}FLY</span><b class="ppx-big">${d.fly.leap}<i>%</i></b><small>LEAP venture progress</small><span class="dz-src-art" aria-hidden="true">${dzi("pp-candle")}</span><span class="bar3"><span style="--w:${d.fly.leap}%"></span></span><p>${esc(d.fly.company)} · ${esc(d.fly.role)} · ${d.fly.stars} stars</p><a class="tlink" href="${PLATFORMS.fly.url}" data-x="fly">Open FLY ${ic("ext")}</a></div>
+        ${d.club ? `<div class="panel rv" style="--c:#4F46E5"><span class="ppx-from">${dzi("pp-club", "dz-from")}Icons Family Club</span><b class="ppx-big">${d.club.childPoints ?? d.club.familyPoints}</b><span class="dz-src-art gold" aria-hidden="true">${dzi("pp-gold")}</span><small>${d.club.childPoints != null ? "Growth points for " + esc(DEMO.child) : "Family growth points"}</small><p>${esc(d.club.card)} card · family total ${d.club.familyPoints}</p><a class="tlink" href="${PLATFORMS.club.url}" data-x="club">Open the Club ${ic("ext")}</a></div>` : ""}</div></section>
+      <div class="btn-row rv"><button class="btn btn-ghost" data-toast="Downloads a one-page PDF when the Passport launches.">${ic("download")}Download Passport</button><button class="btn btn-acc" data-toast="Shares a read-only link when the Passport launches.">${ic("share")}Share Passport</button></div></div>`;
   }
 
   /* ================= MY SCHOOL (partner-school families only; the server refuses everyone else) ================= */
@@ -1052,6 +1052,8 @@
   };
   const learningScene = (kind) => `<span class="scene scene-kind-${kind}" aria-hidden="true"><span class="scene-hill"></span><span class="scene-podium"></span>${kind === "teachers" ? '<img class="scene-educators" src="assets/generated/educators-v1.webp" alt="">' : `${kind === "kits" ? '<img class="scene-kits" src="assets/generated/kits-v1.webp" alt="">' : `<span class="scene-books">${art("x-books")}</span><span class="scene-rocket">${art("x-fly")}</span>`}<img class="scene-student" src="assets/generated/student-v1.webp" alt="">`}<span class="scene-spark scene-spark-a">${ic("sparkle")}</span><span class="scene-spark scene-spark-b">${ic("sparkle")}</span><span class="scene-book">${ic("book")}</span><span class="scene-cloud scene-cloud-a"></span><span class="scene-cloud scene-cloud-b"></span></span>`;
   const deco = () => `<span class="deco" aria-hidden="true"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i><i class="d5"></i><i class="st s-a">${ic("sparkle")}</i><i class="st s-b">${ic("star")}</i></span>`;
+  const dzi = (n, cls = "") => `<img class="dzi ${cls}" src="assets/dz/${n}.webp?v=1" alt="" decoding="async" loading="lazy">`;
+  const DZ_SK = { "Communication": "pp-sk1", "Confidence": "pp-sk2", "Critical Thinking": "pp-sk3", "Problem-Solving": "pp-sk4" };
   const gi = (icon, c, size = "") => `<span class="gi ${size}"${c ? ` style="--c:${c}"` : ""}>${ic(icon)}</span>`;
   const swoosh = (word) => `<span class="sw">${word}<svg viewBox="0 0 220 22" preserveAspectRatio="none" aria-hidden="true"><path d="M4 15 C 60 4, 150 3, 216 12"/></svg></span>`;
   const ring = (pct, c, cls = "") => `<div class="ring ${cls}" style="--c:${c};--to:${pct}" role="img" aria-label="${pct} percent"><div><b data-count="${pct}">0</b><small>%</small></div></div>`;
@@ -1267,7 +1269,7 @@
       <div class="recgrid">${REC_LIST.map(([i, c, t, s, tag, href, sk], n) => `<a class="rec rec-l rv" href="${href}" style="--c:${c};--i:${n}"><span class="rec-art${n < 3 ? " rec-photo" : ""}">${n < 3 ? art("rec-" + (n + 1)) : gi(i, c, "gi-md")}</span><b>${t}</b><small>${s}</small><span class="rec-why">${ic("target")}Builds ${sk}</span><span class="rec-f"><span class="tag">${tag}</span><span class="go">${ic("arrow")}</span></span></a>`).join("")}</div>`;
     { const e = passportData(), earned = e && e.state === "ready" && e.data.fly ? e.data.fly.badges : [], next = ALL_BADGES.find((b) => !earned.includes(b));
       return banner("award", "Badges", "Earned through verified evidence") + `<section class="ppc-stats ppc-stats-row rv"><div><b>${earned.length}<i>/${ALL_BADGES.length}</i></b><small>Badges earned</small></div><div><b>${ALL_BADGES.length - earned.length}</b><small>Still to earn</small></div></section>
-      <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="medal">${ic(on ? BADGE_ICON[b] || "award" : "lock")}</span><b>${b}</b><small>${on ? "Earned" : b === next ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div>`; }
+      <div class="ppx-badges">${ALL_BADGES.map((b, i) => { const on = earned.includes(b); return `<div class="ppx-badge rv ${on ? "" : "locked"}" style="--i:${i}"><span class="dz-medal-img">${dzi(on ? ["pp-b1", "pp-b2", "pp-b3", "pp-b4", "pp-b4"][ALL_BADGES.indexOf(b)] : "pp-b5")}</span><b>${b}</b><small>${on ? "Earned" : b === next ? "Next to earn" : "Locked"}</small></div>`; }).join("")}</div>`; }
   }
 
 
@@ -1290,7 +1292,7 @@
     const head = (kick, title, sub, art2) => `<section class="gr-head rv"><div><span class="gr-kick">${kick}</span><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${art2 ? `<span class="gr-head-art float" aria-hidden="true">${art(art2)}</span>` : ""}</section>`;
     if (tab === "learning") {
       const P = window.SkilidoPortal, real = ME && ME.learn && P && P.ready();
-      return head("Growth · Learning", `What ${esc(first)} is learning`, "Courses, lessons and tasks from Learn, LEAP and 3L.", "x-learn") + (real ? P.html("kids") : learnPane("overview"));
+      return real ? P.html("kids") : head("Growth · Learning", `What ${esc(first)} is learning`, "Courses, lessons and tasks from Learn, LEAP and 3L.", "x-learn") + learnPane("overview");
     }
     if (tab === "passport") return passportOverview();
     if (tab === "add") { const P = window.SkilidoPortal; return P && P.ready() ? head("Growth · Family", "Add a child", "Connect with the school slip, or register them directly.", "x-qhouse") + P.html("addchild") : ""; }
@@ -1483,20 +1485,34 @@
       <div class="ll-op-b"><b>${t}</b><small>${where}</small><div class="ll-op-f"><span class="ll-pill">${ic("star")}${stars}</span><span class="ll-due-s${days <= 14 ? " soon" : ""}">${ic("clock")}Join by ${due}</span></div>
         <button class="ll-btn ghost" data-joinch="${id}" data-stars="${stars}" data-due="${due}" aria-pressed="${j}">${j ? `${ic("check")}Joined` : `Join challenge ${ic("arrow")}`}</button></div></article>`;
   }
-  function lifelabPane(tab) {
-    if (tab === "challenges") {
-      const doneList = [...MY_CH.filter((c) => c[6] === "done").map((c) => [c[1], c[9], c[7].replace("Completed ", "")]), ...STAR_HISTORY.slice(1)];
-      return `<div class="lx ll">${llHero("LifeLab · real problems, real impact", `${DEMO.child}'s challenge board`, "Challenges from school, family and the community. Every finished one is checked by a Skill Champion and earns stars.")}
-      <section class="ll-path rv" aria-label="How a challenge works">${LL_STAGES.map(([n, icn, d], k) => `<div style="--i:${k}"><span class="ll-path-n">${k + 1}</span><span class="ll-path-i">${ic(icn)}</span><b>${n}</b><small>${d}</small></div>`).join("")}</section>
-      <section class="ll-sec"><header class="ll-h"><div><span class="ll-kick dark">In progress</span><h2>Active challenges</h2></div><a class="ll-more" href="#/lifelab/open">Find more ${ic("chev")}</a></header>
-        <div class="ll-active">${MY_CH.filter((c) => c[6] === "active").map(llActive).join("")}</div></section>
-      <div class="ll-duo">
-        <section class="ll-sec ll-panel rv"><header class="ll-h"><div><span class="ll-kick dark">Trophy shelf</span><h2>Completed</h2></div><a class="ll-more" href="#/passport">On the passport ${ic("chev")}</a></header>
-          <ul class="ll-shelf">${doneList.map(([t, s, d], i) => `<li style="--i:${i}"><span class="ll-trophy">${ic("award")}</span><span><b>${t}</b><small>Verified · ${d}</small></span><em>+${s}</em></li>`).join("")}</ul></section>
-        <section class="ll-sec ll-panel rv"><header class="ll-h"><div><span class="ll-kick dark">Open near you</span><h2>Join next</h2></div><a class="ll-more" href="#/lifelab/open">All ${ic("chev")}</a></header>
-          <div class="ll-mini">${[...OPEN_CH].sort((a, b) => a[8] - b[8]).slice(0, 3).map(([, t, , img, , c, kind, , days, stars]) => `<a class="ll-mini-r" href="#/lifelab/open" style="--c:${c}"><span class="ll-mini-pic">${art(img)}</span><span><b>${t}</b><small>${kind} · ${days} days left</small></span><span class="ll-pill">${ic("star")}${stars}</span></a>`).join("")}</div></section>
+  /* Challenge board (designs.css .dz-ll): purple hero with the child, a stars ring and the next badge; the four-stage journey; challenge cards with stage chips; trophy shelf and next challenges. */
+  function dzBoard() {
+    const n = starsEarned(), tier = LL_TIERS.find((t) => n < t[1]) || LL_TIERS[LL_TIERS.length - 1], pct = Math.min(100, Math.round(n / tier[1] * 100)), r = 52, C = 2 * Math.PI * r;
+    const act = MY_CH.filter((c) => c[6] === "active"), cur = act.length ? Math.min(...act.map((c) => (c[10] && c[10].step) || 1)) : 1;
+    const doneList = [...MY_CH.filter((c) => c[6] === "done").map((c) => [c[1], c[9], c[7].replace("Completed ", "")]), ...STAR_HISTORY.slice(1)];
+    const TROPHY = [["leaf", "#F5A700"], ["star", "#7C3AED"], ["leaf", "#16A34A"], ["award", "#2563EB"], ["heart", "#DB2777"]];
+    const card = ([id, t, where, img, photo, c, st, due, days, stars, x], i) => { const sub = submitted.has(id), step = (x && x.step) || 1;
+      return `<article class="dz-ch rv" style="--i:${i}"><span class="dz-ch-pic ${/water/i.test(t) || /kind/i.test(t) ? "is-photo" : photo ? "is-photo" : "is-obj"}">${/water/i.test(t) ? dzi("ll-ph1") : /kind/i.test(t) ? dzi("ll-ph2") : art(img)}</span>
+        <div class="dz-ch-b"><div class="dz-ch-top"><span class="dz-star">${ic("star")}${stars} Stars</span><span class="dz-where">${where}</span></div><h3>${t}</h3>
+          <ol class="dz-steps" aria-label="Stage ${step} of 4">${LL_STAGES.map(([nm, icn], k) => `<li class="${k + 1 < step ? "done" : k + 1 === step ? "now" : "lock"}">${ic(k + 1 < step ? "check" : k + 1 === step ? icn : "lock")}<span>${nm}</span></li>`).join("")}</ol>
+          <div class="dz-ch-f"><small>${ic("cal")}Submit by ${due}</small><button class="dz-go" data-submit="${id}" data-stars="${stars}" aria-pressed="${sub}">${sub ? `${ic("check")}In review` : `Continue ${ic("chev")}`}</button></div></div></article>`; };
+    return `<div class="lx dz-ll">
+      <section class="dz-hero rv"><div class="dz-hero-t"><span class="dz-kick">LifeLab <i></i> Real problems <i></i> Real impact</span><h1 tabindex="-1">${DEMO.child}'s <em>Challenge Board</em></h1><p>Challenges from school, family and the community. Complete them, earn stars and grow your skills.</p></div>
+        <span class="dz-mascot" aria-hidden="true">${dzi("ll-mascot")}</span>
+        <div class="dz-meter"><span class="dz-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}"/><circle class="fg" cx="60" cy="60" r="${r}" stroke-dasharray="${C}" style="--off:${C * (1 - pct / 100)};--full:${C}"/></svg><span>${ic("star")}<b data-count="${n}">0</b><small>Stars</small></span></span>
+          <span class="dz-next"><span class="dz-medal">${dzi("ll-medal")}</span><span><small>Next Badge</small><b>${tier[0]}</b><em>${tier[1] - n} stars to go</em></span></span></div></section>
+      <section class="dz-journey rv" aria-label="How a challenge works"><h2>Your Journey</h2><ol>${LL_STAGES.map(([nm, icn, d], k) => `<li class="${k + 1 < cur ? "done" : k + 1 === cur ? "now" : ""}" title="${d}" style="--i:${k}"><span class="dz-ji">${dzi("ll-j" + (k + 1))}</span><b>${nm}</b></li>`).join("")}</ol></section>
+      <section class="dz-sec"><header class="dz-h"><h2><span class="dz-shic">${dzi("ll-h-target")}</span>Active Challenges</h2><a class="dz-more" href="#/lifelab/open">View All ${ic("chev")}</a></header>
+        <div class="dz-active">${act.map(card).join("") || `<p class="dz-empty">No active challenges. <a href="#/lifelab/open">Find one to join</a>.</p>`}</div></section>
+      <div class="dz-duo">
+        <section class="dz-sec dz-panel rv"><header class="dz-h"><h2><span class="dz-shic">${dzi("ll-h-trophy")}</span>Trophy Shelf</h2><a class="dz-more" href="#/passport">View All ${ic("chev")}</a></header>
+          <ul class="dz-shelf">${doneList.slice(0, 3).map(([t, st, d], i) => { const [icn, c] = TROPHY[i % TROPHY.length]; return `<li style="--c:${c};--i:${i}" title="Verified · ${d} · +${st} stars"><span class="dz-ok">${ic("check")}</span><span class="dz-tro">${dzi("ll-t" + (i % 3 + 1))}</span><b>${t}</b></li>`; }).join("")}</ul></section>
+        <section class="dz-sec dz-panel rv"><header class="dz-h"><h2><span class="dz-shic">${dzi("ll-h-cal")}</span>Next Challenges</h2><a class="dz-more" href="#/lifelab/open">View All ${ic("chev")}</a></header>
+          <div class="dz-list">${[...OPEN_CH].sort((a, b) => a[8] - b[8]).slice(0, 3).map(([, t, , img, , c, kind, , days, stars]) => `<a class="dz-row" href="#/lifelab/open" style="--c:${c}"><span class="dz-row-pic">${/plastic/i.test(t) ? dzi("ll-n1") : /speak|street|community/i.test(t) ? dzi("ll-n2") : art(img)}</span><span><b>${t}</b><small>${kind} · Starts in ${days} days</small></span><span class="dz-star">${ic("star")}${stars}</span></a>`).join("")}</div></section>
       </div></div>`;
-    }
+  }
+  function lifelabPane(tab) {
+    if (tab === "challenges") return dzBoard();
     if (tab === "open") {
       const kinds = ["All", ...new Set(OPEN_CH.map((c) => c[6]))];
       return `<div class="lx ll">${llHero("LifeLab · open challenges", "Pick a problem worth solving", "Matched to grade and interests. Join with friends, family or the whole class.")}
