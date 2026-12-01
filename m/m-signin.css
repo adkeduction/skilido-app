@@ -374,17 +374,16 @@ h2, h3, p { margin: 0; } img { display: block; max-width: 100%; } [hidden] { dis
 .wl-box { position: relative; width: min(100cqw, 100cqh * 375 / 352); aspect-ratio: 375 / 352; }
 .wl-scr .dr-bd > .dr-p { margin-bottom: 0; }
 
-/* Smooth hand-off between sign-in screens: the old screen eases out and drifts back, the new one glides in a moment later with a soft blur clearing, then its contents arrive one by one. */
-.dr-scr.out, .dr-scr.out-b { animation: drOut2 .38s cubic-bezier(.4, 0, .6, 1) both !important; pointer-events: none; }
-.dr-scr.out-b { animation-name: drOutB2 !important; }
-.dr-scr.in, .dr-scr.in-b { animation: drIn2 .62s cubic-bezier(.16, 1, .3, 1) .14s both !important; }
-.dr-scr.in-b { animation-name: drInB2 !important; }
-@keyframes drOut2 { to { opacity: 0; transform: translateX(-28px) scale(.975); filter: blur(3px); } }
-@keyframes drOutB2 { to { opacity: 0; transform: translateX(28px) scale(.975); filter: blur(3px); } }
-@keyframes drIn2 { from { opacity: 0; transform: translateX(36px) scale(.985); filter: blur(6px); } 60% { filter: blur(0); } }
-@keyframes drInB2 { from { opacity: 0; transform: translateX(-36px) scale(.985); filter: blur(6px); } 60% { filter: blur(0); } }
-.dr-scr.in .dr-rise, .dr-scr.in-b .dr-rise { animation-duration: .7s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); animation-delay: calc(var(--i, 0) * 70ms + 260ms); }
-.dr-prog i { transition: width .8s cubic-bezier(.16, 1, .3, 1); }
-.dr-host, .login .lcard.dr-host { transition: background-color .7s cubic-bezier(.4, 0, .2, 1) !important; }
-.dr-moving .dr-scr { will-change: transform, opacity, filter; }
+/* Step-by-step hand-off, as in FLY's login (AnimatePresence mode="wait"): the current step slides 20px left and fades out in .18s;
+   only then does the next one slide in from 20px right in .18s. No overlap, no blur. Its rows then rise in 40ms apart. */
+.dr-scr.out, .dr-scr.out-b { animation: flyOut .18s cubic-bezier(.4, 0, 1, 1) both !important; pointer-events: none; }
+.dr-scr.out-b { animation-name: flyOutB !important; }
+.dr-scr.in, .dr-scr.in-b { animation: flyIn .2s cubic-bezier(0, 0, .2, 1) .18s both !important; }
+.dr-scr.in-b { animation-name: flyInB !important; }
+@keyframes flyOut { to { opacity: 0; transform: translateX(-20px); } } @keyframes flyOutB { to { opacity: 0; transform: translateX(20px); } }
+@keyframes flyIn { from { opacity: 0; transform: translateX(20px); } } @keyframes flyInB { from { opacity: 0; transform: translateX(-20px); } }
+.dr-scr.in .dr-rise, .dr-scr.in-b .dr-rise { animation-duration: .25s; animation-timing-function: cubic-bezier(0, 0, .2, 1); animation-delay: calc(var(--i, 0) * 40ms + 200ms); }
+@keyframes drRise { from { opacity: 0; transform: translateY(12px); } }
+.dr-prog i { transition: width .5s cubic-bezier(.2, 0, 0, 1); }
+.dr-host, .login .lcard.dr-host { transition: background-color .35s ease !important; }
 @media (prefers-reduced-motion: reduce) { .dr-scr.in, .dr-scr.in-b, .dr-scr.out, .dr-scr.out-b { animation: none !important; } .dr-prog i { transition: none; } }

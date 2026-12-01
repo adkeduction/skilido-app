@@ -134,7 +134,7 @@
     const was = old && $(".dr-prog i", old), bar = $(".dr-prog i", el);
     if (was && bar && !RM) { const to = bar.style.width; bar.style.transition = "none"; bar.style.width = was.style.width; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ""; bar.style.width = to; })); }
     host.appendChild(el); if (sc.init) sc.init(el);
-    if (old) { if (RM) old.remove(); else { host.classList.add("dr-moving"); el.classList.add(o.back ? "in-b" : "in"); old.classList.add(o.back ? "out-b" : "out"); setTimeout(() => { old.remove(); host.classList.remove("dr-moving"); }, 420); } }
+    if (old) { if (RM) old.remove(); else { host.classList.add("dr-moving"); el.classList.add(o.back ? "in-b" : "in"); old.classList.add(o.back ? "out-b" : "out"); setTimeout(() => { old.remove(); host.classList.remove("dr-moving"); }, 190); } }
     const h = $(".dr-h", el); if (h) { h.setAttribute("tabindex", "-1"); setTimeout(() => h.focus({ preventScroll: true }), 30); }
     host.closest(".login-main")?.scrollTo({ top: 0, behavior: RM ? "auto" : "smooth" });
   }
