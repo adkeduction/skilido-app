@@ -130,8 +130,11 @@
     el.innerHTML = `${n || back ? `<div class="dr-nav">${back ? `<button class="dr-bk" data-a="back" aria-label="Back">${ic("back")}</button>` : "<span></span>"}${n ? `<div class="dr-prog"><i style="width:${n / 6 * 100}%"></i></div><span class="dr-n">${n}/6</span>` : ""}</div>` : ""}${sc.html}`;
     host.classList.toggle("dark", !!sc.dark); host.classList.toggle("stu", !!sc.student);
     const old = cur && cur.el; cur = { name, el };
+    // the step bar grows from where the last screen left it, instead of jumping
+    const was = old && $(".dr-prog i", old), bar = $(".dr-prog i", el);
+    if (was && bar && !RM) { const to = bar.style.width; bar.style.transition = "none"; bar.style.width = was.style.width; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ""; bar.style.width = to; })); }
     host.appendChild(el); if (sc.init) sc.init(el);
-    if (old) { if (RM) old.remove(); else { el.classList.add(o.back ? "in-b" : "in"); old.classList.add(o.back ? "out-b" : "out"); setTimeout(() => old.remove(), 260); } }
+    if (old) { if (RM) old.remove(); else { host.classList.add("dr-moving"); el.classList.add(o.back ? "in-b" : "in"); old.classList.add(o.back ? "out-b" : "out"); setTimeout(() => { old.remove(); host.classList.remove("dr-moving"); }, 420); } }
     const h = $(".dr-h", el); if (h) { h.setAttribute("tabindex", "-1"); setTimeout(() => h.focus({ preventScroll: true }), 30); }
     host.closest(".login-main")?.scrollTo({ top: 0, behavior: RM ? "auto" : "smooth" });
   }
