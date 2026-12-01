@@ -18,26 +18,42 @@
   const ORDER = ["fly", "bazaar", "club", "spotlight"];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 767px)");
   let user = { role: "parent", name: "" }, allowed = ORDER.slice(), cur = null, el = null, frames = {}, hooks = {}, hhH = 0, mini = false;
-  /* phone: scrolling down inside a world slides Skilido's slim header away so the world fills the screen; scrolling up brings it back */
+  /* phone: scrolling down inside a world tucks Skilido's slim header away so the world fills the screen; scrolling up brings it back.
+     The world's frame changes size once per toggle (never animated: an animated resize re-lays the whole page every frame and stutters),
+     a direction has to hold for a few pixels before it counts, and a toggle locks for a moment so momentum can't flip it back and forth. */
+  const SAFE = "env(safe-area-inset-top, 0px)";
+  let lockUntil = 0;
   function setMini(on) {
     if (on === mini || !el) return; mini = on; mhost()?.classList.toggle("eco-min", on);
-    if (el.classList.contains("is-phone")) el.style.top = on ? "env(safe-area-inset-top, 0px)" : hhH + "px";
+    if (el.classList.contains("is-phone")) el.style.top = on ? SAFE : hhH + "px";
+    lockUntil = performance.now() + 420;
   }
+  // smooth, Apple-style scrolling inside the worlds (same-origin copies): the bounce stays inside the world, no smooth-scroll lag,
+  // and big frosted panels that repaint on every scrolled frame become plain tinted panels on phones
+  const SMOOTH = `html{overscroll-behavior-y:contain!important;scroll-behavior:auto!important;touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{overscroll-behavior-y:contain!important}*{-webkit-tap-highlight-color:transparent}
+@media (max-width:767px){.sticky[class*="backdrop-blur"]:not(header){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}`;
+  function smooth(d) { if (d.getElementById("sk-smooth")) return; const st = d.createElement("style"); st.id = "sk-smooth"; st.textContent = SMOOTH; (d.head || d.documentElement).appendChild(st); }
   function watchScroll(k, frame) {
     let d; try { d = frame.contentDocument; } catch { return; } if (!d) return;
-    const last = new WeakMap();
-    const seen = (e) => {
+    smooth(d);
+    const last = new WeakMap(); let acc = 0, raf = 0, tgt = null;
+    const seen = () => {
+      raf = 0;
       if (cur !== k || !el || !el.classList.contains("is-phone")) return;
       const root = d.scrollingElement || d.documentElement, list = [root];
-      let t = e.target && e.target.nodeType === 1 ? e.target : null;   // plus any scrolling box under the finger or wheel
+      let t = tgt && tgt.nodeType === 1 ? tgt : null;   // plus the scrolling box that fired, if it isn't the page
       while (t && t !== d.documentElement && t !== d.body) { if (t.scrollHeight > t.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(t).overflowY)) list.unshift(t); t = t.parentElement; }
       for (const b of list) { const y = b.scrollTop, dy = y - (last.get(b) ?? y); last.set(b, y);
         if (dy === 0 && !(b === root && y < 24)) continue;   // only the box that actually moved decides
-        if (y < 24) setMini(false); else if (dy > 6) setMini(true); else if (dy < -8) setMini(false);
+        if (y < 24) { acc = 0; setMini(false); return; }
+        if (performance.now() < lockUntil) { acc = 0; return; }
+        acc = Math.sign(dy) === Math.sign(acc) ? acc + dy : dy;
+        if (acc > 36) { acc = 0; setMini(true); } else if (acc < -48) { acc = 0; setMini(false); }
         return; }
     };
-    // scroll covers momentum; touchmove and wheel answer at once while the finger or wheel moves
-    for (const ev of ["scroll", "touchmove", "wheel"]) d.addEventListener(ev, (e) => (ev === "scroll" ? seen(e) : (setTimeout(() => seen(e), 60), setTimeout(() => seen(e), 280))), { capture: true, passive: true });
+    // at most one check per frame, while the finger moves and through momentum
+    d.addEventListener("scroll", (e) => { tgt = e.target; if (!raf) raf = requestAnimationFrame(seen); }, { capture: true, passive: true });
   }
 
   function src(k) {
@@ -60,7 +76,7 @@
     // phone: keep Skilido's top bar and world tabs; the world fills everything under them, with its own bottom tabs
     const hh = phone.matches && mq(".hh");
     el.classList.toggle("is-phone", !!hh); mhost()?.classList.toggle("eco-open", !!hh);
-    if (hh) { if (!mini) hhH = Math.max(0, Math.round(hh.getBoundingClientRect().bottom)); el.style.top = mini ? "env(safe-area-inset-top, 0px)" : hhH + "px"; el.style.bottom = "0px"; return; }
+    if (hh) { if (!mini) hhH = Math.max(0, Math.round(hh.getBoundingClientRect().bottom)); el.style.top = mini ? SAFE : hhH + "px"; el.style.bottom = "0px"; return; }
     const g = document.querySelector(".gbar"); el.style.top = (g ? Math.max(0, g.getBoundingClientRect().bottom) : 0) + "px"; el.style.bottom = "0px";
   }
   function frameFor(k) {

@@ -704,7 +704,8 @@ function arrive(){
   const io=new IntersectionObserver(en=>{fired=true;let i=0;en.forEach(x=>{if(!x.isIntersecting)return;const e=x.target;io.unobserve(e);e.style.transitionDelay=Math.min(i++,6)*60+"ms";e.classList.add("in");setTimeout(()=>{e.classList.remove("rv","in");e.style.transitionDelay=""},1200)})},{root:rootEl,threshold:.03});
   els.forEach(e=>io.observe(e));setTimeout(()=>{if(!fired){io.disconnect();els.forEach(e=>e.classList.remove("rv"))}},900);
 }
-rootEl.addEventListener("scroll",()=>{if(S.tab!=="home"||!festEl||!festEl.isConnected)return;const y=rootEl.scrollTop;if(y>460)return;festEl.style.transform=`translateY(${y*.24}px) scale(${1-y/3000})`;festEl.style.opacity=Math.max(0,1-y/340);if(ctxEl){ctxEl.style.transform=`translateY(${y*.3}px)`;ctxEl.style.opacity=Math.max(0,1-y/150)}},{passive:true});
+let parRaf=0;rootEl.addEventListener("scroll",()=>{if(!parRaf)parRaf=requestAnimationFrame(parallax)},{passive:true});
+function parallax(){parRaf=0;if(S.tab!=="home"||!festEl||!festEl.isConnected)return;const y=rootEl.scrollTop;if(y>460)return;festEl.style.transform=`translateY(${y*.24}px) scale(${1-y/3000})`;festEl.style.opacity=Math.max(0,1-y/340);if(ctxEl){ctxEl.style.transform=`translateY(${y*.3}px)`;ctxEl.style.opacity=Math.max(0,1-y/150)}}
 app.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn");if(!b||RM())return;const r=b.getBoundingClientRect(),sp=document.createElement("span");sp.className="rip";sp.style.left=e.clientX-r.left+"px";sp.style.top=e.clientY-r.top+"px";b.appendChild(sp);setTimeout(()=>sp.remove(),700)});
 
 /* ---------------- intro ---------------- */

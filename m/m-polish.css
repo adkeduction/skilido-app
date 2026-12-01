@@ -101,7 +101,7 @@ h2,h3,h4,.sh h3,.sc b,.row .t b,.dark b,.cont b,.al b,.prod b,.kc b,.sv .bd b,.f
 @keyframes gcl-in{from{opacity:0;transform:rotate(-10deg) translateY(16px) scale(.92)}}
 @media (prefers-reduced-motion:reduce){.gro,.gro-st div,.gsk-p i,.gcl-card{animation:none!important}}
 /* inside FLY, Bazaar and Club the Skilido header becomes one slim row of world tabs, and slides away while the world scrolls down (eco.js adds eco-min) */
-:host(.eco-open) .hh{padding-top:38px;transition:transform .38s cubic-bezier(.22,1,.36,1)}
+:host(.eco-open) .hh{padding-top:38px;transition:transform .3s cubic-bezier(.22,1,.36,1)}
 :host(.eco-open) .hh .ctx{display:none}
 :host(.eco-open) .vt{margin-top:0}
 :host(.eco-open) .vt button{flex-direction:row;justify-content:center;gap:6px;padding:9px 2px 10px;font-size:12.5px}
@@ -110,3 +110,8 @@ h2,h3,h4,.sh h3,.sc b,.row .t b,.dark b,.cont b,.al b,.prod b,.kc b,.sv .bd b,.f
 :host(.eco-open) .vt button[aria-selected="true"] img{transform:scale(1.1)}
 :host(.eco-min) .hh{transform:translateY(-102%)}
 @media (prefers-reduced-motion:reduce){:host(.eco-open) .hh{transition:none}}
+
+/* smooth, Apple-style scrolling everywhere on the phone: momentum, the bounce kept inside each scroller, no tap delay or grey flash */
+.scr,.bd,.pb,.sheet{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+.hs,.sw{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+button,a,[data-a],.prod,.btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
