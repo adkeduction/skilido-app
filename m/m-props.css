@@ -1,0 +1,3 @@
+/* registered custom properties (must live in the document, not a shadow root) */
+@property --hd{syntax:"<color>";inherits:true;initial-value:#0A1048}
+@property --md{syntax:"<color>";inherits:true;initial-value:#1B2478}

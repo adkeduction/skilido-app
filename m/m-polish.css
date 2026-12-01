@@ -1,0 +1,59 @@
+/* Skilido One · phone app layout polish, applied after m.css (same shadow root).
+ * Keeps the artifact's look and spacing scale (16px gutters, 12px gaps, 32/14px section rhythm) and fixes structure:
+ * equal-height cards whose footers line up, text that wraps cleanly, and touch targets of at least 40px. */
+
+/* one gap everywhere cards sit side by side or stack */
+.rows,.stats,.g2,.g3,.t4,.pgrid{gap:12px}
+
+/* titles wrap in balanced lines ("stage 3 of 8" never leaves "8" alone) */
+h2,h3,h4,.sh h3,.sc b,.row .t b,.dark b,.cont b,.al b,.prod b,.kc b,.sv .bd b,.fc{text-wrap:balance}
+.sh p,.row .t>span,.al .top span,.sc .s{text-wrap:pretty}
+
+/* two-line text boxes with an ellipsis, so neighbouring cards stay the same shape */
+.row .t>span,.al .top>div>span,.sc .s,.pgrid .prod .bd b,.sv .bd>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.row .t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+
+/* world cards (For you, Explore): icon row on top, name, a fixed 2-line subtitle, owner row on the floor */
+.g2 .sc{display:flex;flex-direction:column;align-items:stretch}
+.g2 .sc .s{min-height:calc(2 * 1.35em);line-height:1.35}
+.g2 .sc .who{margin-top:auto;padding-top:10px}
+
+/* Bazaar product cards: equal height, title box of two lines, price and ADD always on the bottom line */
+.pgrid{align-items:stretch}
+.pgrid .prod{display:flex;flex-direction:column;height:100%}
+.pgrid .prod .bd{display:flex;flex-direction:column;flex:1;min-height:0}
+.pgrid .prod .bd b{min-height:calc(2 * 1.25em);line-height:1.25}
+.pgrid .prod .pr2{margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+/* horizontal story / experience cards: same height in a row */
+.hs{align-items:stretch}
+.hs>.sv{display:flex;flex-direction:column}
+.hs>.sv .bd{flex:1}
+
+/* shortcut tiles: icons on one line, labels start on one line */
+.t4{align-items:start}
+.t4 button{justify-content:flex-start}
+
+/* list rows: text column takes the space, trailing pill or arrow stays centred and never squeezes */
+.row{align-items:center}
+.row .t{min-width:0;flex:1}
+.row>.pill,.row>.go,.row>.chk,.row>.qty{flex:none}
+
+/* dark promo card and continue card: text column shrinks properly */
+.dark>span,.cont>b,.cont>.s{min-width:0}
+
+/* touch targets: at least 40px tall, without changing how they look */
+.add{min-height:40px;min-width:64px}
+.qty button{min-width:34px;min-height:34px}
+.seg2 button{min-height:40px}
+.pedit{min-height:36px;padding-inline:16px}
+.sh button{position:relative;display:inline-flex;align-items:center;gap:2px;min-height:32px}
+.sh button::after{content:"";position:absolute;inset:-8px -6px}
+.acts .btn,.al .btn{min-height:40px}
+.btn.b-sm{min-height:40px}
+
+/* stats: numbers line up across the three tiles */
+.stats .stat{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+
+/* pages pushed over the tabs keep clear of the home indicator */
+.page.scr{padding-bottom:env(safe-area-inset-bottom,0px)}

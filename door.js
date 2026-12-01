@@ -215,12 +215,34 @@
   function pinSheet({ title, sub, len = 4, hint = "", submit }) {
     return new Promise((resolve) => {
       const d = document.createElement("div"); d.className = "dr-pinsheet"; d.innerHTML = `<div class="dr-pinsheet-in" role="dialog" aria-modal="true" aria-label="${esc(title)}"><button class="dr-x" aria-label="Close">${ic("x")}</button><h2 class="dr-h">${esc(title)}</h2>${sub ? `<p class="dr-p">${esc(sub)}</p>` : ""}<div class="dr-dots">${"<i></i>".repeat(len)}</div><div class="dr-hint">${esc(hint)}</div><div class="dr-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "del"].map((k) => k === "" ? "<span></span>" : `<button type="button" class="dr-key${k === "del" ? " x" : ""}" data-v="${k}" ${k === "del" ? 'aria-label="Delete"' : ""}>${k === "del" ? ic("del") : k}</button>`).join("")}</div></div>`;
-      document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
+      const opener = document.activeElement;
+      document.body.appendChild(d);
+      $(".dr-x", d).focus();
+      requestAnimationFrame(() => d.classList.add("on"));
       let buf = "", busy = false; const ds = $$(".dr-dots i", d), hn = $(".dr-hint", d), draw = () => ds.forEach((x, i) => x.classList.toggle("f", i < buf.length));
-      const close = (v) => { d.classList.remove("on"); removeEventListener("keydown", kb); setTimeout(() => d.remove(), 220); resolve(v); };
+      const close = (v) => {
+        if (busy || d.inert) return;
+        d.inert = true;
+        d.classList.remove("on");
+        removeEventListener("keydown", kb);
+        setTimeout(() => d.remove(), 220);
+        if (opener?.isConnected) opener.focus();
+        resolve(v);
+      };
       const press = async (k) => { if (busy) return; if (k === "del") { buf = buf.slice(0, -1); return draw(); } if (buf.length >= len) return; buf += k; draw(); hn.classList.remove("bad");
         if (buf.length === len) { busy = true; const r = await submit(buf); busy = false; if (r && r.ok) { $(".dr-dots", d).classList.add("ok"); await wait(300); return close(r); } const dd = $(".dr-dots", d); dd.classList.remove("shake"); void dd.offsetWidth; dd.classList.add("shake"); hn.textContent = (r && r.message) || "That's not it. Try again."; hn.classList.add("bad"); setTimeout(() => { buf = ""; draw(); }, 380); } };
-      const kb = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("del"); else if (e.key === "Escape") close(null); };
+      const kb = (e) => {
+        if (/^\d$/.test(e.key)) press(e.key);
+        else if (e.key === "Backspace") press("del");
+        else if (e.key === "Escape") close(null);
+        else if (e.key === "Tab") {
+          const controls = $$("button", d), first = controls[0], last = controls.at(-1);
+          if (!d.contains(document.activeElement) || (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          }
+        }
+      };
       addEventListener("keydown", kb); d.addEventListener("click", (e) => { const k = e.target.closest("[data-v]"); if (k) return press(k.dataset.v); if (e.target.closest(".dr-x") || e.target === d) close(null); });
     });
   }

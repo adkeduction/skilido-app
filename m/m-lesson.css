@@ -1,0 +1,142 @@
+/* Skilido One · phone lesson player. Loaded after m.css and m-polish.css in the player's own shadow root.
+ * Built on the artifact's story player (.player, .tb, .stabs, .pl-art, .pl-t, .opts, .bigplay, .pbar, .btn). */
+:host{z-index:60}
+.lx{background:#0A1048}
+.lx-player,.lx-end,.lx-load{min-height:100%}
+.lx .tb b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+.lx-count{background:rgba(255,255,255,.16);color:#fff;font-variant-numeric:tabular-nums}
+
+/* progress: artifact step bars (no labels when there are many steps) */
+.lx-stabs{gap:4px;padding-top:2px}
+.lx-stabs div{opacity:1}
+.lx-stabs div::before{margin:0;height:5px}
+.lx-bar{margin:4px 16px 0;height:6px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
+.lx-bar i{display:block;height:100%;background:#FFD84D;border-radius:4px;transition:width .5s var(--spring)}
+.lx-crumb{padding:10px 22px 0;font:600 12.5px var(--body);color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* step art: a glowing tile in the course colour, floating like the story player's art */
+.lx-pl{height:150px;margin-top:8px}
+.lx-art{--c:#2F7BF0;width:112px;height:112px;border-radius:34px;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.45),transparent 55%),linear-gradient(150deg,color-mix(in srgb,var(--c) 80%,white),var(--c));
+  box-shadow:0 22px 34px -16px color-mix(in srgb,var(--c) 70%,black),inset 0 2px 0 rgba(255,255,255,.35);animation:float 4s ease-in-out infinite}
+.lx-art svg.i{width:52px;height:52px;stroke-width:1.9}
+.lx-body{outline:none;padding-bottom:6px}
+.lx-q{padding-top:18px}
+.lx-q h2{font-size:22px}
+.lx-how{text-align:center;font-size:13px;color:rgba(255,255,255,.66);padding:8px 22px 0}
+
+/* answers */
+.lx .opts{padding:18px 16px 0}
+.lx-opt{display:flex;align-items:center;gap:12px;text-align:left;color:#fff;min-height:56px;transition:background .2s,box-shadow .2s,transform .15s var(--ease)}
+.lx-opt:active{transform:scale(.985)}
+.lx-opt .lx-key{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;font:800 13px var(--display);background:rgba(255,255,255,.14)}
+.lx-opt>span:nth-child(2){flex:1;line-height:1.35}
+.lx-opt svg.i{width:20px;height:20px;flex:none;stroke-width:2.6}
+.lx-opt.ok{background:#22A455;box-shadow:none;color:#fff}
+.lx-opt.ok .lx-key{background:rgba(255,255,255,.25)}
+.lx-opt.no{box-shadow:inset 0 0 0 2px #FF7A66;background:rgba(240,78,35,.16);animation:lxshake .4s}
+.lx-opt[disabled]:not(.ok){opacity:.55}
+@keyframes lxshake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+
+.lx-scn{display:flex;gap:12px;align-items:flex-start;margin:14px 16px 0;padding:16px;border-radius:20px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16)}
+.lx-scn svg.i{width:24px;height:24px;flex:none;color:#FFD84D;margin-top:2px}
+.lx-scn p{font-size:15.5px;line-height:1.5}
+
+/* "I did this" */
+.lx-did{display:flex;align-items:center;justify-content:center;gap:12px;margin:22px auto 0;min-height:52px;padding:0 22px;border-radius:999px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22);color:#fff;font:700 15.5px var(--body)}
+.lx-did .chk{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.lx-did.on{background:rgba(34,164,85,.22);box-shadow:inset 0 0 0 1.5px #3DDC84}
+
+/* sort: tap a card, then a box */
+.lx-pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 16px 0;min-height:60px}
+.lx-chip{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:8px 14px;border-radius:14px;background:#fff;color:#0A1048;font:600 14px/1.3 var(--body);box-shadow:0 6px 14px -8px rgba(0,0,0,.5);transition:transform .2s var(--pop,ease),box-shadow .2s;text-align:left}
+.lx-chip.sel{background:#FFC72C;transform:translateY(-3px) scale(1.03);box-shadow:0 12px 20px -10px rgba(255,199,44,.8)}
+.lx-chip.in{min-height:36px;padding:6px 10px;font-size:13px}
+.lx-chip.in svg.i{width:14px;height:14px;opacity:.55}
+.lx-allin{display:inline-flex;align-items:center;gap:6px;color:#3DDC84;font:700 14px var(--body)}
+.lx-allin svg.i{width:18px;height:18px}
+.lx-buckets{display:grid;gap:10px;padding:14px 16px 0}
+.lx-bucket{display:block;width:100%;text-align:left;padding:14px;border-radius:20px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18);color:#fff;transition:box-shadow .2s,background .2s}
+.lx-bucket.ready{box-shadow:inset 0 0 0 2px #FFD84D;background:rgba(255,216,77,.1)}
+.lx-bucket b{display:block;font:800 15px var(--display);margin-bottom:8px}
+.lx-in{display:flex;flex-wrap:wrap;gap:6px;min-height:36px;align-items:center}
+.lx-in i{font-size:13px;opacity:.55}
+
+/* order */
+.lx-order{list-style:none;margin:14px 16px 0;padding:0;display:grid;gap:8px}
+.lx-order li{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:18px;background:#fff;color:#0A1048;box-shadow:0 8px 16px -10px rgba(0,0,0,.5)}
+.lx-num{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;background:#FFC72C;font:800 14px var(--display)}
+.lx-ot{flex:1;font:600 14.5px/1.35 var(--body)}
+.lx-mv{display:flex;gap:4px;flex:none}
+.lx-mv button{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#EEF0FB}
+.lx-mv button[disabled]{opacity:.3}
+.lx-mv svg.i{width:18px;height:18px}
+
+/* match */
+.lx-match{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 0}
+.lx-match>div{display:grid;gap:8px;align-content:start}
+.lx-m{min-height:52px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2);color:#fff;font:600 13.5px/1.3 var(--body);text-align:left}
+.lx-m.sel{background:#FFC72C;color:#0A1048;box-shadow:none}
+.lx-m.p0{box-shadow:inset 0 0 0 2.5px #58C8FF}.lx-m.p1{box-shadow:inset 0 0 0 2.5px #FF8AD8}.lx-m.p2{box-shadow:inset 0 0 0 2.5px #3DDC84}.lx-m.p3{box-shadow:inset 0 0 0 2.5px #FFB35C}
+
+/* video */
+.lx-video{margin:14px 16px 0;border-radius:22px;overflow:hidden;aspect-ratio:16/9;background:#000;box-shadow:0 20px 30px -18px rgba(0,0,0,.8)}
+.lx-video iframe{width:100%;height:100%;border:0;display:block}
+.lx-poster{position:relative;width:100%;height:100%;display:block}
+.lx-poster img{width:100%;height:100%;object-fit:cover;opacity:.85}
+.lx-poster .bigplay{position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-50%)}
+.lx-cap{padding:12px 22px 0;font-size:14.5px;line-height:1.5;opacity:.88;text-align:center}
+.lx-note{display:flex;gap:8px;align-items:flex-start;padding:10px 22px 0;font-size:12.5px;opacity:.6}
+.lx-note svg.i{width:15px;height:15px;flex:none;margin-top:1px}
+
+/* reflection */
+.lx-ref{display:block;margin:16px 16px 0}
+.lx-ref textarea{width:100%;min-height:150px;resize:vertical;padding:14px 16px;border:0;border-radius:20px;background:#fff;color:#0A1048;font:500 16px/1.5 var(--body);box-shadow:inset 0 0 0 1.5px rgba(10,16,72,.08);outline:none}
+.lx-ref textarea:focus{box-shadow:inset 0 0 0 2px #FFC72C}
+.lx-saved{padding:8px 22px 0;font-size:12.5px;opacity:.65}
+
+/* feedback after an answer */
+.lx-fb{display:flex;gap:12px;align-items:flex-start;margin:16px 16px 0;padding:14px 16px;border-radius:20px;animation:lxin .35s var(--spring) both}
+.lx-fb>span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}
+.lx-fb svg.i{width:18px;height:18px;stroke-width:2.6}
+.lx-fb b{display:block;font:800 16px var(--display)}
+.lx-fb p{font-size:14px;line-height:1.45;margin-top:4px;opacity:.9}
+.lx-fb.ok{background:rgba(34,164,85,.2);box-shadow:inset 0 0 0 1.5px rgba(61,220,132,.5)}
+.lx-fb.ok>span{background:#22A455;color:#fff}
+.lx-fb.no{background:rgba(255,199,44,.14);box-shadow:inset 0 0 0 1.5px rgba(255,216,77,.45)}
+.lx-fb.no>span{background:#FFC72C;color:#0A1048}
+@keyframes lxin{from{opacity:0;transform:translateY(8px)}}
+
+/* bottom bar */
+.lx-pbar{background:linear-gradient(180deg,rgba(10,16,72,0),#0A1048 36%);padding-bottom:max(26px,calc(env(safe-area-inset-bottom,0px) + 14px))}
+.lx-ghost{background:rgba(255,255,255,.12);color:#fff}
+.lx-prev{width:54px;padding:0;flex:none}
+.lx-prev[disabled]{opacity:.35}
+.lx .btn[disabled]{opacity:.45;pointer-events:none}
+.lx-hint{flex:1;text-align:center;font:600 14px var(--body);opacity:.7}
+
+/* loading */
+.lx-spin{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;min-height:300px}
+.lx-spin i{width:10px;height:10px;border-radius:50%;background:#FFD84D;animation:lxdot 1s ease-in-out infinite}
+.lx-spin i:nth-child(2){animation-delay:.15s}.lx-spin i:nth-child(3){animation-delay:.3s}
+@keyframes lxdot{50%{transform:translateY(-8px);opacity:.5}}
+
+/* completion */
+.lx-stars{display:flex;justify-content:center;gap:10px;margin-top:26px}
+.lx-stars span{width:72px;height:72px;border-radius:24px;display:grid;place-items:center;background:rgba(255,255,255,.1);color:rgba(255,255,255,.3);animation:lxpop .6s var(--pop,cubic-bezier(.34,1.56,.64,1)) both;animation-delay:calc(var(--k) * 140ms)}
+.lx-stars span:nth-child(2){transform:translateY(-12px)}
+.lx-stars span.on{background:#FFC72C;color:#fff;box-shadow:0 14px 26px -12px rgba(255,199,44,.8)}
+.lx-stars svg.i{width:38px;height:38px}
+@keyframes lxpop{from{opacity:0;scale:.4}}
+.lx-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;padding:22px 16px 0}
+.lx-kpis div{padding:14px 8px;border-radius:20px;background:rgba(255,255,255,.08);text-align:center}
+.lx-kpis b{display:block;font:800 24px var(--display);color:#FFD84D;font-variant-numeric:tabular-nums}
+.lx-kpis span{font-size:12px;opacity:.75}
+.lx-skills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:16px 16px 0}
+.lx-skills .pill{background:rgba(255,255,255,.14);color:#fff}
+.lx-cert{display:flex;gap:12px;align-items:center;margin:16px 16px 0;padding:14px 16px;border-radius:20px;background:linear-gradient(120deg,#FFE58A,#FFC72C);color:#0A1048}
+.lx-cert>span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#F0AE00;flex:none}
+.lx-cert b{display:block;font:800 15px var(--display)}.lx-cert small{font-size:12.5px;opacity:.75}
+.lx-endbar{flex-direction:column}
+.lx-endbar .btn{white-space:normal;text-align:center}
+@media (prefers-reduced-motion:reduce){.lx-art,.lx-stars span{animation:none}}

@@ -38,7 +38,9 @@
   let FAM = null;
   const gradeName = (g) => (g === -1 ? "LKG" : g === 0 ? "UKG" : `Grade ${g}`);
   const spr = (n) => `<span class="art art-sprite" style="background-position:${(n % 4) * 100 / 3}% ${Math.floor(n / 4) * 100 / 3}%" aria-hidden="true"></span>`;
-  const courseArt = (c) => spr(c.id.startsWith("3l") ? 13 : c.id.startsWith("leap") ? [2, 5, 1][(+c.id.slice(-1) - 1) % 3] : [4, 14, 12, 6, 0][(+c.id.slice(-1) - 1) % 5]);
+  const courseArt = (c) => {
+    return spr(c.id.startsWith("3l") ? 13 : c.id.startsWith("leap") ? [2, 5, 1][(+c.id.slice(-1) - 1) % 3] : [4, 14, 12, 6, 0][(+c.id.slice(-1) - 1) % 5]);
+  };
   const allLessons = () => ST.courses.flatMap((c) => c.lessons.map((l) => ({ ...l, course: c })));
   const findLesson = (id) => allLessons().find((l) => l.id === id);
   const STATUS = { upcoming: ["To do", "clock"], draft: ["Draft saved", "file"], overdue: ["Overdue", "clock"], submitted: ["Handed in", "check"], evaluated: ["Checked", "award"] };
@@ -78,7 +80,7 @@
   const courseCard = (c) => `<a class="pt-course" href="#/p/course/${c.id}" style="--c:${c.colour}"><span class="pt-course-top"><span class="pt-art">${courseArt(c)}</span>${c.kind === "mandatory" && c.pct < 100 ? `<span class="pt-tag must">Mandatory</span>` : c.pct === 100 ? `<span class="pt-tag ok">${ic("check")}Completed</span>` : c.done ? `<span class="pt-tag soon">In progress</span>` : ""}</span><span class="pt-course-txt"><b>${esc(c.title)}</b><small>${esc(c.subtitle)}</small></span><span class="pt-course-foot">${bar(c.pct, c.colour)}<em><span>${c.done} of ${c.total} ${kid() ? "lessons" : "sessions"}</span><span>${c.pct}%</span></em></span></a>`;
   const sessCard = (x) => { const st = x.phase;
     return `<article class="pt-sess is-${st}" data-sess="${x.id}"><div class="pt-when"><b>${new Date(x.startsAt).getDate()}</b><small>${new Date(x.startsAt).toLocaleDateString("en-IN", { month: "short" })}</small></div>
-      <div class="pt-sess-b"><div class="pt-tags">${st === "live" ? `<span class="pt-tag live"><i></i>Live now</span>` : st === "cancelled" ? `<span class="pt-tag">Cancelled</span>` : st === "past" ? `<span class="pt-tag">${x.attended ? "Attended" : "Ended"}</span>` : `<span class="pt-tag soon" data-count="${x.startsAt}">Starts ${until(x.startsAt)}</span>`}${x.mandatory ? `<span class="pt-tag must">Mandatory</span>` : ""}${x.registered && st !== "past" && st !== "cancelled" ? `<span class="pt-tag ok">${ic("check")}Registered</span>` : ""}</div>
+      <div class="pt-sess-b"><div class="pt-tags">${st === "live" ? `<span class="pt-tag live"><i></i>Live now</span>` : st === "cancelled" ? `<span class="pt-tag">Cancelled</span>` : st === "past" ? `<span class="pt-tag">${x.attended ? "Attended" : "Ended"}</span>` : `<span class="pt-tag soon" data-session-countdown="${x.startsAt}">Starts ${until(x.startsAt)}</span>`}${x.mandatory ? `<span class="pt-tag must">Mandatory</span>` : ""}${x.registered && st !== "past" && st !== "cancelled" ? `<span class="pt-tag ok">${ic("check")}Registered</span>` : ""}</div>
         <b>${esc(x.title)}</b><small>${fmtDate(x.startsAt)} · ${fmtTime(x.startsAt)} · ${x.minutes} min · ${esc(x.host)}</small><p>${esc(x.about)}</p>
         ${x.objectives.length ? `<ul class="pt-obj">${x.objectives.map((o) => `<li>${ic("target")}${esc(o)}</li>`).join("")}</ul>` : ""}
         <div class="pt-actions">${st === "live" ? (x.registered ? `<button class="btn btn-acc btn-sm" data-act="join" data-id="${x.id}" style="--c:#DB2777">${ic("video")}Join now</button>` : `<button class="btn btn-acc btn-sm" data-act="regjoin" data-id="${x.id}" style="--c:#DB2777">${ic("video")}Register and join</button>`) : st === "upcoming" ? (x.registered ? `<button class="btn btn-ghost btn-sm" data-act="unreg" data-id="${x.id}">Cancel my place</button><span class="pt-hint">${ic("bell")}We'll remind you. The room opens 10 minutes before.</span>` : `<button class="btn btn-acc btn-sm" data-act="reg" data-id="${x.id}" style="--c:#2563EB">${ic("plus")}Register</button>`) : ""}
@@ -263,8 +265,10 @@
   /* ---------- lesson player ---------- */
   let LP = null;
   async function openLesson(id) {
-    const sc = $("#screen"); sc.innerHTML = `<div class="pt-load" aria-busy="true"><i></i><i></i><i></i></div>`;
-    const r = await api("GET", `/lesson?id=${encodeURIComponent(id)}`); if (!r.ok) { sc.innerHTML = empty("book", "We couldn't open that lesson", esc(r.data.message || ""), `<button class="btn btn-acc" data-act="retry">Try again</button>`); return; }
+    const sc = $("#screen"), hash = location.hash; sc.innerHTML = `<div class="pt-load" aria-busy="true"><i></i><i></i><i></i></div>`;
+    const r = await api("GET", `/lesson?id=${encodeURIComponent(id)}`);
+    if (!sc.isConnected || location.hash !== hash) return;
+    if (!r.ok) { sc.innerHTML = `<div class="lesson-error">${empty("book", "We couldn't open that lesson", esc(r.data.message || ""), `<button class="btn btn-acc" data-act="retry" data-id="${esc(id)}">Try again</button>`)}</div>`; return; }
     LP = { ...r.data, i: Math.min(r.data.position, r.data.steps.length - 1), work: {}, fb: {} };
     r.data.steps.forEach((s, i) => { const a = r.data.answers[i]; if (a && a.ok) LP.fb[i] = { ok: true, restored: true }; });
     if (r.data.completedAt) LP.i = 0;
@@ -292,7 +296,31 @@
         ${scored(s) && !okNow ? `${fb && !fb.ok && s.t !== "quiz" && s.t !== "scenario" ? `<button class="btn btn-ghost" data-act="show">Show me</button>` : ""}${s.t === "quiz" || s.t === "scenario" ? `<span class="pt-hint">Choose an answer</span>` : `<button class="btn btn-acc" data-act="check" ${ready ? "" : "disabled"}>Check</button>`}` : `<button class="btn btn-acc" data-act="${last ? "finish" : "next"}">${last ? "Finish lesson" : "Continue"}${ic("arrow")}</button>`}</footer></div>`;
     $("#lp-body").focus({ preventScroll: true }); scrollTo({ top: 0, behavior: "instant" });
     if (s.t === "sort" || s.t === "order") bindDrag(s);
-    if (s.t === "reflect") { let tm; $("#lp-ref").addEventListener("input", (e) => { w.text = e.target.value; $("#lp-saved").textContent = "Saving…"; clearTimeout(tm); tm = setTimeout(async () => { const r = await api("POST", "/lesson/save", { lesson: LP.id, step: LP.i, text: w.text, position: LP.i }); if ($("#lp-saved")) $("#lp-saved").textContent = r.ok ? "Saved" : "Not saved. We'll try again when you type."; }, 900); }); }
+    if (s.t === "reflect") {
+      let timer, inFlight;
+      const lesson = LP.id, step = LP.i, status = $("#lp-saved"), input = $("#lp-ref");
+      let saved = w.text;
+      w.save = async () => {
+        clearTimeout(timer);
+        if (inFlight) await inFlight;
+        if (w.text === saved) return true;
+        const text = w.text;
+        inFlight = api("POST", "/lesson/save", { lesson, step, text, position: step });
+        const result = await inFlight;
+        inFlight = null;
+        if (result.ok) saved = text;
+        if (status.isConnected && w.text === text) {
+          status.textContent = result.ok ? "Saved" : "Couldn’t save. Try again before leaving this step.";
+        }
+        return result.ok;
+      };
+      input.addEventListener("input", () => {
+        w.text = input.value;
+        status.textContent = "Saving…";
+        clearTimeout(timer);
+        timer = setTimeout(w.save, 500);
+      });
+    }
   }
   function bindDrag(s) {
     let drag = null; const w = LP.work[LP.i];
@@ -320,9 +348,13 @@
     if (a === "signout" || a === "switch") { await api("POST", "/logout"); if (!smode() && window.SkilidoDoor) window.SkilidoDoor.clearRemembered(); FAM = null; return exit(); }
     if (a === "smode") { const k = FAM.find((x) => x.id === id); if (!k || !window.SkilidoDoor) return; const me = ST.me, r = await window.SkilidoDoor.pinSheet({ title: `Hi ${k.first}! Your secret PIN?`, sub: "Student mode shows learning only. Leaving it needs the parent's PIN.", len: 4, hint: k.demoPin ? `Sample PIN: ${k.demoPin}` : "", submit: async (pin) => { const x = await api("POST", "/family/student-mode", { child: k.id, pin }); return x.ok ? { ok: true, data: x.data } : { ok: false, message: x.data.message }; } });
       if (!r) return; window.SkilidoDoor.markStudentMode({ contact: me.mobile || me.email, name: me.name, role: "parent" }); store.set(r.data.token, false); ST = r.data; FAM = null; if (EMBED) { toast(`Student mode for ${k.first}. Leaving needs your PIN.`); return EMBED.switched(); } shell(); bind(); history.replaceState(null, "", "#/p/home"); await route(); return toast(`Student mode for ${k.first}. Leaving needs your PIN.`); }
-    if (a === "retry") return route();
-    if (a === "bell") { const sh = $("#pt-sheet"); sh.hidden = false; sh.innerHTML = `<div class="pt-sheet-in" role="dialog" aria-label="Notifications"><div class="pt-head"><h2>Notifications</h2><button class="ibtn" data-act="closebell" aria-label="Close">${ic("x")}</button></div>${ST.notifications.length ? ST.notifications.map((n) => `<a class="pt-note-row ${n.read ? "" : "new"}" href="#/p/${({ assignments: "tasks", workshops: "live", training: "learn", progress: "growth", learn: "learn", review: "review" })[n.link] || "home"}" data-act="closebell"><i></i><span>${esc(n.body)}<small>${fmtDate(n.at)} · ${fmtTime(n.at)}</small></span></a>`).join("") : empty("bell", "No notifications", "")}</div>`; if (ST.notifications.some((n) => !n.read)) { await api("POST", "/notifications/read"); ST.notifications.forEach((n) => (n.read = true)); const d = $(".ibtn .dot"); if (d) d.remove(); } return; }
-    if (a === "closebell") { $("#pt-sheet").hidden = true; return; }
+    if (a === "retry") return EMBED && id ? openLesson(id) : route();
+    if (a === "bell") { const notifications = ST.notifications || []; const sh = $("#pt-sheet"); sh.hidden = false; sh.innerHTML = `<div class="pt-sheet-in" role="dialog" aria-label="Notifications" aria-modal="true"><div class="pt-head"><h2>Notifications</h2><button class="ibtn" data-act="closebell" aria-label="Close">${ic("x")}</button></div>${notifications.length ? notifications.map((n) => `<a class="pt-note-row ${n.read ? "" : "new"}" href="#/p/${({ assignments: "tasks", workshops: "live", training: "learn", progress: "growth", learn: "learn", review: "review" })[n.link] || "home"}" data-act="closebell"><i></i><span>${esc(n.body)}<small>${fmtDate(n.at)} · ${fmtTime(n.at)}</small></span></a>`).join("") : empty("bell", "No notifications", "")}</div>`; $("[data-act=closebell]", sh).focus(); if (notifications.some((n) => !n.read)) { await api("POST", "/notifications/read"); notifications.forEach((n) => (n.read = true)); const d = $(".ibtn .dot"); if (d) d.remove(); } return; }
+    if (a === "closebell") {
+      $("#pt-sheet").hidden = true;
+      $("[data-act=bell]", root)?.focus({ preventScroll: true });
+      return;
+    }
     if (a === "reg") { el.disabled = true; const r = await api("POST", "/session/register", { id }); return redraw(r.ok ? "You're registered. We'll remind you before it starts." : r.data.message); }
     if (a === "unreg") { el.disabled = true; await api("POST", "/session/unregister", { id }); return redraw("Your place was cancelled."); }
     if (a === "join" || a === "regjoin") { el.disabled = true; if (a === "regjoin") await api("POST", "/session/register", { id }); const r = await api("POST", "/session/join", { id }); if (!r.ok) { el.disabled = false; return toast(r.data.message); } window.open(r.data.joinUrl, "_blank", "noopener"); return redraw("Attendance recorded. The room opened in a new tab."); }
@@ -340,8 +372,21 @@
     if (a === "mr") { if (LP.sel == null) return toast("Tap an item on the left first."); Object.keys(w).forEach((k) => { if (w[k] === +el.dataset.id) delete w[k]; }); w[LP.sel] = +el.dataset.id; LP.sel = null; delete LP.fb[LP.i]; return drawStep(); }
     if (a === "check") return sendAnswer(answerOf(s, w));
     if (a === "show") { const sol = LP.fb[LP.i].solution; if (s.t === "order") LP.work[LP.i] = [...sol]; else s.items ? s.items.forEach((x) => (w[x.id] = sol[x.id])) : s.left.forEach((x) => (w[x.id] = sol[x.id])); return sendAnswer(answerOf(s, LP.work[LP.i])); }
-    if (a === "prev" || a === "next") { LP.i += a === "next" ? 1 : -1; LP.sel = null; api("POST", "/lesson/save", { lesson: LP.id, position: LP.i }); return drawStep(); }
-    if (a === "finish") { el.disabled = true; return finish(); }
+    if (["prev", "next", "finish"].includes(a)) {
+      const player = LP;
+      el.disabled = true;
+      if (w.save && !await w.save()) { el.disabled = false; return; }
+      if (LP !== player || !el.isConnected) return;
+      if (a === "finish") {
+        await finish();
+        if (el.isConnected) el.disabled = false;
+        return;
+      }
+      LP.i += a === "next" ? 1 : -1;
+      LP.sel = null;
+      api("POST", "/lesson/save", { lesson: LP.id, position: LP.i });
+      drawStep();
+    }
   }
   async function loadAdmin(msg) { const r = await api("GET", "/admin/overview"); if (r.ok) AD = r.data; route(); if (msg) toast(msg); }
 
@@ -367,17 +412,17 @@
     document.title = `${(NAVS[ST.me.role].find((n) => n[0] === view) || [0, view === "me" ? "Profile" : "Skilido"])[1]} · Skilido`; scrollTo({ top: 0, behavior: "instant" }); const h = $("h1", sc); if (h) h.focus({ preventScroll: true });
     const ta = $("#pt-body"); if (ta) { let tm; const len = () => ($("#pt-len").textContent = `${ta.value.trim().length} characters`); len(); ta.addEventListener("input", () => { len(); $("#pt-saved").textContent = "Saving…"; clearTimeout(tm); tm = setTimeout(async () => { const r = await api("POST", "/assignment/draft", { id: ta.dataset.task, body: ta.value }); const a = ST.assignments.find((x) => x.id === ta.dataset.task); if (r.ok && a) { a.body = ta.value; a.savedAt = r.data.savedAt; if (a.status === "upcoming") a.status = "draft"; } if ($("#pt-saved")) $("#pt-saved").textContent = r.ok ? `Saved ${fmtTime(r.data.savedAt)}` : r.status === 409 ? "Already handed in" : "Not saved yet. We'll retry as you type."; }, 1200); }); }
   }
-  const mine = (t) => !EMBED || !!(t && t.closest && t.closest(".pt-embed, .lp, .pt-sheet"));
+  const mine = (t) => !EMBED || !!(t && t.closest && t.closest(".pt-embed, .lp, .pt-sheet, .lesson-error, [data-act=bell]"));
   function bind() {
     if (!EMBED) addEventListener("hashchange", route); clearInterval(tick);
-    tick = setInterval(() => $$("[data-count]").forEach((el) => (el.textContent = `Starts ${until(el.dataset.count)}`)), 30000);
+    tick = setInterval(() => $$("[data-session-countdown]").forEach((el) => (el.textContent = `Starts ${until(el.dataset.sessionCountdown)}`)), 30000);
     if (bound) return; bound = true;
-    root.addEventListener("click", (e) => { if (!mine(e.target)) return; const el = e.target.closest("[data-act]"); if (el && root.contains(el) && el.tagName !== "INPUT") { if (el.tagName !== "A") e.preventDefault(); act(el.dataset.act, el); } else if (!e.target.closest(".me")) { const m = $(".me-menu"); if (m) m.hidden = true; } });
+    document.addEventListener("click", (e) => { if (!mine(e.target)) return; const el = e.target.closest("[data-act]"); if (el && (root.contains(el) || el.closest("#pt-sheet")) && el.tagName !== "INPUT") { if (el.tagName !== "A") e.preventDefault(); act(el.dataset.act, el); } else if (!e.target.closest(".me")) { const m = $(".me-menu"); if (m) m.hidden = true; } });
     root.addEventListener("change", (e) => { if (!mine(e.target)) return; const el = e.target.closest("input[data-act]"); if (el) act(el.dataset.act, el); });
-    root.addEventListener("keydown", (e) => { if (!mine(e.target)) return; if ((e.key === "Enter" || e.key === " ") && e.target.matches(".lp-bucket")) { e.preventDefault(); act("bucket", e.target); } if (e.key === "Escape") { const sh = $("#pt-sheet"); if (sh) sh.hidden = true; } });
+    document.addEventListener("keydown", (e) => { if (!mine(e.target)) return; if ((e.key === "Enter" || e.key === " ") && e.target.matches(".lp-bucket")) { e.preventDefault(); act("bucket", e.target); } if (e.key === "Escape" && $("#pt-sheet")?.hidden === false) act("closebell", e.target); });
     root.addEventListener("submit", async (e) => { if (!mine(e.target)) return; e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
       if (!ST) return;
-      if (f.id === "pt-addslip" || f.id === "pt-adddirect") { const consent = { version: "skilido-family-2026-11", items: [0, 1, 2, 3, 4].map((i) => !!d["c" + i]) }; const body = f.id === "pt-addslip" ? { consent, link: { classCode: d.classCode, studentId: d.studentId } } : { consent, child: { name: d.name, grade: +d.grade, pin: d.pin } }; const r = await api("POST", "/family/child/add", body); if (!r.ok) return toast(r.data.message || "Please try again."); FAM = r.data.children; location.hash = EMBED ? "#/learn/overview" : "#/p/home"; return toast("Your child is connected."); }
+      if (f.id === "pt-addslip" || f.id === "pt-adddirect") { const consent = { version: "skilido-family-2026-11", items: [0, 1, 2, 3, 4].map((i) => !!d["c" + i]) }; const body = f.id === "pt-addslip" ? { consent, link: { classCode: d.classCode, studentId: d.studentId } } : { consent, child: { name: d.name, grade: +d.grade, pin: d.pin } }; const r = await api("POST", "/family/child/add", body); if (!r.ok) return toast(r.data.message || "Please try again."); FAM = r.data.children; if (EMBED) { EMBED.familyChanged(FAM); location.hash = "#/learn/overview"; } else location.hash = "#/p/home"; return toast("Your child is connected."); }
       if (f.classList.contains("pt-rev")) { const r = await api("POST", "/admin/evaluate", { user: f.dataset.user, assignment: f.dataset.asg, score: +d.score, feedback: d.feedback }); return r.ok ? loadAdmin("Saved. The learner was notified.") : toast(r.data.message); }
       if (f.id === "pt-new") { const r = await api("POST", "/admin/session", { ...d, minutes: +d.minutes, mandatory: !!d.mandatory, startsAt: new Date(d.startsAt).toISOString() }); return r.ok ? loadAdmin("Session scheduled.") : toast(r.data.message); } });
   }
@@ -391,7 +436,11 @@
     /* the site's Learn / Ayati Academy pages render these views in their own layout */
     embed(o) { EMBED = o; root = o.root; onExit = o.exit; if (!$("#pt-sheet")) { const d = document.createElement("div"); d.className = "pt-sheet"; d.id = "pt-sheet"; d.hidden = true; document.body.appendChild(d); } bind(); },
     ready: () => !!ST,
+    dashboard: () => ({ resume: ST && kid() ? allLessons().find((lesson) => lesson.state === "started") : null }),
+    notificationButton: () => `<button class="ibtn" type="button" data-act="bell" aria-label="Notifications">${ic("bell")}${ST?.notifications?.some((note) => !note.read) ? '<i class="dot"></i>' : ""}</button>`,
     role: () => (ST ? ST.me.role : null),
+    /* the phone app hands the device to a child the same way the portal does (child's own PIN, then Student mode) */
+    async studentMode(id) { if (!FAM) { const f = await api("GET", "/family"); FAM = f.ok ? f.data.children : []; } return act("smode", { dataset: { id } }); },
     html(view, arg) { if (!ST || !V[view]) return empty("book", "We couldn't load this", "Please refresh the page.", ""); LP = null; return `<div class="pt-embed pt-page" data-view="${view}">${V[view](arg).replace(/<h1 class="pt-title"[^>]*>[\s\S]*?<\/h1>/, "")}</div>`; },
     after(el) { afterRender(el); },
     lesson(id) { return openLesson(id); },

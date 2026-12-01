@@ -38,8 +38,9 @@ function client() {
   check("parent reads each linked child's school page", s1.status === 200 && s2.status === 200 && s1.body.name !== s2.body.name, [s1.status, s2.status]);
   const p1 = await c.get(`/api/passport?child=${kids[0].id}`); check("growth merges FLY skills with Club points, sources labelled", p1.body.sources.fly && p1.body.sources.club && p1.body.club.childPoints === 260, p1.body);
   const p2 = await c.get(`/api/passport?child=${kids[0].id}`, { "if-none-match": p1.headers.get("etag") }); check("repeat read is a 304 from cache (no platform call)", p2.status === 304, p2.status);
-  const before = _state.fly._count(); const h = await c.post("/api/handoff", { platform: "fly" }); const page = await fetch(BASE + h.body.url); const again = await fetch(BASE + h.body.url);
-  check("platform switch needs no second login", page.status === 200 && (await page.text()).includes("no second login"));
+  const flyDenied = await c.post("/api/handoff", { platform: "fly" }); check("a parent cannot open FLY itself (students only)", flyDenied.status === 403 && flyDenied.body.error === "students_only", flyDenied.status);
+  const before = _state.fly._count(); const h = await c.post("/api/handoff", { platform: "bazaar" }); const page = await fetch(BASE + h.body.url); const again = await fetch(BASE + h.body.url);
+  { const html = await page.text(); check("parent opens FLY Bazaar with no second login", page.status === 200 && html.includes("no second login") && html.includes("FLY Bazaar"), page.status); }
   check("hand-off link is single use", again.status === 410, again.status);
   check("no duplicate platform accounts were created for an existing user", JSON.stringify(before) === JSON.stringify(_state.fly._count()) && _state.club._count().members === 5, [_state.fly._count(), _state.club._count()]);
   const av = await c.post("/api/avatar", { child: kids[0].id, t: 3, s: "rocket" }); check("avatar saved to the account", av.status === 200 && av.body.person.children[0].avatar.s === "rocket", av.body);

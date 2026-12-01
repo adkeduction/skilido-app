@@ -11,6 +11,7 @@ import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeFly, makeClub, hashPin, checkPin } from "./platforms.mjs";
+import { createHub } from "./hub.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = +(process.env.PORT || 4321);
@@ -22,8 +23,9 @@ const CONSENT_ITEMS = ["guardian", "learning", "supervision", "data", "withdraw"
 const WEAK = new Set(["000000", "111111", "123456", "654321", "121212", "112233", "999999", "123123"]);
 const MIN = 60e3;
 
-export async function createApp() {
+export async function createApp(opts = {}) {
   const fly = await makeFly(), club = await makeClub(), P = { fly, club };
+  const hub = await createHub(opts.hub || {});   // phone app: FLY, Bazaar and Club views (staging/hub.mjs)
   const persons = new Map(), byContact = new Map(), byLink = new Map(), otps = new Map(), sessions = new Map(), tickets = new Map(), reviews = new Map(), rate = new Map(), cache = new Map(), outbox = new Map(), audit = [];
   const stats = { requests: 0, cacheHits: 0, cacheMiss: 0 };
   const log = (type, who, detail = {}) => { audit.push({ at: new Date().toISOString(), type, who, ...detail }); if (audit.length > 20000) audit.shift(); };
@@ -183,7 +185,10 @@ export async function createApp() {
     async "POST /api/handoff"(req, s, b) {            // one account, no second login: single-use 60 s ticket for the linked account only
       const p = persons.get(s.person), sys = b.platform === "club" ? "club" : b.platform === "fly" || b.platform === "bazaar" ? "fly" : null, l = sys && linkOf(p, sys);
       if (!l) return [403, { error: "not_linked", message: "You do not have access to that platform yet." }];
-      const t = randomBytes(24).toString("base64url"); tickets.set(t, { person: p.id, sys, ref: l.ref, exp: Date.now() + 60e3, used: false }); log("handoff_issued", p.id, { sys });
+      // FLY itself is the student's workspace: a parent's (guardian) FLY link opens FLY Bazaar only
+      if (b.platform === "fly" && l.role !== "student") { log("handoff_refused", p.id, { sys, role: l.role }); return [403, { error: "students_only", message: "FLY is your child's workspace. Follow their progress in Skilido One, or shop FLY Bazaar." }]; }
+      const to = b.platform === "bazaar" ? "bazaar" : null;
+      const t = randomBytes(24).toString("base64url"); tickets.set(t, { person: p.id, sys, ref: l.ref, to, exp: Date.now() + 60e3, used: false }); log("handoff_issued", p.id, { sys });
       return [200, { url: `/sso/${sys}?ticket=${t}${b.platform === "bazaar" ? "&to=bazaar" : ""}` }];
     },
     async "POST /api/logout"(req, s) { sessions.delete(s.id); log("signed_out", s.person); return [200, { ok: true }, { cookie: "sk_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" }]; },
@@ -194,6 +199,8 @@ export async function createApp() {
   const sessionOf = (req) => { const m = /(?:^|;\s*)sk_sid=([\w-]{20,})/.exec(req.headers.cookie || ""); const s = m && sessions.get(m[1]); if (!s) return null; const now = Date.now(); if (s.exp < now || (!s.keep && s.idle < now)) { sessions.delete(s.id); return null; } s.idle = now + 30 * MIN; return s; };
   const send = (res, status, body, extra = {}) => { const h = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }; if (extra.cookie) h["set-cookie"] = extra.cookie; if (extra.etag) { h.etag = extra.etag; h["cache-control"] = "private, max-age=0, must-revalidate"; } res.writeHead(status, h); res.end(status === 304 ? "" : JSON.stringify(body)); };
 
+  // JSON body for the hub (same limits as the identity API: JSON only, 16 KB)
+  const readJson = (req) => new Promise((ok) => { if (!/^application\/json/.test(req.headers["content-type"] || "")) return ok(null); let raw = ""; req.on("data", (d) => { raw += d; if (raw.length > 16384) req.destroy(); }); req.on("end", () => { try { const j = raw ? JSON.parse(raw) : {}; ok(j && typeof j === "object" && !Array.isArray(j) ? j : null); } catch { ok(null); } }); req.on("error", () => ok(null)); });
   async function api(req, res, url, ip) {
     const key = `${req.method} ${url.pathname}`, fn = H[key];
     if (!fn) return send(res, 404, { error: "not_found" });
@@ -222,12 +229,12 @@ export async function createApp() {
     if (!t || t.sys !== sys || t.exp < Date.now()) return page(410, "Link expired", "Open the platform from Skilido again.");
     if (t.used) { log("handoff_replay", t.person, { sys }); return page(410, "Link already used", "Each hand-off link works once."); }
     t.used = true; const acc = P[sys].account(t.ref); log("handoff_used", t.person, { sys });
-    page(200, `${sys === "club" ? "Icons Family Club" : url.searchParams.get("to") === "bazaar" ? "FLY Bazaar" : "FLY"} · signed in`, `Signed in as <b>${acc.name.replace(/[<>&]/g, "")}</b> (${acc.role}) with no second login. The platform issued this session for the linked account only, so its own permission rules still decide what this person can see.`);
+    page(200, `${sys === "club" ? "Icons Family Club" : t.to === "bazaar" ? "FLY Bazaar" : "FLY"} · signed in`, `Signed in as <b>${acc.name.replace(/[<>&]/g, "")}</b> (${acc.role}) with no second login. The platform issued this session for the linked account only, so its own permission rules still decide what this person can see.`);
   }
 
   /* ---------- static files ---------- */
   const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
-  const CSP = "default-src 'self'; img-src 'self' data: https://skilido.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
+  const CSP = "default-src 'self'; img-src 'self' data: https://skilido.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
   const mem = new Map();
   async function file(req, res, url) {
     let rel = decodeURIComponent(url.pathname); if (rel === "/") rel = "/index.html";
@@ -250,6 +257,7 @@ export async function createApp() {
     try {
       // staging aid: with the cookie sk_static=1 the service answers like the plain static live host (no API at all)
       if (url.pathname.startsWith("/api/") && /(?:^|;\s*)sk_static=1/.test(req.headers.cookie || "")) { res.writeHead(404, { "content-type": "text/html" }); return res.end("<h1>404</h1>"); }
+      if (url.pathname === "/api/hub" || url.pathname === "/api/hub/act") return await hub.handle(req, res, url, send, readJson);
       if (url.pathname.startsWith("/api/")) return await api(req, res, url, ip);
       if (url.pathname.startsWith("/sso/")) return sso(req, res, url);
       if (url.pathname === "/staging/outbox") { const c = normContact(url.searchParams.get("contact")); return send(res, 200, { code: (c && outbox.get(c.value)) || null }); }
@@ -269,7 +277,7 @@ export async function createApp() {
   });
   server.keepAliveTimeout = 65e3;
   setInterval(() => { const now = Date.now(); for (const [k, s] of sessions) if (s.exp < now || (!s.keep && s.idle < now)) sessions.delete(k); for (const [k, t] of tickets) if (t.exp < now) tickets.delete(k); for (const [k, o] of otps) if (o.exp < now) otps.delete(k); for (const [k, r] of rate) if (r.reset < now) rate.delete(k); }, MIN).unref();
-  return { server, _state: { persons, sessions, audit, fly, club } };
+  return { server, hub, _state: { persons, sessions, audit, fly, club } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

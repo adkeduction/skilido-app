@@ -56,8 +56,8 @@
   ];
   /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
   const ROLE = {
-    parent: { home: "#/home", nav: ["home", "school", "learn", "passport", "lifelab"], pages: ["home", "school", "learn", "passport", "lifelab", "p"], hide: ["fly", "bazaar", "ayati"] },
-    student: { home: "#/home", nav: ["home", "learn", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati"] },
+    parent: { home: "#/home", nav: ["home", "school", "learn", "passport", "lifelab", "bazaar", "club"], pages: ["home", "school", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // parents shop FLY Bazaar; FLY itself is the child's
+    student: { home: "#/home", nav: ["home", "learn", "fly", "bazaar", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
     teacher: { home: "#/ayati", nav: ["ayati"], pages: ["ayati", "p"], hide: ["fly", "bazaar", "club", "learn", "passport", "lifelab", "spotlight"] },
   };
   /* Learn (students, parents) and Ayati Academy (teachers) show the account's real learning, in sections chosen for each role. */
@@ -109,6 +109,51 @@
     if (PRODUCTS[p[0]]) { const tabs = tabsOf(p[0]).map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
     return { view: "home" };
   }
+  /* ================= phones: the Skilido One app (m/m.js) for parents and students ================= */
+  // Teachers and administrators keep their portals; a few pages that have no app screen yet still open in the site.
+  let introShown = false, siteFallback = false, signinFallback = false;
+  const SITE_ONLY = /^#\/(learn\/add|p\/lesson\/|p\/addchild)/;   // pages a phone opens in the site only if its app screen fails to load
+  const mobileFamily = () => !!(!siteFallback && window.SkilidoMobile?.wanted() && S && ME && !SITE_ONLY.test(location.hash) && ["parent", "student"].includes(ME.learn ? ME.role : "parent"));
+  // teachers and administrators on phones: the artifact's portal screens (m/m-portal.js) on their real data
+  const mobileStaff = () => !!(window.SkilidoMobile?.wanted() && ME?.learn && ["teacher", "admin"].includes(ME.role) && !SITE_ONLY.test(location.hash));
+  let staffHost = null;
+  async function mountStaff() {
+    if (staffHost) return true;
+    cur = { view: "mobile" }; root.innerHTML = "";
+    try {
+      const Pm = await window.SkilidoMobile.load("m-portal", "SkilidoMobilePortal");
+      staffHost = document.body.appendChild(Object.assign(document.createElement("div"), { id: "m-portal-host" }));
+      const ok = await Pm.mount(staffHost, { signOut: () => { unmountStaff(); signOut(); }, openLesson: (id) => window.SkilidoMobile.openLesson ? window.SkilidoMobile.openLesson(id) : go("#/p/lesson/" + encodeURIComponent(id)) });
+      if (!ok) { unmountStaff(); siteFallback = true; cur = { view: null }; render(true); }
+      settleSignin();
+      return ok;
+    } catch { unmountStaff(); siteFallback = true; cur = { view: null }; toast("We couldn't open the app view, so the full site is shown."); render(true); return false; }
+  }
+  // after a phone sign-in the sign-in layer waits on top; once the next view is ready it fades away as in the artifact
+  function settleSignin(fade = true) {
+    const h = document.getElementById("m-signin-host"); if (!h) return;
+    const gone = () => { try { window.SkilidoMobileSignIn?.unmount(); } catch {} h.remove(); };
+    if (fade && h.parentNode === document.body && window.SkilidoMobile?.fadeAway) window.SkilidoMobile.fadeAway(h, 70).then(gone); else gone();
+  }
+  function unmountStaff() { if (!staffHost) return; try { window.SkilidoMobilePortal?.unmount(); } catch {} staffHost.remove(); staffHost = null; }
+  function mountMobile() {
+    const p = ME.person, student = ME.learn && ME.role === "student";
+    cur = { view: "mobile" }; root.innerHTML = "";
+    window.SkilidoMobile.mount({
+      role: student ? "student" : "parent", name: p.name, children: p.children, child: childIx, smode: !!ME.smode,
+      demo: !!ME.demo && !ME.learn, teacher: p.teacher || "",
+      signOut: () => signOut(),
+      studentMode: async () => { const k = p.children[childIx]; if (!k || !ME.learn) return toast("Student mode opens once your child's account is connected."); try { const P = await loadPortal(); await P.studentMode(k.id); } catch { toast("We couldn't open Student mode. Please try again."); } },
+      addChild: async () => {
+        try { const Si = await window.SkilidoMobile.load("m-signin", "SkilidoMobileSignIn"), h = document.body.appendChild(Object.assign(document.createElement("div"), { className: "m-layer" }));
+          Si.mount(h, { mode: "addchild", toast, onCancel: () => { Si.unmount(); h.remove(); },
+            onDone: ({ children }) => { Si.unmount(); h.remove(); ME.person.children = children.map((k) => ({ id: k.id, name: k.name, kind: "fly", cls: k.cls || k.gradeName || "", grade: k.gradeName || "", school: k.school || "Skilido" })); adopt(ME); window.SkilidoMobile.unmount(); mountMobile(); toast("Child added"); } }); }
+        catch { go("#/learn/add"); }
+      },
+      siteLesson: (id) => go("#/p/lesson/" + encodeURIComponent(id)),
+      pickChild: (i) => { if (i === childIx || !p.children[i]) return; childIx = i; adopt(ME); mountMobile(); },
+    }).then((ok) => { settleSignin(); if (!ok) { cur = { view: null }; toast("We couldn't open the app view, so the full site is shown."); window.SkilidoMobile.unmount(); siteFallback = true; render(true); } });
+  }
   const navKey = (c) => (c.view === "product" || c.view === "lesson" ? c.p : c.view);
   const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
   addEventListener("hashchange", () => render());
@@ -116,8 +161,19 @@
   function render(first = false) {
     if (inPortal) return;
     const next = parse(), prev = cur; if (next.view === "none") return;
+    if (next.view !== "login" && !siteFallback && mobileStaff()) { mountStaff(); return; }
+    if (next.view !== "login" && mobileFamily()) { mountMobile(); return; }
+    window.SkilidoMobile?.unmount(); unmountStaff(); if (next.view !== "login") settleSignin(false);
     if (next.view === "login") {
       if (location.hash !== "#/login") history.replaceState(null, "", "#/login");
+      if (!introShown && window.SkilidoMobile?.wanted()) { introShown = true; window.SkilidoMobile.intro(() => render(true)); return; }
+      // phones: the same sign-in (door.js) in the artifact's full-screen design; laptops keep loginHTML below
+      if (window.SkilidoMobile?.wanted() && !signinFallback) {
+        root.innerHTML = '<div id="m-signin-host"></div>'; document.title = "Sign in · Skilido"; cur = next;
+        window.SkilidoMobile.load("m-signin", "SkilidoMobileSignIn").then((Si) => Si.mount($("#m-signin-host"), { mode: "signin", toast, onDone: (start) => { const h = $("#m-signin-host"); if (h) { document.body.appendChild(h); h.style.cssText = "position:fixed;inset:0;z-index:70"; setTimeout(() => settleSignin(), 12000); } openSite(start); } }))
+          .catch(() => { signinFallback = true; render(true); });
+        return;
+      }
       const u = () => { root.innerHTML = loginHTML(); bindLogin(); document.title = "Sign in · Skilido"; cur = next; };
       first ? u() : vt(u, "fade"); return;
     }
@@ -148,7 +204,7 @@
       if (ME.learn && ME.role !== "teacher" && next.view === "home") { const t = ME.role === "teacher", first = screen.firstElementChild;
         const strip = `<a class="x-hero sk-live rv" href="${t ? "#/ayati" : "#/learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${ME.role === "parent" ? "Your children's lessons and progress" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
         if (first) first.insertAdjacentHTML("afterend", strip); }
-      { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
+      { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com(?!\/bazaar)/.test(h)) || (R.hide.includes("bazaar") && /fly\.skilido\.com\/bazaar/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
       next.view === "home" ? bindHome() : next.view === "product" && bindProduct(next.p, next.tab);
       setNav(navKey(next));
       document.title = next.view === "home" ? "Skilido" : next.view === "school" ? "My School · Skilido" : `${PRODUCTS[next.p].name} · Skilido`;
@@ -172,11 +228,11 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=121"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=132"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
-      const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; if (ME && ME.learn) { ME = null; S = null; childIx = 0; } root.innerHTML = ""; history.replaceState(null, "", "#/login"); render(true); }, leave); if (!ok) inPortal = false; return ok; }
+      const ok = await P.mount(root, () => { inPortal = false; cur = { view: null }; if (ME && ME.learn) { ME = null; S = null; childIx = 0; } root.innerHTML = ""; history.replaceState(null, "", "#/login"); render(true); }, leave); settleSignin(); if (!ok) inPortal = false; return ok; }
     catch { inPortal = false; toast("We couldn't open the learning portal. Please try again."); return false; }
   }
   /* After a Skilido One sign-in, open the full Skilido site (Home, My School, Learn, Ayati Academy, Skill Passport, LifeLab) for that person.
@@ -185,7 +241,7 @@
     let w = null; try { const P = await loadPortal(); w = await P.whoami(); } catch {}
     if (!w) return false;
     const m = w.me, gname = (g) => (g === -1 ? "LKG" : g === 0 ? "UKG" : g != null ? `Grade ${g}` : ""), self = { id: m.id || "me", name: m.name, kind: "fly", cls: [gname(m.grade), m.classCode && m.classCode !== "SKLDEM" ? m.classCode : ""].filter(Boolean).join(" ") || "Skilido", school: m.school || "Accord School" };
-    const children = m.role === "parent" ? (w.family || []).map((k) => ({ id: k.id, name: k.name, kind: "fly", cls: k.cls || k.gradeName || "", school: k.school || "Skilido" })) : m.role === "student" ? [self] : [{ ...DEMO_ME.person.children[0] }];
+    const children = m.role === "parent" ? (w.family || []).map((k) => ({ id: k.id, name: k.name, kind: "fly", cls: k.cls || k.gradeName || "", grade: k.gradeName || "", school: k.school || "Skilido" })) : m.role === "student" ? [self] : [{ ...DEMO_ME.person.children[0] }];
     if (m.role !== "admin") { const P = window.SkilidoPortal; P.embed({ root,
       exit: () => { ME = null; S = null; childIx = 0; cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", "#/login"); render(true); },
       rerender: () => { if (cur.view === "product") return repaintPane(); cur = { view: null }; render(true); },
@@ -194,7 +250,7 @@
     return true;
   }
   async function openSite(start) {
-    if (await siteFromLearn()) { const here = /^#\/(home|school|learn|ayati|passport|lifelab|p)(\/|$)/.test(location.hash) && location.hash !== "#/p/home" ? location.hash : null, r = ME.role === "admin" ? null : here || (ME.role === "teacher" ? "#/ayati" : "#/home"); if (!r) return enterPortal("#/p/home"); cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", r); render(true); return true; }
+    if (await siteFromLearn()) { if (!siteFallback && mobileStaff()) { await mountStaff(); return true; } const here = /^#\/(home|school|learn|ayati|passport|lifelab|p)(\/|$)/.test(location.hash) && location.hash !== "#/p/home" ? location.hash : null, r = ME.role === "admin" ? null : here || (ME.role === "teacher" ? "#/ayati" : "#/home"); if (!r) return enterPortal("#/p/home"); cur = { view: null }; root.innerHTML = ""; history.replaceState(null, "", r); render(true); return true; }
     return enterPortal(start);
   }
   const hasPortalSession = () => { try { return !!(localStorage.getItem("skilido.lt") || sessionStorage.getItem("skilido.lt")); } catch { return false; } };
@@ -225,6 +281,7 @@
       } finally { clearTimeout(timer); }
     }
   }
+  async function signOut() { if (ME.learn) { const sm = ME.smode; try { const P = await loadPortal(); await P.logout(); } catch {} if (!sm && window.SkilidoDoor) window.SkilidoDoor.clearRemembered(); } else if (!ME.demo) { await api("POST", "/api/logout"); tokenSet(""); } try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); }
   function expired() { tokenSet(""); ME = null; S = null; done.clear(); toast("Your session ended. Please sign in again."); go("#/login"); }
 
   /* ================= who is signed in (comes from the server, never from the browser) ================= */
@@ -522,8 +579,9 @@
   /* ================= SHELL ================= */
   function shellHTML() {
     const all = can("mySchool") ? [NAV[0], ["school", "My School", "library"], ...NAV.slice(1)] : NAV, p = ME.person, R = roleOf();
-    const items = R ? R.nav.map((k) => (PORTAL_TABS[k] ? [k, PORTAL_TABS[k][0], PORTAL_TABS[k][1], PORTAL_TABS[k][2]] : all.find((n) => n[0] === k) || (k === "school" ? ["school", "My School", "library"] : null))).filter(Boolean) : all;
-    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}" href="${href || `#/${k === "home" ? "home" : k}`}">${ic(i)}<span>${k === "ayati" && cls === "gl" ? "Ayati Academy" : k === "passport" && cls === "gl" ? "Skill Passport" : l}</span></a>`).join("");
+    const NAV_X = { fly: ["fly", "FLY", "rocket"], bazaar: ["bazaar", "FLY Bazaar", "store"], club: ["club", "Icons Club", "users"] };
+    const items = (R ? R.nav : ROLE.parent.nav).map((k) => (NAV_X[k] ? [...NAV_X[k], PLATFORMS[k].url] : PORTAL_TABS[k] ? [k, PORTAL_TABS[k][0], PORTAL_TABS[k][1], PORTAL_TABS[k][2]] : all.find((n) => n[0] === k) || (k === "school" ? ["school", "My School", "library"] : null))).filter(Boolean);
+    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}"${NAV_X[k] ? ` data-x="${k}"` : ""} href="${href || `#/${k === "home" ? "home" : k}`}">${ic(i)}<span>${k === "ayati" ? (cls === "tbl" ? "Training" : "Teacher Training") : k === "passport" && cls !== "tbl" ? "Skill Passport" : l}</span></a>`).join("");
     return `
     <div class="shell">
       <header class="gbar">
@@ -562,7 +620,16 @@
   function bindShell() {
     const b = $("#me"), m = $(".me-menu");
     b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) $("#signout").focus(); });
-    $("#signout").addEventListener("click", async () => { if (ME.learn) { const sm = ME.smode; try { const P = await loadPortal(); await P.logout(); } catch {} if (!sm && window.SkilidoDoor) window.SkilidoDoor.clearRemembered(); } else if (!ME.demo) { await api("POST", "/api/logout"); tokenSet(""); } try { sessionStorage.setItem(KEY, ""); localStorage.setItem(KEY, ""); } catch {} ME = null; S = null; API.csrf = ""; childIx = 0; done.clear(); Object.keys(PP).forEach((k) => delete PP[k]); Object.keys(SCHOOL).forEach((k) => delete SCHOOL[k]); toast("You're signed out."); go("#/login"); });
+    m.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { m.hidden = true; b.setAttribute("aria-expanded", "false"); b.focus(); return; }
+      const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+      if (!keys.includes(event.key)) return;
+      const links = $$("[role^=menuitem]", m), i = links.indexOf(document.activeElement);
+      const next = { ArrowDown: (i + 1) % links.length, ArrowUp: (i + links.length - 1) % links.length, Home: 0, End: links.length - 1 };
+      event.preventDefault();
+      links[next[event.key]]?.focus();
+    });
+    $("#signout").addEventListener("click", () => signOut());
     $$("[data-child]", m).forEach((k) => k.addEventListener("click", () => { childIx = +k.dataset.child; adopt(ME); const e = PP[kid().id]; if (e && e.state === "ready") useSkills(e.data); $(".shell").remove(); cur = { view: null }; render(true); toast(`Now viewing ${DEMO.childFull}.`); }));
     // search popover, available on every page
     const sb = $("#sbtn"), sp = $("#spop"), q = $("#q"), box = $("#results");
@@ -590,7 +657,15 @@
     if (sp && !e.target.closest(".gsearch")) { sp.hidden = true; $("#sbtn").setAttribute("aria-expanded", "false"); }
   });
   let rz; addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (cur.view && cur.view !== "login") setNav(navKey(cur), false); }); });
+  /* roles with more main tabs (parents have 7): keep the header design and only tighten it when the tabs don't fit */
+  function fitNav() {
+    const nav = $(".gnav"), end = $(".g-end"); if (!nav || !end) return;
+    nav.classList.remove("fit-1", "fit-2");
+    const fits = () => nav.scrollWidth + 16 <= end.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    for (const c of ["fit-1", "fit-2"]) { if (fits()) break; nav.classList.remove("fit-1"); nav.classList.add(c); }
+  }
   function setNav(k, anim = true) {
+    fitNav();
     const back = $("#gback"); if (back) back.hidden = k === "home";
     [[".gnav", ".gpill", ".gl"], [".tabbar", ".tpill", ".tbl"]].forEach(([w, p, c]) => {
       const wrap = $(w); if (!wrap) return;
