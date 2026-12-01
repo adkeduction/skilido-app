@@ -3,7 +3,7 @@
  * Motion: staggered rise on load and on scroll, springy hover lift with the 3D art bobbing, twinkling rays,
  * a pointer-following sheen, a drawn swoosh, a filling progress bar and a floating account bar. Transform and opacity only. */
 .hm { --ink: #0B1043; --ink2: #3B4366; --mute: #5F6787; --sun: #FFC21A; --sun2: #F5A700; --ray: #FFC21A; --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.22, 1, .36, 1);
-  --disp: "Plus Jakarta Sans", Inter, system-ui, sans-serif; max-width: 1120px; margin: 0 auto; padding: 14px 20px 120px; display: grid; gap: 30px; color: var(--ink); }
+  --disp: "Plus Jakarta Sans", Inter, system-ui, sans-serif; max-width: 1480px; margin: 0 auto; padding: 14px 24px 120px; display: grid; gap: 30px; color: var(--ink); }
 .hm h1, .hm h2, .hm b { color: var(--ink); }
 .hm .ic { width: 18px; height: 18px; flex: none; }
 .hm a { text-decoration: none; color: inherit; }
@@ -156,7 +156,7 @@
 .hm-foot nav .ic:last-child { width: 14px; height: 14px; }
 
 /* the account bar floats at the bottom, then rests under the footer */
-.hm-acct { position: sticky; bottom: 18px; z-index: 30; justify-self: center; width: min(920px, 100%); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 18px 12px 14px; border-radius: 28px; color: #fff;
+.hm-acct { position: sticky; bottom: 18px; z-index: 30; justify-self: center; width: min(1040px, 100%); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 18px 12px 14px; border-radius: 28px; color: #fff;
   background: linear-gradient(100deg, #1E2FA0 0%, #2443C9 55%, #2E5BEA 100%); box-shadow: 0 24px 44px -20px rgba(20,30,120,.65), inset 0 1px 0 rgba(255,255,255,.18); animation: hm-up .8s var(--spring) .9s both; transition: transform .3s var(--spring); }
 .hm-acct:hover { transform: translateY(-3px); }
 @keyframes hm-up { from { opacity: 0; transform: translateY(40px); } }
@@ -195,3 +195,22 @@
 
 /* where the site shows its bottom tab bar (styles.css), the account bar floats above it */
 @media (max-width: 1099px) { .hm-acct { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+
+/* wide screens: the page runs edge to edge with the header (1480px), so the parts grow with it */
+@media (min-width: 1300px) {
+  .hm { gap: 36px; }
+  .hm-hero { min-height: 400px; padding: 34px 0 0 64px; border-radius: 52px; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
+  .hm-hero h1 { font-size: clamp(60px, 4.6vw, 76px); }
+  .hm-sub { font-size: 20px; }
+  .hm-scene { min-height: 360px; }
+  .hm-worlds { gap: 20px; }
+  .hm-world { min-height: 260px; padding: 22px 28px 70px; }
+  .hm-art { height: 120px; } .hm-art .art, .hm-art img { width: 120px; height: 120px; }
+  .hm-t b { font-size: 24px; } .hm-t small { font-size: 15px; }
+  .hm-wide { min-height: 96px; padding-left: 36px; }
+  .hm-next { padding: 24px 36px 24px 30px; gap: 30px; } .hm-next-t b { font-size: 28px; } .hm-bar { width: 180px; }
+  .hm-mine { gap: 20px; } .hm-my { min-height: 180px; padding: 18px 76px 24px 40px; } .hm-my .hm-art { height: 104px; } .hm-my .hm-art .art, .hm-my .hm-art img { width: 124px; height: 106px; }
+  .hm-my .hm-t b { font-size: 23px; } .hm-my .hm-t small { font-size: 16px; }
+  .hm-head h2 { font-size: 38px; } .hm-head.center h2 { font-size: 44px; } .hm-head p { font-size: 18px; }
+  .hm-row { min-height: 72px; padding-inline: 30px; } .hm-row b { font-size: 18px; } .hm-row small { font-size: 15px; }
+}
