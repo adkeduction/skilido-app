@@ -67,11 +67,11 @@
         await wait(700); const b = $$("#dr-otp i", el); for (let i = 0; i < 6; i++) { if (!el.isConnected) return; b[i].textContent = r.b.demoCode[i]; b[i].classList.add("f"); await wait(110); }
         $("#dr-otpn", el).textContent = "Checking…"; const v = await api("/otp/verify", { contact: S.contact, code: r.b.demoCode }); if (!el.isConnected) return;
         if (!v.ok) { $("#dr-otpn", el).textContent = v.b.message || "That code didn't work. Go back and try again."; return; }
-        S.ticket = v.b.ticket; S.found = v.b.found; $("#dr-otpn", el).textContent = "Code correct."; await wait(380); go("looking", { replace: true }); } }),
+        S.ticket = v.b.ticket; S.found = v.b.found; $("#dr-otpn", el).textContent = "Code correct."; await wait(900); go("looking", { replace: true }); } }),
     looking: () => ({ step: 2, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Looking for you, ${esc(S.name.split(" ")[0] || "there")}</h2><p class="dr-p${R(1)}">Checking for an account that already uses this ${/@/.test(S.contact) ? "email" : "number"}.</p>
       <div class="dr-look">${[["Skilido accounts", "Parents, teachers and staff"], ["Partner schools", "Children on school records"]].map(([t, s], i) => `<div class="dr-lk${R(2 + i)}" id="dr-lk${i}"><span class="dr-st"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="mg"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.6 14.6l4.4 4.4"/></g><path class="ck" d="M6 12.5l4 4L18 8" pathLength="1"/><path class="xm" d="M8 8l8 8M16 8l-8 8" pathLength="1"/><path class="ds" d="M7 12h10" pathLength="1"/></svg></span><div class="t"><b>${t}</b><small id="dr-lks${i}">${s}</small></div></div>`).join("")}</div></div>`,
-      async init(el) { const f = S.found; await wait(900); if (!el.isConnected) return; $("#dr-lk0", el).classList.add(f.length ? "done" : "none"); $("#dr-lks0", el).textContent = f.length ? f.map((x) => x.label).join(" · ") : "No account yet with this " + (/@/.test(S.contact) ? "email" : "number");
-        await wait(700); if (!el.isConnected) return; $("#dr-lk1", el).classList.add(f.length ? "skip" : "done"); $("#dr-lks1", el).textContent = f.length ? "Not needed" : "Ready to connect your child"; await wait(750); if (el.isConnected) go(f.length ? "found" : "child", { replace: true }); } }),
+      async init(el) { const f = S.found; await wait(1200); if (!el.isConnected) return; $("#dr-lk0", el).classList.add(f.length ? "done" : "none"); $("#dr-lks0", el).textContent = f.length ? f.map((x) => x.label).join(" · ") : "No account yet with this " + (/@/.test(S.contact) ? "email" : "number");
+        await wait(f.length ? 1100 : 1500); if (!el.isConnected) return; $("#dr-lk1", el).classList.add(f.length ? "skip" : "done"); $("#dr-lks1", el).textContent = f.length ? "Not needed" : "Ready to connect your child"; await wait(1300); if (el.isConnected) go(f.length ? "found" : "child", { replace: true }); } }),
     found: () => ({ step: 3, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">We found you</h2><p class="dr-p${R(1)}">This ${/@/.test(S.contact) ? "email" : "number"} has a Skilido account. Confirm it's yours and it opens from one sign-in.</p>
       <div class="dr-look">${S.found.map((x, i) => `<div class="dr-lk done${R(2 + i)}"><span class="dr-sys ${x.role}">${{ parent: "Parent", teacher: "Teacher", admin: "Admin" }[x.role] || "Account"}</span><div class="t"><b>${esc(x.label)}</b><small>${esc(x.name)}</small></div></div>`).join("")}</div></div>
       <div class="dr-ft"><button class="dr-btn" data-a="existPin">Yes, this is mine</button><button class="dr-btn ghost" data-a="notMine">This isn't mine</button></div>` }),
@@ -154,7 +154,8 @@
     const kid = S.child ? S.child.first : S.direct ? S.direct.name : null;
     return complete(r.b, keep, [`${/@/.test(S.contact) ? "Email" : "Mobile number"} verified`, ...(kid ? [`${kid} connected, consent recorded`] : ["Teacher account created"]), `PIN set${keep ? " · stays signed in here" : ""}`, ...(kid ? [`${kid} opens Student mode with their own PIN`] : [])]);
   }
-  function complete(b, keep, rows) {
+  async function complete(b, keep, rows) {
+    if (S.hold) await S.hold;   // the "keep me signed in" animation finishes first
     saveToken(b.token, keep); ls.set(BACK, null, true);
     if (keep && b.me.role !== "student") ls.set(WHO, { contact: S.contact, name: b.me.name, role: b.me.role }); else ls.set(WHO, null);
     S.done = { first: b.me.name.replace(/^(Ms\.|Mr\.|Dr\.)\s*/, "").split(" ")[0], sub: b.me.role === "parent" ? "You and your children can both use this device now." : "Everything you have access to opens from here.", rows, start: b.me.role === "parent" ? "#/p/home" : b.created || S.mode ? "#/p/learn" : "#/p/home" };
@@ -194,7 +195,8 @@
     teacherGo: () => { S.teacher = { school: $("#dr-ts", host).value.trim(), goal: $("#dr-tg", host).value }; S.mode = "teacher"; S.child = null; S.direct = null; go("setpin"); },
     lookAround: async () => { const r = await api("/class/names", { code: "SKLDEM" }); const a = r.ok && r.b.students.find((k) => k.first === "Aarav"); if (!a) return toast("The sample isn't available right now."); const s = await api("/student/pin", { classCode: "SKLDEM", ref: a.ref, pin: a.hint }); if (!s.ok) return toast(s.b.message || "Please try again."); saveToken(s.b.token, false); H.enter("#/p/home"); },
     keep: async (b) => { const keep = b.dataset.v === "1", bio = $("#dr-bio", host); $$(".dr-ft .dr-btn", host).forEach((x) => (x.disabled = true)); bio.classList.add("run"); $("#dr-bst", host).textContent = keep ? (bio.classList.contains("ph") ? "Remembering this phone…" : "Remembering this laptop…") : "Finishing…";
-      const p = S.mode ? finishRegister(keep) : finishAuth(keep); await wait(RM ? 300 : 1500); bio.classList.remove("run"); bio.classList.add("yes"); await p; },
+      S.hold = (async () => { await wait(RM ? 300 : 1600); bio.classList.remove("run"); bio.classList.add("yes"); const st = $("#dr-bst", host); if (st) st.textContent = keep ? "Done. This device is remembered." : "Done."; await wait(RM ? 200 : 1300); })();
+      await (S.mode ? finishRegister(keep) : finishAuth(keep)); S.hold = null; },
     enter: () => { const s = S.done && S.done.start; H.enter(s || "#/p/home"); },
     notYou: () => { ls.set(WHO, null); ls.set(BACK, null, true); reset(); go("welcome", { clear: true, back: true }); },
     fillClass: () => { const i = $("#dr-scc", host); i.value = "SKLDEM"; i.dispatchEvent(new Event("input")); },
@@ -205,11 +207,11 @@
   async function padDone() {
     const v = S.buf, m = S.pad;
     if (m === "set1") { if (/^(\d)\1+$/.test(v) || "01234567890".includes(v) || "9876543210".includes(v)) return wrong("Too easy to guess. Try another."); S.pin1 = v; S.pad = "set2"; S.buf = ""; dots(); $("#dr-ph", host).textContent = "Type it once more"; $("#dr-pp", host).textContent = "Just to be sure."; return; }
-    if (m === "set2") { if (v !== S.pin1) { S.pad = "set1"; $("#dr-ph", host).textContent = "Make a 6-digit PIN"; $("#dr-pp", host).textContent = "Those two didn't match. Start again."; return wrong(""); } S.pin = v; okDots(); await wait(RM ? 200 : 1000); return go("bio"); }
+    if (m === "set2") { if (v !== S.pin1) { S.pad = "set1"; $("#dr-ph", host).textContent = "Make a 6-digit PIN"; $("#dr-pp", host).textContent = "Those two didn't match. Start again."; return wrong(""); } S.pin = v; okDots(); await wait(RM ? 200 : 1400); return go("bio"); }
     S.busy = true;
-    if (m === "exist") { const r = await api("/auth/pin", { contact: S.contact, pin: v, keep: false }); S.busy = false; if (!r.ok) return wrong(r.b.message || "That's not it. Try again."); S.pin = v; S.token = r.b.token; S.mode = ""; okDots(); await wait(RM ? 200 : 1000); return go("bio"); }
-    if (m === "unlock") { const w = S.unlockWho, r = await api("/auth/pin", { contact: w.contact, pin: v, keep: !!ls.get(WHO) }); S.busy = false; if (!r.ok) return wrong(r.b.message || "That's not it. Try again."); okDots(); saveToken(r.b.token, !!ls.get(WHO)); ls.set(BACK, null, true); await wait(RM ? 200 : 950); return H.enter("#/p/home"); }
-    if (m === "kid") { const r = await api("/student/pin", { classCode: S.cls.code, ref: S.stu.ref, pin: v }); S.busy = false; if (!r.ok) return wrong(r.b.message || "Not quite. Try again."); okDots(); saveToken(r.b.token, false); await wait(380); return H.enter("#/p/home"); }
+    if (m === "exist") { const r = await api("/auth/pin", { contact: S.contact, pin: v, keep: false }); S.busy = false; if (!r.ok) return wrong(r.b.message || "That's not it. Try again."); S.pin = v; S.token = r.b.token; S.mode = ""; okDots(); await wait(RM ? 200 : 1400); return go("bio"); }
+    if (m === "unlock") { const w = S.unlockWho, r = await api("/auth/pin", { contact: w.contact, pin: v, keep: !!ls.get(WHO) }); S.busy = false; if (!r.ok) return wrong(r.b.message || "That's not it. Try again."); okDots(); saveToken(r.b.token, !!ls.get(WHO)); ls.set(BACK, null, true); await wait(RM ? 200 : 1400); return H.enter("#/p/home"); }
+    if (m === "kid") { const r = await api("/student/pin", { classCode: S.cls.code, ref: S.stu.ref, pin: v }); S.busy = false; if (!r.ok) return wrong(r.b.message || "Not quite. Try again."); okDots(); saveToken(r.b.token, false); await wait(900); return H.enter("#/p/home"); }
     S.busy = false;
   }
 
@@ -232,7 +234,7 @@
         resolve(v);
       };
       const press = async (k) => { if (busy) return; if (k === "del") { buf = buf.slice(0, -1); return draw(); } if (buf.length >= len) return; buf += k; draw(); hn.classList.remove("bad");
-        if (buf.length === len) { busy = true; const r = await submit(buf); busy = false; if (r && r.ok) { $(".dr-dots", d).classList.add("ok"); buzz(18); await wait(RM ? 200 : 1000); return close(r); } const dd = $(".dr-dots", d); dd.classList.remove("shake", "bad"); void dd.offsetWidth; dd.classList.add("shake", "bad"); buzz([40, 50, 40]); setTimeout(() => dd.classList.remove("bad"), 780); hn.textContent = (r && r.message) || "That's not it. Try again."; hn.classList.add("bad"); setTimeout(() => { buf = ""; draw(); }, 760); } };
+        if (buf.length === len) { busy = true; const r = await submit(buf); busy = false; if (r && r.ok) { $(".dr-dots", d).classList.add("ok"); buzz(18); await wait(RM ? 200 : 1400); return close(r); } const dd = $(".dr-dots", d); dd.classList.remove("shake", "bad"); void dd.offsetWidth; dd.classList.add("shake", "bad"); buzz([40, 50, 40]); setTimeout(() => dd.classList.remove("bad"), 780); hn.textContent = (r && r.message) || "That's not it. Try again."; hn.classList.add("bad"); setTimeout(() => { buf = ""; draw(); }, 760); } };
       const kb = (e) => {
         if (/^\d$/.test(e.key)) press(e.key);
         else if (e.key === "Backspace") press("del");
