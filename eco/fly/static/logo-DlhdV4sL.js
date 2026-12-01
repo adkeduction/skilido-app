@@ -1,0 +1,1 @@
+import{j as a,I as e}from"./index-vowhaiuX.js";function o({light:t=!1,className:s="h-8"}){return a.jsx(e,{src:`/eco/fly/assets/brand/fly-consent-${t?"light":"dark"}.webp`,alt:"FLY",width:1230,height:339,className:`w-auto ${s}`,priority:!0})}export{o as L};

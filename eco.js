@@ -1,17 +1,13 @@
 /* Skilido One · ecosystems in place.
- * Tapping FLY, FLY Bazaar, Icons Club or Spotlight shows that ORIGINAL app (copied from GitHub into ecosystems/, built from its
- * own source) right inside Skilido One: no redirect, no second sign-in, nothing added to Skilido's own design.
+ * Tapping FLY, FLY Bazaar, Icons Club or Spotlight shows that ORIGINAL app (copied from GitHub, built from its own source into
+ * eco/ in this site) right inside Skilido One: no redirect, no second sign-in, nothing added to Skilido's own design.
  * Laptop: under the Skilido header; the main tabs switch worlds.
  * Phone: under Skilido's top bar and world tabs (For you · Learn · Club · Bazaar); the world's own bottom tabs replace Skilido's dock.
  * Each world loads once and stays alive, so going back and forth keeps its state.
  */
 (() => {
-  const host = location.hostname || "localhost", proto = location.protocol === "https:" ? "https:" : "http:";
-  // Live site: on only once the hosted worlds are set in index.html (window.SK_ECO_ORIGINS = { fly, club, spotlight }).
-  // Until then nothing changes: FLY, Bazaar, Club and Spotlight keep opening their own sites as before.
-  if (!/^(localhost|127\.0\.0\.1)$/.test(host) && !(window.SK_ECO_ORIGINS && window.SK_ECO_ORIGINS.fly && window.SK_ECO_ORIGINS.club)) return;
-  const base = +location.port || 4321;   // locally the worlds sit on the next three ports (ecosystems/serve.mjs)
-  const O = Object.assign({ fly: `${proto}//${host}:${base + 1}`, club: `${proto}//${host}:${base + 2}`, spotlight: `${proto}//${host}:${base + 3}` }, window.SK_ECO_ORIGINS || {});
+  // the worlds are built into this site (ecosystems/build.mjs -> eco/fly, eco/club, eco/spotlight)
+  const O = Object.assign({ fly: "eco/fly", club: "eco/club", spotlight: "eco/spotlight" }, window.SK_ECO_ORIGINS || {});
   const FLY_ROLE = { student: "student", parent: "guardian", teacher: "teacher", admin: "coordinator" };
   const W = {
     fly: { name: "FLY", c: "#F04E23", d: "#9A2A0C", origin: () => O.fly, path: (u) => ({ student: "/app", guardian: "/parent", teacher: "/teach", coordinator: "/school" })[FLY_ROLE[u.role] || "student"] },
@@ -24,7 +20,7 @@
   let user = { role: "parent", name: "" }, allowed = ORDER.slice(), cur = null, el = null, frames = {}, hooks = {};
 
   function src(k) {
-    const u = new URL(W[k].path(user), W[k].origin());
+    const u = new URL(W[k].origin().replace(/\/$/, "") + W[k].path(user), location.href);
     if (k === "fly" || k === "bazaar") { u.searchParams.set("sk", FLY_ROLE[user.role] || "student"); if (user.name) u.searchParams.set("skn", user.name); }
     if (k === "club") u.searchParams.set("mock", user.role === "teacher" ? "teacher" : "parent");
     return u.href;

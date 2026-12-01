@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>/* Skilido One: the app lives in /eco/fly/; trim it off the address so the app sees its usual paths */(function(){var b="/eco/fly",p=location.pathname;if(p===b||p.indexOf(b+"/")===0)history.replaceState(history.state,"",(p.slice(b.length)||"/")+location.search+location.hash)})();</script>
+    <script type="module" crossorigin src="/eco/fly/static/polyfills-CL_3wfOn.js"></script>
+
+    <!-- older phones: missing helpers and old-browser styles (must run before any stylesheet) -->
+    <script src="/eco/fly/old-browsers.js"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1D1B4B" />
+    <meta name="description" content="Learn in school. Build on FLY. A safe place where kids run real companies." />
+    <!-- pilot: keep everything out of search engines -->
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="/eco/fly/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/eco/fly/pwa/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="FLY" />
+    <link rel="icon" href="/eco/fly/assets/brand/fly-app-icon.svg" />
+    <title>FLY</title>
+    <script>
+      /* Skilido One: the person signed in to Skilido One arrives as ?sk=<role>&skn=<name>, so FLY opens without a second login. */
+      (function () { try { var q = new URLSearchParams(location.search), r = q.get("sk"); if (!r) return;
+        var ok = { student: 1, guardian: 1, teacher: 1, coordinator: 1, mentor: 1, ops: 1 }; if (!ok[r]) return;
+        document.cookie = "fly_demo_who=" + encodeURIComponent(JSON.stringify({ role: r, name: q.get("skn") || undefined })) + "; path=/; SameSite=Lax";
+        q.delete("sk"); q.delete("skn"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+      } catch (e) {} })();
+    </script>
+    <script type="module" crossorigin src="/eco/fly/static/index-vowhaiuX.js"></script>
+    <link rel="stylesheet" crossorigin href="/eco/fly/static/index-AKx9_P2t.css">
+  </head>
+  <body class="min-h-dvh antialiased">
+    <div id="root"></div>
+    <script nomodule src="/eco/fly/too-old.js"></script>
+  </body>
+</html>

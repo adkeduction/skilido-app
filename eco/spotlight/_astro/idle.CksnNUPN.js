@@ -1,0 +1,1 @@
+function c(e,n=1800){const t=window.requestIdleCallback,o=()=>t?t(e,{timeout:n}):setTimeout(e,120);document.readyState==="complete"?o():addEventListener("load",o,{once:!0})}const s=()=>document.documentElement.classList.contains("motion-ok"),a=()=>matchMedia("(hover: hover) and (pointer: fine)").matches;export{a as f,s as m,c as w};

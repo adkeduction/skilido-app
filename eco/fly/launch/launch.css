@@ -1,0 +1,87 @@
+@font-face{font-family:"Fredoka";src:url(assets/fonts/fredoka-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:block}
+:root{
+  --bg:#fbfaf6;
+  --navy:#0d2463;
+  --ink-soft:#56607e;
+  --orange:#ff8a00;
+  --amber:#ffc21a;
+  --line:rgba(13,36,99,.09);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:var(--navy);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;isolation:isolate}
+#stage>.layer{grid-area:1/1}
+
+/* backdrop */
+.dots{position:absolute;inset:0;z-index:-2;
+  background-image:radial-gradient(circle,rgba(19,48,127,.10) 1.1px,transparent 1.5px);
+  background-size:30px 30px;
+  -webkit-mask-image:radial-gradient(ellipse 58% 52% at 50% 50%,#000 0%,transparent 78%);
+          mask-image:radial-gradient(ellipse 58% 52% at 50% 50%,#000 0%,transparent 78%)}
+.glow{position:absolute;left:50%;top:50%;width:130vmax;height:130vmax;margin:-65vmax 0 0 -65vmax;z-index:-1;pointer-events:none;opacity:0;
+  background:radial-gradient(circle,rgba(255,170,30,.42) 0%,rgba(255,186,58,.16) 24%,rgba(255,200,80,0) 50%)}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.veil{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20}
+
+/* logos built from layered, clipped copies of the artwork so each part can move on its own */
+.logo{position:relative;pointer-events:none}
+.sk{width:min(58vw,98vh);aspect-ratio:2000/596}
+.fly{width:min(86vw,150vh);aspect-ratio:2000/667}
+.p{position:absolute;inset:0;opacity:0;will-change:transform,opacity,filter}
+.p img{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* countdown */
+.cd{position:relative;width:min(54vh,62vw);aspect-ratio:1;display:grid;place-items:center;pointer-events:none}
+.cd>*{grid-area:1/1}
+.ring{position:absolute;inset:0;width:100%;height:100%;opacity:0;overflow:visible}
+.ring .track{fill:none;stroke:var(--line);stroke-width:1.6}
+.ring .prog{fill:none;stroke:url(#wingGrad);stroke-width:2.4;stroke-linecap:round}
+.ring .ticks line{stroke:rgba(13,36,99,.18);stroke-width:.7;stroke-linecap:round}
+.num{font-weight:600;font-size:min(30vh,34vw);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;opacity:0;will-change:transform,opacity,filter;
+  background:linear-gradient(180deg,#183a92 0%,#0b1f5a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;padding:.06em .1em}
+.cd-label{position:absolute;bottom:21%;font-size:min(2.6vh,3vw);font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:var(--ink-soft);opacity:0;padding-left:.32em}
+
+/* after-reveal line */
+.go{position:absolute;left:0;right:0;top:calc(50% + min(86vw,150vh)/2000*667*.5 + 2vh);display:flex;flex-direction:column;align-items:center;gap:1.1vh;opacity:0;pointer-events:none}
+.go span{font-size:min(2.8vh,3.4vw);font-weight:500;letter-spacing:.06em;color:var(--ink-soft)}
+.go i{display:block;height:3px;width:min(16vw,26vh);border-radius:3px;background:var(--line);overflow:hidden}
+.go i b{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--amber),var(--orange));border-radius:3px}
+
+/* presented by */
+.byline{position:absolute;left:0;right:0;bottom:5.5vh;display:flex;justify-content:center;align-items:center;gap:1.1vh;opacity:0;pointer-events:none;white-space:nowrap}
+.byline span{font-size:min(1.7vh,2.4vw);font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:var(--ink-soft)}
+.byline img{height:min(3.4vh,4.4vw);width:auto;display:block}
+
+/* idle hint */
+.hint{position:absolute;left:0;right:0;bottom:12vh;display:flex;justify-content:center;align-items:center;gap:.7em;font-size:min(2.3vh,3.4vw);font-weight:500;color:var(--ink-soft);opacity:0;white-space:nowrap;pointer-events:none}
+.hint kbd{font:inherit;font-weight:600;color:var(--navy);padding:.32em .7em;border-radius:.6em;background:#fff;border:1px solid rgba(13,36,99,.14);box-shadow:0 1px 0 rgba(13,36,99,.12),0 6px 18px -10px rgba(13,36,99,.35)}
+.hint.breathe kbd{animation:press 2.4s cubic-bezier(.45,0,.55,1) infinite}
+.hint.breathe kbd+em+kbd{animation-delay:.18s}
+.hint em{font-style:normal}
+@keyframes press{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(2px)}}
+
+/* controls */
+.chrome{position:absolute;top:2.6vh;right:2.4vw;display:flex;gap:10px;z-index:10;transition:opacity .4s cubic-bezier(.23,1,.32,1)}
+.btn{appearance:none;border:1px solid rgba(13,36,99,.12);background:rgba(255,255,255,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:var(--navy);font:500 15px/1 Fredoka,system-ui,sans-serif;letter-spacing:.01em;height:44px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+  box-shadow:0 1px 0 rgba(13,36,99,.06),0 10px 30px -18px rgba(13,36,99,.45);transition:transform .16s cubic-bezier(.23,1,.32,1),background-color .2s,border-color .2s}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.btn:hover{background:#fff;border-color:rgba(13,36,99,.22)}}
+.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media (hover:hover) and (pointer:fine){.btn.primary:hover{background:#13307f;border-color:#13307f}}
+.btn .off{display:none}.btn[aria-pressed="false"] .on{display:none}.btn[aria-pressed="false"] .off{display:inline}
+.keys{position:absolute;left:2.4vw;bottom:2.6vh;font-size:13px;color:rgba(86,96,126,.75);z-index:10;transition:opacity .4s}
+.keys b{font-weight:600;color:var(--ink-soft)}
+
+body.running .chrome,body.running .keys,body.presenting .chrome,body.presenting .keys,body.render .chrome,body.render .keys{opacity:0;pointer-events:none}
+body.presenting.idle-cursor,body.presenting.idle-cursor *{cursor:none}
+body.presenting.running .chrome{display:none}
+body.render .go i{display:none}
+
+@media (max-width:640px){
+  .btn .label{display:none}.btn{padding:0 13px}
+  .keys{display:none}
+}

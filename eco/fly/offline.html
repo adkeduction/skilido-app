@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1D1B4B"><title>FLY</title>
+<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f4f0ff;color:#1d1b4b;font:18px/1.6 system-ui;text-align:center}main{max-width:28rem;padding:2rem}h1{line-height:1.15}a{display:inline-block;background:#1d1b4b;color:white;border-radius:14px;padding:12px 25px;text-decoration:none;font-weight:700}a:focus-visible{outline:3px solid #7a4fc4;outline-offset:4px}#status{font-size:15px;color:#71678e;min-height:1.6em}</style>
+<main><h1 id="heading">FLY couldn’t connect</h1><p id="message">Check your connection and try again. Your saved work stays safe.</p><a id="retry" href="">Try again</a><p id="status" role="status" aria-live="polite"></p></main>
+<script>
+(()=>{
+ const retry=document.getElementById('retry'),heading=document.getElementById('heading'),message=document.getElementById('message'),status=document.getElementById('status');
+ const key='fly-offline-recovery',path=location.pathname+location.search+location.hash;let busy=false;
+ retry.href=location.href;
+ function labels(){const offline=navigator.onLine===false;heading.textContent=offline?'You’re offline':'FLY couldn’t connect';message.textContent=offline?'Connect to the internet to open FLY. Your saved work stays safe.':'The connection was interrupted. Try again to return to this page.';}
+ function autoAllowed(){try{const v=JSON.parse(sessionStorage.getItem(key)||'null');if(v&&v.path===path&&v.count>=2)return false;sessionStorage.setItem(key,JSON.stringify({path,count:v&&v.path===path?v.count+1:1}));}catch{return false;}return true;}
+ async function reconnect(manual){labels();if(busy||navigator.onLine===false)return;if(!manual&&!autoAllowed())return;busy=true;status.textContent='Checking the connection…';retry.setAttribute('aria-disabled','true');
+  try{const response=await fetch('/index.html?fly-reconnect='+Date.now(),{cache:'no-store',credentials:'same-origin'});const html=await response.text();if(response.ok&&html.includes('id="root"')){status.textContent='Connected. Opening FLY…';location.reload();return;}status.textContent='FLY is temporarily unavailable. Please try again shortly.';}catch{status.textContent='Still unable to connect. Please try again.';}finally{busy=false;retry.removeAttribute('aria-disabled');}
+ }
+ retry.addEventListener('click',event=>{event.preventDefault();if(navigator.onLine===false){labels();status.textContent='Reconnect to the internet, then try again.';}else void reconnect(true);});
+ window.addEventListener('online',()=>void reconnect(false));window.addEventListener('offline',labels);labels();if(navigator.onLine!==false)setTimeout(()=>void reconnect(false),1000);
+})();
+</script></html>

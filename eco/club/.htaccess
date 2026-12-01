@@ -1,0 +1,10 @@
+# Skilido One: club runs from /eco/club/ (built by ecosystems/build.mjs)
+Options -Indexes
+RewriteEngine On
+RewriteBase /eco/club/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /eco/club/index.html [L]
+<FilesMatch "\.html$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>

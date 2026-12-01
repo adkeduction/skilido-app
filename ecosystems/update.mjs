@@ -39,12 +39,18 @@ const PATCH = {
     const soft = (file, pairs) => { const p = path.join(dir, file); if (!existsSync(p)) return; let t = readFileSync(p, "utf8"); for (const [a, b] of pairs) t = t.replace(a, b); writeFileSync(p, t); };
     soft("components/fly/grown-up-login.tsx", [['"Any password works on the demo"', '"Any password works here"'], ["🧪 <b>Demo server.</b> Tap an email, type any password.", "<b>Quick sign-in.</b> Tap an email, type any password."]]);
     soft("components/fly/teacher-pin-login.tsx", [["🧪 <b>Demo.</b>", "<b>Tip.</b>"]]);
+    edit(path.join(dir, "vite.config.ts"), [
+      ['import tailwindcss from "@tailwindcss/vite";', 'import tailwindcss from "@tailwindcss/vite";\nimport subpath from "../subpath.mjs";   // Skilido One: runs from /eco/fly/'],
+      ["plugins: [react(), tailwindcss(),", "plugins: [react(), tailwindcss(), subpath(r(\".\")),"],
+    ]);
     soft("app/(public)/login/actions.ts", [["That email is not one of the demo accounts. Use one from the list below.", "That email is not on the list. Use one from the list below."]]);
   },
   club(dir) {
     writeFileSync(path.join(dir, ".env.showcase"), "# Skilido One showcase build: no live backend. This placeholder never resolves; src/dev/mock.ts answers every call in the browser.\nVITE_SUPABASE_URL=https://skilidoshowcase0000000.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_showcase\n");
     edit(path.join(dir, "vite.config.ts"), [
+      ['import { fileURLToPath } from "node:url";', 'import { fileURLToPath } from "node:url";\nimport subpath from "../subpath.mjs";   // Skilido One: runs from /eco/club/'],
       ["export default defineConfig({", "export default defineConfig(({ mode }) => ({"],
+      ["plugins: [react(), tailwindcss(), {", "plugins: [react(), tailwindcss(), subpath(fileURLToPath(new URL(\".\", import.meta.url))), {"],
       ["  }],\n  resolve:", `  }, {
     // Skilido One copy: the showcase build carries the same preview data, imported first so it is in place before the Supabase client starts
     name: "ic-showcase", apply: () => mode === "showcase",
@@ -56,6 +62,17 @@ const PATCH = {
     edit(path.join(dir, "src/dev/mock.ts"), [['const role = sessionStorage.getItem("ic-mock");', 'const role = sessionStorage.getItem("ic-mock") ?? (import.meta.env.MODE === "showcase" ? "parent" : null); // Skilido One copy: a parent by default']]);
   },
 };
+
+/* Spotlight comes from a zip, so it is patched where it is: sub-folder base, and the form answers in the browser (no live submission) */
+export function patchSpotlight(dir = path.join(HERE, "spotlight")) {
+  const cfg = path.join(dir, "astro.config.mjs"); let c = readFileSync(cfg, "utf8");
+  if (!c.includes("base: '/eco/spotlight'")) writeFileSync(cfg, c.replace("output: 'static',", "output: 'static',\n  base: '/eco/spotlight',   // Skilido One: runs from /eco/spotlight/"));
+  const lt = path.join(dir, "src/scripts/leads.ts"); let l = readFileSync(lt, "utf8");
+  const a = "const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });";
+  if (l.includes(a)) writeFileSync(lt, l.replace(a, "const res = new Response(JSON.stringify({ ok: true }), { status: 200 }); void ENDPOINT; void data;   // Skilido One showcase: no live submission"));
+  for (const f of ["src/layouts/Base.astro"]) { const p = path.join(dir, f); writeFileSync(p, readFileSync(p, "utf8").replace(/(["'])\/(og\/|icon-512\.png|favicon|apple-touch-icon|site\.webmanifest)/g, "$1/eco/spotlight/$2")); }
+}
+if (process.argv.includes("spotlight")) { patchSpotlight(); console.log("✓ spotlight patched"); process.exit(0); }
 
 const want = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SRC);
 for (const k of want) {

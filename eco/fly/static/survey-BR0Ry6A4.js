@@ -1,0 +1,3 @@
+function m(o){var c;const n=o.options.length,a=Array.from({length:n},(t,s)=>{var e,r;return o.groups.reduce((i,g)=>{var u;return i+(((u=g.counts)==null?void 0:u[s])??0)},0)+(((r=(e=o.link)==null?void 0:e.counts)==null?void 0:r[s])??0)}),l=o.groups.reduce((t,s)=>t+s.total,0),p=(((c=o.link)==null?void 0:c.counts)??[]).reduce((t,s)=>t+s,0);return{counts:a,fromGroups:l,fromLink:p}}const h=o=>`Please answer my quick FLY survey 🙏
+“${o}”`,f=(o,n)=>`https://wa.me/?text=${encodeURIComponent(`${h(o)}
+${n}`)}`,y={class:"Class group",school:"School group",city:"City group",national:"All of FLY"};export{y as G,m as c,h as s,f as w};

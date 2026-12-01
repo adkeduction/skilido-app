@@ -1,0 +1,1 @@
+import{r as s}from"./index-vowhaiuX.js";let n={};const r=new Set;function u(t){n={...n,...t},r.forEach(e=>e())}function a(t){return s.useSyncExternalStore(e=>(r.add(e),()=>{r.delete(e)}),()=>t?n[t]??0:0,()=>0)}export{u as s,a as u};

@@ -233,19 +233,21 @@ export async function createApp(opts = {}) {
   }
 
   /* ---------- static files ---------- */
-  const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
-  // the in-place ecosystems (eco.js): FLY + Bazaar, Icons Club and Spotlight copies served by ecosystems/serve.mjs
-  const ECO_FRAMES = (process.env.ECO_FRAMES || [4322, 4323, 4324].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`]).join(" "));
+  const TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".ico": "image/x-icon", ".avif": "image/avif", ".woff": "font/woff", ".ttf": "font/ttf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg", ".pdf": "application/pdf", ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
+  const ECO_FRAMES = "'self'";   // FLY, Club and Spotlight are built into this site under /eco/
   const CSP = `default-src 'self'; img-src 'self' data: https://skilido.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com ${ECO_FRAMES}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`;
   const mem = new Map();
   async function file(req, res, url) {
     let rel = decodeURIComponent(url.pathname); if (rel === "/") rel = "/index.html";
+    // /eco/<app>/: the built FLY, Club and Spotlight copies, served like Hostinger does (eco/*/.htaccess): folders open index.html, app pages open the app
+    const eco = /^\/eco\/(fly|club|spotlight)(\/|$)/.exec(rel);
+    if (eco) { if (rel.endsWith("/")) rel += "index.html"; else if (!path.extname(rel)) { try { await stat(path.join(ROOT, rel, "index.html")); rel += "/index.html"; } catch { rel = `/eco/${eco[1]}/index.html`; } } }
     const abs = path.join(ROOT, rel), ext = path.extname(abs);
     if (!abs.startsWith(ROOT + path.sep) || !TYPES[ext] || /(^|\/)\.|^\/(staging|concept)\//.test(rel)) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
     try {
       const st = await stat(abs), tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
       const h = { "content-type": TYPES[ext], etag: tag, "cache-control": ext === ".html" ? "no-cache" : url.search ? "public, max-age=31536000, immutable" : "public, max-age=3600", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
-      if (ext === ".html") h["content-security-policy"] = CSP;
+      if (ext === ".html" && !eco) h["content-security-policy"] = CSP;   // the copies keep their own rules, as on Hostinger
       if (req.headers["if-none-match"] === tag) { res.writeHead(304, h); return res.end(); }
       let buf = await readFile(abs);
       if (/\.(html|js|css|svg|json)$/.test(ext) && /gzip/.test(req.headers["accept-encoding"] || "")) { let z = mem.get(abs); if (!z || z.tag !== tag) { z = { tag, buf: gzipSync(buf) }; mem.set(abs, z); } buf = z.buf; h["content-encoding"] = "gzip"; h.vary = "Accept-Encoding"; }

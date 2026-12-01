@@ -1,0 +1,1 @@
+import{m as t}from"./idle.CksnNUPN.js";const r=document.querySelectorAll("[data-reveal]");if(!t()||!("IntersectionObserver"in window))r.forEach(e=>e.classList.add("is-in"));else{const e=new IntersectionObserver(s=>{for(const o of s)o.isIntersecting&&(o.target.classList.add("is-in"),e.unobserve(o.target))},{rootMargin:"0px 0px -12% 0px",threshold:.15});r.forEach(s=>e.observe(s))}

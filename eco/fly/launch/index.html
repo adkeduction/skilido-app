@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbfaf6">
+<title>FLY Launch</title>
+<link rel="preload" href="assets/skilido.webp" as="image">
+<link rel="preload" href="assets/fly.webp" as="image">
+<link rel="preload" href="assets/fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="launch.css">
+</head>
+<body>
+<div id="stage" aria-live="polite">
+  <div class="dots"></div>
+  <div class="glow" id="glow"></div>
+
+  <!-- Skilido -->
+  <div class="layer logo sk" id="sk" role="img" aria-label="Skilido">
+    <div class="p" data-k="S"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(0 0,21% 0,21% 100%,0 100%)"></div>
+    <div class="p" data-k="K" style="transform-origin:24% 96%"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(21% 0,23.7% 0,23.7% 25.4%,31.8% 25.4%,31.8% 0,46.5% 0,46.5% 26.5%,40.2% 28.5%,40.2% 100%,21% 100%)"></div>
+    <div class="p" data-k="sun" style="transform-origin:27.6% 12.3%"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(23.7% 0,31.8% 0,31.8% 25.4%,23.7% 25.4%)"></div>
+    <div class="p" data-k="i1"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(40.2% 28.5%,46.5% 26.5%,46.5% 100%,40.2% 100%)"></div>
+    <div class="p" data-k="l"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(46.5% 0,53.8% 0,53.8% 100%,46.5% 100%)"></div>
+    <div class="p" data-k="i2"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(53.8% 0,61% 0,61% 100%,53.8% 100%)"></div>
+    <div class="p" data-k="d"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(61% 0,81.2% 0,81.2% 100%,61% 100%)"></div>
+    <div class="p" data-k="o" style="transform-origin:91% 69%"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(evenodd,81.2% 0,100% 0,100% 100%,81.2% 100%,81.2% 0,87.1% 60.5%,94.1% 60.5%,94.1% 84.5%,87.1% 84.5%,87.1% 60.5%)"></div>
+    <div class="p" data-k="plane" style="transform-origin:90.5% 72%"><img alt="" src="assets/skilido.webp" style="clip-path:polygon(87.1% 60.5%,94.1% 60.5%,94.1% 84.5%,87.1% 84.5%)"></div>
+  </div>
+
+  <!-- Countdown -->
+  <div class="layer cd" id="cd">
+    <svg class="ring" id="ring" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffd21a"/><stop offset="1" stop-color="#ff7a00"/>
+        </linearGradient>
+      </defs>
+      <g class="ticks" id="ticks"></g>
+      <circle class="track" cx="50" cy="50" r="46"/>
+      <circle class="prog" id="prog" cx="50" cy="50" r="46" transform="rotate(-90 50 50)" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+    </svg>
+    <div class="num" id="numA"></div>
+    <div class="num" id="numB"></div>
+    <div class="cd-label" id="cdLabel">FLY lifts off in</div>
+  </div>
+
+  <!-- FLY -->
+  <div class="layer logo fly" id="fly" role="img" aria-label="FLY, Founders' Launchpad for Youth">
+    <div class="p" data-k="wing" style="transform-origin:40% 50%"><img alt="" src="assets/fly.webp" style="clip-path:polygon(20% 4.5%,48.25% 4.5%,48.25% 21%,46.5% 24.7%,44.75% 33%,44% 45%,43% 57%,42% 69%,20% 69%)"></div>
+    <div class="p" data-k="word" style="transform-origin:62% 45%"><img alt="" src="assets/fly.webp" style="clip-path:polygon(48.25% 4.5%,85% 4.5%,85% 69%,42% 69%,43% 57%,44% 45%,44.75% 33%,46.5% 24.7%,48.25% 21%)"></div>
+    <div class="p" data-k="tag"><img alt="" src="assets/fly.webp" style="clip-path:polygon(20.5% 70%,79.5% 70%,79.5% 88%,20.5% 88%)"></div>
+    <div class="p" data-k="lineL" style="transform-origin:20% 80%"><img alt="" src="assets/fly.webp" style="clip-path:polygon(13.5% 75%,20.2% 75%,20.2% 85%,13.5% 85%)"></div>
+    <div class="p" data-k="lineR" style="transform-origin:80% 80%"><img alt="" src="assets/fly.webp" style="clip-path:polygon(79.8% 75%,86.5% 75%,86.5% 85%,79.8% 85%)"></div>
+  </div>
+
+  <div class="go" id="go"><span id="goText">Opening fly.skilido.com</span><i><b id="goBar"></b></i></div>
+
+  <div class="byline" id="byline"><span>Presented by</span><img src="assets/skilido.webp" alt="Skilido"></div>
+
+  <div class="hint" id="hint"><span>Press</span><kbd>Enter</kbd><em>or</em><kbd>Space</kbd><span>to launch</span></div>
+
+  <canvas id="fx"></canvas>
+  <div class="veil" id="veil"></div>
+
+  <div class="chrome" id="chrome">
+    <button class="btn" id="soundBtn" type="button" aria-pressed="true" title="Sound (M)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="m16 9 5 6m0-6-5 6"/></svg>
+      <span class="label"><span class="on">Sound on</span><span class="off">Sound off</span></span>
+    </button>
+    <button class="btn primary" id="presentBtn" type="button" title="Presentation mode (P)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>
+      <span class="label">Presentation mode</span>
+    </button>
+  </div>
+  <div class="keys" id="keys"><b>Enter</b> launch · <b>P</b> present · <b>M</b> sound · <b>R</b> replay</div>
+</div>
+
+<script src="launch.js"></script>
+</body>
+</html>

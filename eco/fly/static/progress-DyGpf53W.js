@@ -1,0 +1,1 @@
+const r=e=>Number.isFinite(e)?Math.max(0,Math.min(100,e)):0,s=(e,t=81)=>{const n=2*Math.PI*t;return{percent:r(e),circumference:n,offset:n*(1-r(e)/100)}},c=e=>{const t=e.findIndex(n=>!n);return t===-1?e.length:t};export{s as p,c as s};
