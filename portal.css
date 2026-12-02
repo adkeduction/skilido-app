@@ -368,3 +368,9 @@ a.x-tile:hover, button.x-tile:hover { transform: translateY(-1px); } a.x-tile:ac
 .lnav-in.solo .ln-t, .lnav-in.solo .ln-demo { display: none; }
 .lnav-in.solo .ltabs { justify-self: center; margin: 0; }
 .pane > .subnav { justify-content: center; }
+
+/* parent <-> child switch in the header */
+.sw-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #FFD54A, #FFC21A); color: #2B1B00; font: 700 14px/1 "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; cursor: pointer; white-space: nowrap; box-shadow: 0 8px 18px -12px rgba(240, 170, 0, .9); transition: transform .16s cubic-bezier(.22, 1, .36, 1); }
+.sw-pill .ic { width: 16px; height: 16px; } .sw-pill.back { background: #12122B; color: #fff; box-shadow: none; }
+.sw-pill:active { transform: scale(.97); } .sw-pill:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+@media (max-width: 900px) { .sw-pill span { display: none; } .sw-pill { padding: 0 13px; } }

@@ -612,6 +612,7 @@
               </div>
             </div>
             <button class="ibtn" data-toast="3 updates: Confidence moved to Level 4, a 3L video is waiting for review, and LifeLab step 3 is done." aria-label="Notifications">${ic("bell")}<i class="dot"></i></button>
+            ${ME.learn && ME.smode ? `<button class="sw-pill back" id="sw-back" type="button">${ic("back")}<span>Back to parent</span></button>` : ME.learn && ME.role === "parent" && p.children.length ? `<button class="sw-pill" id="sw-kid" type="button">${ic("user")}<span>${esc((p.children[childIx] || p.children[0]).name.split(" ")[0])}'s login</span></button>` : ""}
             <div class="me">
               <button class="me-btn" id="me" aria-haspopup="menu" aria-expanded="false" aria-label="Account: ${esc(DEMO.full)}"><span class="av">${esc(DEMO.name[0] || "S")}</span><span class="me-n"><b>${esc(DEMO.name)}</b><small>${esc(ME.role === "teacher" ? "Teacher · Ayati Academy" : [DEMO.child, DEMO.grade].filter(Boolean).join(" · ") + (ME.smode ? " · Student mode" : ""))}</small></span>${ic("down", "ic me-c")}</button>
               <div class="me-menu" role="menu" hidden>
@@ -644,6 +645,10 @@
       links[next[event.key]]?.focus();
     });
     $("#signout").addEventListener("click", () => signOut());
+    /* one tap between the parent's account and the child's own login (the child's PIN opens it; leaving returns to the parent) */
+    const swk = $("#sw-kid"), swb = $("#sw-back");
+    if (swk) swk.addEventListener("click", async () => { const cur = p.children[childIx] || p.children[0]; try { const P = await loadPortal(); let F = P.family(); if (!F || !F.length) { await P.whoami(); F = P.family() || []; } const k = F.find((x) => x.id === cur.id) || F.find((x) => x.name === cur.name) || F[0]; if (!k) return toast("Connect your child first: Growth, then Family."); await P.studentMode(k.id); } catch { toast("We couldn't open the student login. Please try again."); } });
+    if (swb) swb.addEventListener("click", () => signOut());
     $$("[data-child]", m).forEach((k) => k.addEventListener("click", () => { childIx = +k.dataset.child; adopt(ME); const e = PP[kid().id]; if (e && e.state === "ready") useSkills(e.data); $(".shell").remove(); cur = { view: null }; render(true); toast(`Now viewing ${DEMO.childFull}.`); }));
     // search popover, available on every page
     const sb = $("#sbtn"), sp = $("#spop"), q = $("#q"), box = $("#results");
