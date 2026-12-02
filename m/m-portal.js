@@ -90,6 +90,7 @@
         return [
           stats([[pct + "%", "Training done"], [todo.length, "To hand in"], [ST.certificates.length, "Certificates"]]),
           next ? tiles([["play", "Continue: " + esc(next.title), esc(next.why), "lesson", 1, next.id]]) : blk("All caught up", "Every lesson in your training plan is complete."),
+          rows("My classroom", [["doc", "Review", ST.school && ST.school.toReview ? `${ST.school.toReview} waiting for you` : "Nothing waiting", mini(ST.school && ST.school.toReview ? "Mark" : "Open", "school", "review"), "school", "review", ST.school && ST.school.toReview ? "sun" : ""], ["users", "Classwork", "Assign work and track who has handed in", mini("Open", "school", "classwork"), "school", "classwork"], ["book", "Teach", "Lesson plans, digital books and resources", mini("Open", "school", "teach"), "school", "teach"]]),
           rows("Needs you " + badge("Skilido One", "gr"), needs, "Nothing needs you right now."),
           ws ? rows("Next workshop", [["cal", esc(ws.title), `${when(ws.startsAt)} · ${ws.minutes} min${ws.host ? " · " + esc(ws.host) : ""}`, wsBtn(ws), "ws", ws.id, ws.ph === "live" ? "live" : ""]]) : "",
         ].filter(Boolean);
@@ -291,6 +292,7 @@
 
   /* ---------- actions ---------- */
   const ACT = {
+    school(v) { if (window.SkilidoSchoolOpen) window.SkilidoSchoolOpen(v, { review: "Review", classwork: "Classwork", teach: "Teach" }[v] || ""); },
     tab(v) { if (tab === v) { $("#pb").scrollTo({ top: 0, behavior: RM() ? "auto" : "smooth" }); return; } tab = v; draw(false); },
     close() { closeSheet(); },
     notes() { notesSheet(); },

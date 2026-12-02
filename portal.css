@@ -353,3 +353,18 @@ a.x-tile:hover, button.x-tile:hover { transform: translateY(-1px); } a.x-tile:ac
 .pt-embed .x-cols.x-tight { margin-top: 18px; }
 .shell:has(.lp) .tabbar { display: none; }
 .shell #screen > .lp { max-width: 860px; margin: 0 auto; padding: 18px clamp(16px, 4vw, 32px) 40px; }
+
+/* sections inside a tab (teachers: Training / Assignments / Workshops / Resources / Certificates) */
+.subnav { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
+.subnav a { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 999px; background: #fff; color: #4B4B6B; font: 600 14.5px/1 "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; text-decoration: none; box-shadow: inset 0 0 0 1.5px #E7E6F2; transition: background .18s, color .18s; }
+.subnav a .ic { width: 16px; height: 16px; }
+.subnav a[aria-current="page"] { background: #12122B; color: #fff; box-shadow: none; }
+.subnav a:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+@media (hover: hover) { .subnav a:not([aria-current]):hover { box-shadow: inset 0 0 0 1.5px #B9B6D6; } }
+@media (max-width: 640px) { .subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding-inline: 4px; } .subnav a { flex: none; } }
+
+/* teachers: the product name already sits beside the logo, so the tab bar shows only the three tabs, centred */
+.lnav-in.solo { grid-template-columns: 1fr; grid-template-areas: "tabs"; justify-items: center; }
+.lnav-in.solo .ln-t, .lnav-in.solo .ln-demo { display: none; }
+.lnav-in.solo .ltabs { justify-self: center; margin: 0; }
+.pane > .subnav { justify-content: center; }

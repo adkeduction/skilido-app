@@ -189,5 +189,8 @@
   MQ.addEventListener("change", () => { if (host || document.querySelector("#m-signin-host, #m-portal-host, #m-lesson") || document.documentElement.classList.contains("m-on")) location.reload(); else if (window.SkilidoMobile.onChange) window.SkilidoMobile.onChange(); });
   if (MQ.matches) setTimeout(() => prefetch().catch(() => {}), 0);
 
+  /* Life Lab, Assessments, Books and the teacher screens (school.js) open above the phone app as full-screen layers */
+  let schoolP = null;
+  window.SkilidoSchoolOpen = (view, title) => { schoolP ||= new Promise((res, rej) => { if (window.SkilidoSchool) return res(window.SkilidoSchool); if (!document.querySelector("link[data-sx]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "school.css?v=5"; l.dataset.sx = "1"; document.head.appendChild(l); } const s = document.createElement("script"); s.src = "school.js?v=5"; s.onload = () => res(window.SkilidoSchool); s.onerror = () => { schoolP = null; rej(new Error("school")); }; document.head.appendChild(s); }); return schoolP.then((X) => X.screen(view, title)).catch(() => {}); };
   window.SkilidoMobile = { wanted: () => MQ.matches, mount, unmount, intro, mounted: () => !!host, app: () => app, load: need, openLesson: (id, after) => openLesson(id, after || (() => window.SkilidoMobilePortal?.refresh?.())), fadeAway };
 })();

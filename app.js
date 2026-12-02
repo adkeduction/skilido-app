@@ -62,10 +62,17 @@
   };
   /* Learn (students, parents) and Ayati Academy (teachers) show the account's real learning, in sections chosen for each role. */
   const LTABS = {
-    student: { learn: [["overview", "My courses", "book"], ["tasks", "Tasks", "checkbox"], ["live", "Live sessions", "video"], ["progress", "My progress", "trend"]] },
+    student: { learn: [["overview", "My courses", "book"], ["assess", "Assessments", "checkbox"], ["books", "Books", "library"], ["tasks", "Tasks", "file"], ["live", "Live sessions", "video"], ["progress", "My progress", "trend"]], lifelab: [["challenges", "Challenge board", "bulb"]] },
     parent: { learn: [["overview", "My children", "users"], ["add", "Add a child", "plus"]] },
-    teacher: { ayati: [["overview", "My training", "cap"], ["tasks", "Assignments", "checkbox"], ["live", "Workshops", "video"], ["resources", "Resources", "folder"], ["progress", "Certificates", "award"]] },
+    teacher: { ayati: [["overview", "My training", "cap"], ["teach", "Classroom", "book"], ["classwork", "My students", "users"]] },
   };
+  /* Sections inside a tab: a short row of chips under the tab bar. Teachers get three tabs; the rest lives here. */
+  const SUBS = { teacher: { ayati: {
+    overview: [["overview", "Training", "cap"], ["tasks", "Assignments", "file"], ["live", "Workshops", "video"], ["resources", "Resources", "folder"], ["progress", "Certificates", "award"]],
+    classwork: [["classwork", "Assign and track", "users"], ["review", "Mark work", "checkbox"]] } } };
+  const subsOf = (k) => (ME && ME.learn && SUBS[ME.role] && SUBS[ME.role][k]) || null;
+  const topTab = (k, tab) => { const S2 = subsOf(k); if (S2) for (const t in S2) if (S2[t].some((x) => x[0] === tab)) return t; return tab; };
+  const subNav = (k, tab) => { const S2 = subsOf(k), list = S2 && S2[topTab(k, tab)]; return list ? `<nav class="subnav" aria-label="Sections">${list.map(([t, l, i]) => `<a href="#/${k}/${t}" ${t === tab ? 'aria-current="page"' : ""}>${ic(i)}<span>${l}</span></a>`).join("")}</nav>` : ""; };
   const isParent = () => !!ME && (!ME.learn || ME.role === "parent");
   const GROWTH_TABS = [["overview", "Overview", "trend"], ["learning", "Learning", "book"], ["passport", "Skill Passport", "idcard"], ["club", "Icons Club", "users"]];
   const realPane = (k) => !!(ME && ME.learn && LTABS[ME.role] && LTABS[ME.role][k]) && !(k === "learn" && isParent());
@@ -104,12 +111,14 @@
     if (p[0] === "p" && ME && ME.learn && ME.role !== "admin") { const base = ME.role === "teacher" ? "ayati" : "learn", v = p[1] || "home";
       if (v === "lesson" && p[2]) return { view: "lesson", p: base, id: decodeURIComponent(p[2]) };
       if ((v === "course" || v === "task") && p[2]) return { view: "product", p: base, tab: v === "task" ? "tasks" : "overview", study: v, id: decodeURIComponent(p[2]) };
+      const SXR = { lab: ["lifelab", "challenges"], assess: ["learn", "assess"], books: ["learn", "books"], teach: ["ayati", "teach"], classwork: ["ayati", "classwork"], review: ["ayati", "review"] }[v];
+      if (SXR && LTABS[ME.role] && LTABS[ME.role][SXR[0]]) return { view: "product", p: SXR[0], tab: SXR[1] };
       return { view: "product", p: base, tab: { home: "overview", learn: "overview", kids: "overview", tasks: "tasks", live: "live", growth: "progress", resources: "resources", addchild: "add" }[v] || "overview" }; }
     const R = roleOf(), want = p[0] || "home";
     if (R && !R.pages.includes(want)) { if (want !== "home" || R.home !== "#/home") { const h = R.home; setTimeout(() => { history.replaceState(null, "", h); render(); if (want !== "home") toast("That page isn't part of your account."); }, 0); return { view: "none" }; } }
     if (isParent() && (p[0] === "school" || p[0] === "passport")) { const to = p[0] === "school" ? "#/home" : "#/learn/passport"; setTimeout(() => { history.replaceState(null, "", to); render(); }, 0); return { view: "none" }; }   // parents: Skill Passport is inside Growth; My School is in Icons Club
     if (p[0] === "school") return can("mySchool") ? { view: "school" } : { view: "home", denied: true };
-    if (PRODUCTS[p[0]]) { const tabs = tabsOf(p[0]).map((t) => t[0]); return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
+    if (PRODUCTS[p[0]]) { const S2 = subsOf(p[0]), tabs = [...tabsOf(p[0]).map((t) => t[0]), ...(S2 ? Object.values(S2).flat().map((t) => t[0]) : [])]; return { view: "product", p: p[0], tab: tabs.includes(p[1]) ? p[1] : tabs[0] }; }
     return { view: "home" };
   }
   /* ================= phones: the Skilido One app (m/m.js) for parents and students ================= */
@@ -239,7 +248,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=204"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=208"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -593,7 +602,7 @@
     const all = can("mySchool") ? [NAV[0], ["school", "My School", "library"], ...NAV.slice(1)] : NAV, p = ME.person, R = roleOf();
     const NAV_X = { fly: ["fly", "FLY", "rocket"], bazaar: ["bazaar", "FLY Bazaar", "store"], club: ["club", "Icons Club", "users"] };
     const items = (R ? R.nav : ROLE.parent.nav).map((k) => (NAV_X[k] ? [...NAV_X[k], PLATFORMS[k].url] : PORTAL_TABS[k] ? [k, PORTAL_TABS[k][0], PORTAL_TABS[k][1], PORTAL_TABS[k][2]] : all.find((n) => n[0] === k) || (k === "school" ? ["school", "My School", "library"] : null))).filter(Boolean);
-    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}"${NAV_X[k] ? ` data-x="${k}"` : ""} href="${href || `#/${k === "home" ? "home" : k}`}">${ic(k === "learn" && isParent() ? "trend" : i)}<span>${k === "ayati" ? (cls === "tbl" ? "Training" : "Teacher Training") : k === "passport" && cls !== "tbl" ? "Skill Passport" : k === "learn" && isParent() ? "Growth" : l}</span></a>`).join("");
+    const link = (cls) => items.map(([k, l, i, href]) => `<a class="${cls}" data-nav="${k}"${NAV_X[k] ? ` data-x="${k}"` : ""} href="${href || `#/${k === "home" ? "home" : k}`}">${ic(k === "learn" && isParent() ? "trend" : i)}<span>${k === "ayati" ? (cls === "tbl" ? "Ayati" : "Ayati Academy") : k === "passport" && cls !== "tbl" ? "Skill Passport" : k === "learn" && isParent() ? "Growth" : l}</span></a>`).join("");
     return `
     <div class="shell">
       <header class="gbar">
@@ -731,7 +740,7 @@
     if (kid() && kid().id === id) { useSkills(PP[id].data); if (cur.view === "product" && (cur.p === "passport" || cur.p === "learn")) repaintPane(); }
   }
   function repaintPane() { const pane = $("#pane"); if (!pane) return; pane.innerHTML = personalise(paneHTML(cur.p, cur.tab, cur.study, cur.id)); enhance(pane); postPane(pane, cur.p); }
-  function postPane(el, k) { if (el && realPane(k) && window.SkilidoPortal) window.SkilidoPortal.after(el); }
+  function postPane(el, k) { if (el && realPane(k) && window.SkilidoPortal) window.SkilidoPortal.after(el); if (cur && cur.view === "product" && !$(".ltabs [aria-current]")) requestAnimationFrame(() => setTabs(cur.tab, false)); }
   const skeleton = (n = 3) => `<div class="sk-wrap" aria-busy="true" aria-label="Loading">${Array.from({ length: n }, (_, i) => `<div class="sk-card" style="--i:${i}"><i></i><i></i><i></i></div>`).join("")}</div>`;
   const errorBox = (msg, retry) => `<div class="card errbox">${ic("shield")}<div><b>${esc(msg)}</b><small>Your data is safe. Check your connection and try again.</small></div><button class="btn btn-acc btn-sm" data-retry="${retry}">Try again</button></div>`;
 
@@ -919,7 +928,7 @@
     return `
     <div class="prod" data-prod="${k}" style="--c:${p.c};--d:${p.d};--t:${p.t}">
       <div class="lnav">
-        <div class="lnav-in">
+        <div class="lnav-in${ME && ME.learn && ME.role === "teacher" ? " solo" : ""}">
           <a class="ln-t" href="#/${k}/${tabsOf(k)[0][0]}"><span class="gi gi-xs">${ic(p.icon)}</span><span>${p.name}</span></a>
           <nav class="ltabs" aria-label="${p.name} sections"><span class="lpill" aria-hidden="true"></span>${tabsOf(k).map(([t, l, i]) => `<a class="lt" data-tab="${t}" href="#/${k}/${t}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
           ${realPane(k) || (k === "learn" && isParent()) ? "" : `<span class="ln-demo" title="Designed preview with sample data">Preview</span>`}
@@ -930,7 +939,7 @@
   }
   function bindProduct(k, tab) { requestAnimationFrame(() => setTabs(tab, false)); }
   function setTabs(tab, anim = true) {
-    const nav = $(".ltabs"); if (!nav) return;
+    const nav = $(".ltabs"); if (!nav) return; if (cur && cur.p) tab = topTab(cur.p, tab);
     $$(".lt", nav).forEach((a) => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     const a = $(`.lt[data-tab="${tab}"]`, nav), pill = $(".lpill", nav);
     if (!a || !pill) return;
@@ -943,12 +952,12 @@
   function realHTML(k, tab, study, id) {
     const P = window.SkilidoPortal; if (!P || !P.ready()) return skeleton(3);
     if (study) return P.html(study, id);
-    const par = ME.role === "parent", view = { overview: par ? "kids" : "learn", tasks: "tasks", live: "live", progress: "growth", resources: "resources", add: "addchild" }[tab] || "learn";
+    const par = ME.role === "parent", view = { overview: par ? "kids" : "learn", tasks: "tasks", live: "live", progress: "growth", resources: "resources", add: "addchild", assess: "assess", books: "books", challenges: "lab", teach: "teach", classwork: "classwork", review: "review" }[tab] || "learn";
     const B = { "learn/overview": null, "ayati/overview": null, "learn/tasks": ["checkbox", "Tasks", "Hand in your work here. Your teacher's feedback and score appear when it is checked."], "learn/live": ["video", "Live sessions", "Register, join from here and watch recordings afterwards."], "learn/add": ["plus", "Add a child", "Connect your child with the school slip, or add them directly."],
       "ayati/tasks": ["checkbox", "Assignments", "Practical tasks from your training, with feedback from Ayati Academy."], "ayati/live": ["video", "Workshops", "Live training with Ayati facilitators. Attendance is recorded when you join."], "ayati/resources": ["folder", "Resources", "Workshop recordings, handouts and a guide for every training session."] }[`${k}/${tab}`];
     return (B ? banner(...B) : "") + P.html(view);
   }
-  const paneHTML = (k, tab, study, id) => k === "learn" && isParent() ? growthPane(tab) : realPane(k) ? realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
+  const paneHTML = (k, tab, study, id) => k === "learn" && isParent() ? growthPane(tab) : realPane(k) ? (study ? "" : subNav(k, tab)) + realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
   // a row of illustrated "how it works" / "next up" cards
   const how3 = (id, title, sub, items) => `<section class="sec3">${secHead(id, title, sub)}<div class="grid3 g-how">${items.map(([obj, t, d, c = "#7C3AED", href], i) =>
     `<${href ? `a href="${href}"${href.startsWith("http") ? ` data-x="${Object.keys(PLATFORMS).find((k) => PLATFORMS[k].url === href)}"` : ""}` : "div"} class="how3 rv" style="--c:${c};--i:${i}"><span class="how3-obj">${art(obj)}</span><span class="how3-n">${i + 1}</span><b>${t}</b><p>${d}</p></${href ? "a" : "div"}>`).join("")}</div></section>`;
