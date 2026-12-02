@@ -56,8 +56,8 @@
   ];
   /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
   const ROLE = {
-    parent: { home: "#/home", nav: ["home", "learn", "lifelab", "bazaar", "club"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // Growth (learn) holds Learn + Skill Passport + Icons Club; My School lives in the Club   // parents shop FLY Bazaar; FLY itself is the child's
-    student: { home: "#/home", nav: ["home", "learn", "fly", "bazaar", "passport", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
+    parent: { home: "#/home", nav: ["home", "learn", "bazaar", "club"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // Growth (learn) holds Learn + Skill Passport + Icons Club; My School lives in the Club   // parents shop FLY Bazaar; FLY itself is the child's
+    student: { home: "#/home", nav: ["home", "learn", "fly", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
     teacher: { home: "#/ayati", nav: ["ayati"], pages: ["ayati", "p"], hide: ["fly", "bazaar", "club", "learn", "passport", "lifelab", "spotlight"] },
   };
   /* Learn (students, parents) and Ayati Academy (teachers) show the account's real learning, in sections chosen for each role. */
@@ -70,13 +70,13 @@
   const SUBS = { teacher: { ayati: {
     overview: [["overview", "Training", "cap"], ["tasks", "Assignments", "file"], ["live", "Workshops", "video"], ["resources", "Resources", "folder"], ["progress", "Certificates", "award"]],
     classwork: [["classwork", "Assign and track", "users"], ["review", "Mark work", "checkbox"]] } } };
-  const subsOf = (k) => (ME && ME.learn && SUBS[ME.role] && SUBS[ME.role][k]) || null;
+  const subsOf = (k) => { if (!ME) return null; if (k === "learn" && isParent()) return { learning: [["learning", "Learning", "book"], ["passport", "Skill Passport", "idcard"]], club: [["club", "Icons Club", "users"], ...(ME.learn ? [["add", "Add a child", "plus"]] : [])] }; return (ME.learn && SUBS[ME.role] && SUBS[ME.role][k]) || null; };
   const topTab = (k, tab) => { const S2 = subsOf(k); if (S2) for (const t in S2) if (S2[t].some((x) => x[0] === tab)) return t; return tab; };
   const subNav = (k, tab) => { const S2 = subsOf(k), list = S2 && S2[topTab(k, tab)]; return list ? `<nav class="subnav" aria-label="Sections">${list.map(([t, l, i]) => `<a href="#/${k}/${t}" ${t === tab ? 'aria-current="page"' : ""}>${ic(i)}<span>${l}</span></a>`).join("")}</nav>` : ""; };
   const isParent = () => !!ME && (!ME.learn || ME.role === "parent");
-  const GROWTH_TABS = [["overview", "Overview", "trend"], ["learning", "Learning", "book"], ["passport", "Skill Passport", "idcard"], ["club", "Icons Club", "users"]];
+  const GROWTH_TABS = [["overview", "Overview", "trend"], ["learning", "Learning", "book"], ["club", "Family", "users"]];   // three tabs; Skill Passport sits with Learning, Add a child with Family
   const realPane = (k) => !!(ME && ME.learn && LTABS[ME.role] && LTABS[ME.role][k]) && !(k === "learn" && isParent());
-  const tabsOf = (k) => (k === "learn" && isParent() ? (ME.learn ? [...GROWTH_TABS, ["add", "Add a child", "plus"]] : GROWTH_TABS) : realPane(k) ? LTABS[ME.role][k] : PRODUCTS[k].tabs);
+  const tabsOf = (k) => (k === "learn" && isParent() ? GROWTH_TABS : realPane(k) ? LTABS[ME.role][k] : PRODUCTS[k].tabs);
   const PORTAL_TABS = { kids: ["Children", "users", "#/p/kids"], lessons: ["My lessons", "play", "#/p/learn"], training: ["My training", "award", "#/p/learn"], assign: ["Assignments", "checkbox", "#/p/tasks"] };
   const roleOf = () => (ME && ME.learn && ROLE[ME.role]) || null;
   const NAV = [["home", "Home", "home"], ["learn", "Learn", "book"], ["ayati", "Ayati", "cap"], ["passport", "Passport", "idcard"], ["lifelab", "LifeLab", "bulb"]];
@@ -350,13 +350,6 @@
         <img class="la-kids" src="assets/hero/hero-kids.webp" alt="Three students looking up and smiling" width="1430" height="722" decoding="async">
       </aside>
       <main class="login-main" id="screen">
-        <nav class="sinav" aria-label="About Skilido">
-          <button type="button" data-p="about" aria-expanded="false">About Skilido</button>
-          <button type="button" data-p="eco" aria-expanded="false">Our Ecosystem</button>
-          <a href="${PLATFORMS.spotlight.url}" target="_blank" rel="noopener">Spotlight</a>
-          <button type="button" data-p="schools" aria-expanded="false">For Schools</button>
-          <div class="sinav-pop" id="lnp" hidden></div>
-        </nav>
         <div class="lcard ob">
           <div class="ob-top"><button type="button" class="ob-back" id="ob-back" aria-label="Back" hidden>${ic("back")}</button><img class="lc-logo" src="assets/brand/skilido-dark.webp" alt="Skilido" width="128" height="38"><span class="ob-step" id="ob-step" aria-live="polite"></span></div>
           <div class="ob-prog" aria-hidden="true"><i id="ob-bar"></i></div>
@@ -583,9 +576,9 @@
       eco: `<h3>Our ecosystem</h3><ul>${P_ORDER.map((k) => `<li><b>${PRODUCTS[k].name}</b><span>${PRODUCTS[k].sub}</span></li>`).join("")}${X_ORDER.map((k) => `<li><a href="${PLATFORMS[k].url}" target="_blank" rel="noopener"><b>${PLATFORMS[k].name}</b><span>${PLATFORMS[k].sub}</span></a></li>`).join("")}</ul>`,
       schools: `<h3>For schools</h3><p>Partner schools bring Skilido to their students with FLY for young founders, teacher training through Ayati Academy, and a school page for families. Parents sign in with the mobile number the school has on record.</p>`,
     };
-    const closePop = () => { pop.hidden = true; tabs.forEach((t) => t.setAttribute("aria-expanded", "false")); };
+    const closePop = () => { if (!pop) return; pop.hidden = true; tabs.forEach((t) => t.setAttribute("aria-expanded", "false")); };
     tabs.forEach((t) => t.addEventListener("click", (e) => { e.stopPropagation(); const open = !pop.hidden && pop.dataset.k === t.dataset.p; closePop(); if (open) return; pop.dataset.k = t.dataset.p; pop.innerHTML = INFO[t.dataset.p]; pop.hidden = false; t.setAttribute("aria-expanded", "true"); }));
-    pop.addEventListener("click", (e) => e.stopPropagation());
+    if (pop) pop.addEventListener("click", (e) => e.stopPropagation());
     $(".login").addEventListener("click", closePop);
     $(".login").addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
     // the website sign-in is the artifact's flow (door.js); the older identity flow stays behind ?backend=1
@@ -867,7 +860,7 @@
     <div class="dash hm">
       <section class="hm-hero" aria-labelledby="hm-h1"><span class="hm-glow" aria-hidden="true"></span>
         <div class="hm-copy">
-          <p class="hm-hello"><span class="hm-av">${avatar(kid())}</span>Hi ${DEMO.child}! Ready to learn today? ${ic("sparkle", "ic hm-spark")}</p>
+          <p class="hm-hello">Hi ${DEMO.child}!<br>Ready to learn today?</p>
           <h1 id="hm-h1" tabindex="-1"><span class="hm-w" style="--i:0">Learn.</span> <span class="hm-w" style="--i:1">Build.</span> <span class="hm-w hm-grow" style="--i:2">Grow.<svg class="hm-swoosh" viewBox="0 0 220 26" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18 C 60 5, 150 3, 216 13"/></svg>${rays("hm-rays-h1")}</span></h1>
           <p class="hm-sub">Real-world learning for confident, future-ready kids.</p>
           <div class="hm-ctas"><a class="hm-btn sun" href="#/learn">${ic("play", "ic ic-solid")}Start learning ${ic("arrow")}</a><a class="hm-btn glass" href="#/learn${par ? "/learning" : "/home"}">${ic("cal")}View my plan</a></div>
@@ -957,7 +950,7 @@
       "ayati/tasks": ["checkbox", "Assignments", "Practical tasks from your training, with feedback from Ayati Academy."], "ayati/live": ["video", "Workshops", "Live training with Ayati facilitators. Attendance is recorded when you join."], "ayati/resources": ["folder", "Resources", "Workshop recordings, handouts and a guide for every training session."] }[`${k}/${tab}`];
     return (B ? banner(...B) : "") + P.html(view);
   }
-  const paneHTML = (k, tab, study, id) => k === "learn" && isParent() ? growthPane(tab) : realPane(k) ? (study ? "" : subNav(k, tab)) + realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
+  const paneHTML = (k, tab, study, id) => k === "learn" && isParent() ? subNav(k, tab) + growthPane(tab) : realPane(k) ? (study ? "" : subNav(k, tab)) + realHTML(k, tab, study, id) : ({ learn: learnPane, ayati: ayatiPane, passport: passportPane, lifelab: lifelabPane })[k](tab) + (EXTRA[`${k}/${tab}`] ? EXTRA[`${k}/${tab}`]() : "");
   // a row of illustrated "how it works" / "next up" cards
   const how3 = (id, title, sub, items) => `<section class="sec3">${secHead(id, title, sub)}<div class="grid3 g-how">${items.map(([obj, t, d, c = "#7C3AED", href], i) =>
     `<${href ? `a href="${href}"${href.startsWith("http") ? ` data-x="${Object.keys(PLATFORMS).find((k) => PLATFORMS[k].url === href)}"` : ""}` : "div"} class="how3 rv" style="--c:${c};--i:${i}"><span class="how3-obj">${art(obj)}</span><span class="how3-n">${i + 1}</span><b>${t}</b><p>${d}</p></${href ? "a" : "div"}>`).join("")}</div></section>`;

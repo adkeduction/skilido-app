@@ -48,22 +48,25 @@
     fly: '<svg viewBox="0 0 64 64"><path d="M44 12c-12 2-20 11-24 22l10 10c11-4 20-12 22-24 1-5-3-9-8-8z" fill="#fff"/><circle cx="39" cy="25" r="5" fill="#F0503B"/><path d="M20 34l-8 2 6-10 8-1zM30 44l-2 8 10-6 1-8z" fill="#FFE1D6"/><path d="M19 41c-5 1-8 5-8 12 7 0 11-3 12-8z" fill="#FFC72C"/><path d="M4 58c6-6 14-6 20-2 6-5 16-5 22 0 5-3 11-2 14 2z" fill="#fff" opacity=".35"/></svg>',
     club: '<svg viewBox="0 0 64 64"><circle cx="32" cy="27" r="7" fill="#fff"/><path d="M19 48c0-8 6-13 13-13s13 5 13 13z" fill="#fff"/><circle cx="17" cy="31" r="5" fill="#fff" opacity=".85"/><path d="M7 48c0-6 4-10 10-10 3 0 5 1 7 3-2 2-3 4-3 7z" fill="#fff" opacity=".85"/><circle cx="47" cy="31" r="5" fill="#fff" opacity=".85"/><path d="M57 48c0-6-4-10-10-10-3 0-5 1-7 3 2 2 3 4 3 7z" fill="#fff" opacity=".85"/><path d="M32 8v6M22 11l3 5M42 11l-3 5" stroke="#FFD43B" stroke-width="3.4" stroke-linecap="round"/></svg>',
   };
+  /* screen headers: a small icon and an eyebrow above each step's title */
+  let lastStep = 0;
+  const HEAD = { contact: ["Create your account", "user", "learn"], code: ["Verify it's you", "lock", "fly"], looking: ["Account check", "user", "pass"], found: ["Account found", "check", "pass"], existpin: ["Sign in", "lock", "leo"],
+    child: ["Your child", "school", "pass"], childfound: ["Your child", "heart", "pass"], direct: ["Your child", "heart", "pass"], other: ["Your child", "heart", "pass"], consent: ["Consent", "check", "club"], setpin: ["Security", "lock", "leo"], bio: ["This device", "device", ""], treg: ["Teacher account", "cap", "learn"] };
   const SCR = {
     welcome: () => ({ dark: true, html: `<div class="dr-bd"><img class="dr-logo${R(0)}" src="assets/brand/skilido-light.webp" alt="Skilido" width="128" height="38">
       <div class="dr-orbit dr-apps" aria-hidden="true">${WAPPS.map(([k, x, y, z], i) => `<span class="dr-app dr-app-${k}" style="--i:${i};left:${x}%;top:${y}%;--s:${z}px">${k === "kid" ? `<img src="assets/art/aarav.webp" alt="">` : GLYPH[k]}</span>`).join("")}</div>
       <h2 class="dr-h${R(1)}">One sign-in for your whole family</h2><p class="dr-p${R(2)}">Learning, the Skill Passport, FLY and the Club, in one place.</p></div>
-      <div class="dr-ft"><button class="dr-btn sun${R(3)}" data-a="start">Get started</button><button class="dr-btn ghost${R(4)}" data-a="student">I'm a student</button><button class="dr-link${R(5)}" data-a="demos">${ic("spark")}Try a demo account</button></div>` }),
-    contact: () => ({ step: 1, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">What's your mobile number?</h2><p class="dr-p${R(1)}">Or your email. We'll send a code to check it's you.</p>
-      <label class="dr-fld${R(2)}"><span>Mobile number or email</span><div class="dr-inp" id="dr-cbox"><span id="dr-cic">${ic("phone")}</span><input id="dr-contact" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="98480 12345" value="${esc(S.contact)}"></div></label>
-      <label class="dr-fld${R(3)}"><span>Your name</span><div class="dr-inp">${ic("user")}<input id="dr-name" autocomplete="name" maxlength="60" placeholder="Neha Sharma" value="${esc(S.name)}"></div></label>
+      <div class="dr-ft"><button class="dr-btn sun${R(3)}" data-a="signin">Sign in</button><button class="dr-btn line${R(4)}" data-a="start">New here? Create an account</button><button class="dr-btn ghost${R(4)}" data-a="student">Child login</button><button class="dr-link${R(5)}" data-a="demos">${ic("spark")}Try a demo account</button></div>` }),
+    contact: () => ({ step: 1, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">${S.intent === "in" ? "Welcome back" : "Tell us who you are"}</h2><p class="dr-p${R(1)}">We'll send a code to your mobile or email to check it's you.</p>
+      <label class="dr-fld${R(2)}"${S.intent === "in" ? " hidden" : ""}><span>Your name</span><div class="dr-inp">${ic("user")}<input id="dr-name" autocomplete="name" maxlength="60" placeholder="Your full name" value="${esc(S.name)}"></div></label>
+      <label class="dr-fld${R(3)}"><span>Mobile number or email</span><div class="dr-inp" id="dr-cbox"><span id="dr-cic">${ic("phone")}</span><input id="dr-contact" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="Mobile number or email address" value="${esc(S.contact)}"></div></label>
       <div class="dr-msg" id="dr-cmsg" role="alert"></div><button class="dr-chip${R(4)}" data-a="fillContact">${ic("spark")}Fill in a sample</button></div>
-      <div class="dr-ft"><button class="dr-btn" id="dr-cgo" data-a="sendCode" disabled>Send code</button></div>`,
-      init(el) { const c = $("#dr-contact", el), n = $("#dr-name", el), chk = () => { $("#dr-cic", el).innerHTML = ic(/[a-z@]/i.test(c.value) ? "mail" : "phone"); $("#dr-cgo", el).disabled = !(norm(c.value) && n.value.trim().length > 1); $("#dr-cbox", el).classList.remove("err"); $("#dr-cmsg", el).classList.remove("on"); }; c.addEventListener("input", chk); n.addEventListener("input", chk); chk(); setTimeout(() => (c.value ? n : c).focus(), 60); } }),
-    code: () => ({ step: 2, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Enter the 6-digit code</h2><p class="dr-p${R(1)}">Sent to ${esc(S.sentTo || S.contact)}.</p>
-      <div class="dr-otp${R(2)}" id="dr-otp">${"<i></i>".repeat(6)}</div><p class="dr-p small${R(3)}" id="dr-otpn">Reading the code…</p>
-      <div class="dr-note${R(4)}">${ic("info")}<span>Text messages aren't switched on yet, so this demo fills the code in for you. Your PIN still proves it's you.</span></div></div>
+      <div class="dr-ft"><button class="dr-btn" id="dr-cgo" data-a="sendCode" disabled>${S.intent === "in" ? "Continue" : "Send code"}</button></div>`,
+      init(el) { const c = $("#dr-contact", el), n = $("#dr-name", el), chk = () => { $("#dr-cic", el).innerHTML = ic(/[a-z@]/i.test(c.value) ? "mail" : "phone"); $("#dr-cgo", el).disabled = !(norm(c.value) && (S.intent === "in" || n.value.trim().length > 1)); $("#dr-cbox", el).classList.remove("err"); $("#dr-cmsg", el).classList.remove("on"); }; c.addEventListener("input", chk); n.addEventListener("input", chk); chk(); if (S.notice) { const m = $("#dr-cmsg", el); m.textContent = S.notice; m.classList.add("on"); S.notice = ""; } setTimeout(() => (S.intent === "in" || n.value ? c : n).focus(), 60); } }),
+    code: () => ({ step: 2, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Enter the 6-digit code</h2><p class="dr-p keep${R(1)}">Sent to ${esc(S.sentTo || S.contact)}.</p>
+      <div class="dr-otp${R(2)}" id="dr-otp">${"<i></i>".repeat(6)}</div><p class="dr-otpn${R(3)}" id="dr-otpn">Reading the code…</p></div>
       <div class="dr-ft"><button class="dr-btn ghost" data-a="back">Change number</button></div>`,
-      async init(el) { const r = await api("/otp/start", { contact: S.contact }); if (!el.isConnected) return; if (!r.ok) { $("#dr-otpn", el).textContent = r.b.message || "Please try again."; return; } S.sentTo = r.b.sentTo; $(".dr-p", el).nextElementSibling; $$(".dr-p", el)[1].textContent = `Sent to ${r.b.sentTo}.`;
+      async init(el) { const r = await api("/otp/start", { contact: S.contact }); if (!el.isConnected) return; if (!r.ok) { $("#dr-otpn", el).textContent = r.b.message || "Please try again."; return; } S.sentTo = r.b.sentTo; $(".dr-p", el).nextElementSibling; $$(".dr-p", el)[0].textContent = `Sent to ${r.b.sentTo || S.contact}.`;
         await wait(700); const b = $$("#dr-otp i", el); for (let i = 0; i < 6; i++) { if (!el.isConnected) return; b[i].textContent = r.b.demoCode[i]; b[i].classList.add("f"); await wait(110); }
         $("#dr-otpn", el).textContent = "Checking…"; const v = await api("/otp/verify", { contact: S.contact, code: r.b.demoCode }); if (!el.isConnected) return;
         if (!v.ok) { $("#dr-otpn", el).textContent = v.b.message || "That code didn't work. Go back and try again."; return; }
@@ -71,7 +74,9 @@
     looking: () => ({ step: 2, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Looking for you, ${esc(S.name.split(" ")[0] || "there")}</h2><p class="dr-p${R(1)}">Checking for an account that already uses this ${/@/.test(S.contact) ? "email" : "number"}.</p>
       <div class="dr-look">${[["Skilido accounts", "Parents, teachers and staff"], ["Partner schools", "Children on school records"]].map(([t, s], i) => `<div class="dr-lk${R(2 + i)}" id="dr-lk${i}"><span class="dr-st"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="mg"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.6 14.6l4.4 4.4"/></g><path class="ck" d="M6 12.5l4 4L18 8" pathLength="1"/><path class="xm" d="M8 8l8 8M16 8l-8 8" pathLength="1"/><path class="ds" d="M7 12h10" pathLength="1"/></svg></span><div class="t"><b>${t}</b><small id="dr-lks${i}">${s}</small></div></div>`).join("")}</div></div>`,
       async init(el) { const f = S.found; await wait(1200); if (!el.isConnected) return; $("#dr-lk0", el).classList.add(f.length ? "done" : "none"); $("#dr-lks0", el).textContent = f.length ? f.map((x) => x.label).join(" · ") : "No account yet with this " + (/@/.test(S.contact) ? "email" : "number");
-        await wait(f.length ? 1100 : 1500); if (!el.isConnected) return; $("#dr-lk1", el).classList.add(f.length ? "skip" : "done"); $("#dr-lks1", el).textContent = f.length ? "Not needed" : "Ready to connect your child"; await wait(1300); if (el.isConnected) go(f.length ? "found" : "child", { replace: true }); } }),
+        await wait(f.length ? 1100 : 1500); if (!el.isConnected) return; $("#dr-lk1", el).classList.add(f.length ? "skip" : "done"); $("#dr-lks1", el).textContent = f.length ? "Not needed" : "Ready to connect your child"; await wait(1300); if (!el.isConnected) return;
+        if (!f.length && S.intent === "in") { S.intent = "new"; HEAD.contact[0] = "Create your account"; S.notice = "We couldn't find an account with this " + (/@/.test(S.contact) ? "email" : "number") + ". Add your name to create one."; return go("contact", { replace: true }); }
+        go(f.length ? "found" : "child", { replace: true }); } }),
     found: () => ({ step: 3, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">We found you</h2><p class="dr-p${R(1)}">This ${/@/.test(S.contact) ? "email" : "number"} has a Skilido account. Confirm it's yours and it opens from one sign-in.</p>
       <div class="dr-look">${S.found.map((x, i) => `<div class="dr-lk done${R(2 + i)}"><span class="dr-sys ${x.role}">${{ parent: "Parent", teacher: "Teacher", admin: "Admin" }[x.role] || "Account"}</span><div class="t"><b>${esc(x.label)}</b><small>${esc(x.name)}</small></div></div>`).join("")}</div></div>
       <div class="dr-ft"><button class="dr-btn" data-a="existPin">Yes, this is mine</button><button class="dr-btn ghost" data-a="notMine">This isn't mine</button></div>` }),
@@ -79,14 +84,14 @@
     child: () => ({ step: 3, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Connect your child</h2><p class="dr-p${R(1)}">Both are on the slip from your child's school.</p>
       <label class="dr-fld${R(2)}"><span>Class code</span><div class="dr-inp" id="dr-ccbox">${ic("school")}<input class="code" id="dr-ccode" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="SKLDEM"></div></label>
       <label class="dr-fld${R(3)}"><span>Student ID</span><div class="dr-inp" id="dr-sidbox">${ic("card")}<input id="dr-sid" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="SK1003"></div></label>
-      <div class="dr-msg" id="dr-kmsg" role="alert"></div><div class="dr-chips${R(4)}"><button class="dr-chip" data-a="fillChild">${ic("spark")}Use the sample slip</button><button class="dr-chip" data-a="slipHelp">${ic("info")}Where do I find these?</button></div></div>
+      <div class="dr-msg" id="dr-kmsg" role="alert"></div><div id="dr-kfound" aria-live="polite"></div><div class="dr-chips${R(4)}" id="dr-kchips"><button class="dr-chip" data-a="fillChild">${ic("spark")}Use the sample slip</button><button class="dr-chip" data-a="slipHelp">${ic("info")}Where do I find these?</button></div></div>
       <div class="dr-ft"><button class="dr-btn" id="dr-kgo" data-a="findChild" disabled>Find my child</button><button class="dr-btn ghost" data-a="other">My child isn't at a partner school</button></div>`,
-      init(el) { const a = $("#dr-ccode", el), b = $("#dr-sid", el), chk = () => { $("#dr-kgo", el).disabled = !(/^[A-Za-z0-9]{4,8}$/.test(a.value.trim()) && b.value.trim().length > 2); $("#dr-kmsg", el).classList.remove("on"); $("#dr-ccbox", el).classList.remove("err"); $("#dr-sidbox", el).classList.remove("err"); }; a.addEventListener("input", chk); b.addEventListener("input", chk); } }),
+      init(el) { const a = $("#dr-ccode", el), b = $("#dr-sid", el), chk = () => { $("#dr-kgo", el).disabled = !(/^[A-Za-z0-9]{4,8}$/.test(a.value.trim()) && b.value.trim().length > 2); $("#dr-kmsg", el).classList.remove("on"); $("#dr-ccbox", el).classList.remove("err"); $("#dr-sidbox", el).classList.remove("err"); if ($("#dr-kfound", el).firstChild) { $("#dr-kfound", el).replaceChildren(); $("#dr-kchips", el).hidden = false; const g = $("#dr-kgo", el); g.dataset.a = "findChild"; g.textContent = "Find my child"; S.child = null; } }; a.addEventListener("input", chk); b.addEventListener("input", chk); } }),
     childfound: () => ({ step: 3, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Is this your child?</h2>
       <div class="dr-kid"><span class="dr-av" style="--c:${hue(S.child.name)}">${esc(S.child.first[0])}</span><div><b>${esc(S.child.name)}</b><small>${esc(S.child.cls)}${S.child.school ? ` · ${esc(S.child.school)}` : ""}</small><span class="dr-badge">${ic("check")}Matched by the school's record</span></div></div>
       <p class="dr-p small${R(3)}">We show the name only after the class code and Student ID match.</p></div>
       <div class="dr-ft"><button class="dr-btn" data-a="yesChild">Yes, that's ${esc(S.child.first)}</button><button class="dr-btn ghost" data-a="back">No, go back</button></div>` }),
-    consent: () => { const who = S.child ? S.child.first : S.direct ? S.direct.name : "your child"; return { step: 4, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Your consent for ${esc(who)}</h2><p class="dr-p${R(1)}">Five short points.</p>
+    consent: () => { const who = S.child ? S.child.first : S.direct ? S.direct.name : "your child"; return { step: 4, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Your consent for ${esc(who)}</h2><p class="dr-p${R(1)}">Five short points. Tap each one, or agree to all.</p><span class="dr-count${R(1)}" id="dr-ccount"><b>0</b> of 5 agreed</span>
       <div class="dr-cs">${CONSENT.map((c, i) => `<button type="button" class="dr-ci${R(2 + i)}" role="checkbox" aria-checked="false" data-a="tick"><span class="bx"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>${c}</span></button>`).join("")}</div></div>
       <div class="dr-ft"><button class="dr-btn line" data-a="tickAll" id="dr-tall">Agree to all five</button><button class="dr-btn" id="dr-cok" data-a="consentOk" disabled>I agree, continue</button></div>` }; },
     setpin: () => ({ step: 5, html: `<div class="dr-bd ctr"><h2 class="dr-h${R(0)}" id="dr-ph">Make a 6-digit PIN</h2><p class="dr-p${R(1)}" id="dr-pp">You'll use it to sign in, and to leave Student mode on this device.</p>${pad(6, "set1", "")}</div>` }),
@@ -127,14 +132,24 @@
     if (!o.replace && !o.back && cur) hist.push(cur.name); if (o.clear) hist = [];
     const sc = SCR[name](), el = document.createElement("div"); el.className = `dr-scr${sc.dark ? " dark" : ""}${sc.student ? " stu" : ""}`;
     const n = sc.step, back = hist.length && !["done", "unlock"].includes(name) && name !== "welcome";
-    el.innerHTML = `${n || back ? `<div class="dr-nav">${back ? `<button class="dr-bk" data-a="back" aria-label="Back">${ic("back")}</button>` : "<span></span>"}${n ? `<div class="dr-prog"><i style="width:${n / 6 * 100}%"></i></div><span class="dr-n">${n}/6</span>` : ""}</div>` : ""}${sc.html}`;
+    const prev = lastStep; lastStep = n || 0;
+    const n3 = (k) => (k <= 2 ? 1 : k <= 4 ? 2 : 3);
+    el.innerHTML = `${n || back ? `<div class="dr-nav">${back ? `<button class="dr-bk" data-a="back" aria-label="Back">${ic("back")}</button>` : "<span></span>"}${n ? `<div class="dr-segs" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${n3(n)}" aria-label="Step ${n3(n)} of 3">${[1, 2, 3].map((k) => `<i class="${k <= n3(n) ? "on" : ""}${k === n3(n) && n3(prev) < n3(n) && !RM ? " grow" : ""}"></i>`).join("")}</div><span class="dr-n">Step ${n3(n)} <em>of 3</em></span>` : ""}</div>` : ""}${sc.html}`;
+    const hd = HEAD[name], h0 = $(".dr-bd > .dr-h", el);
+    if (hd && h0) h0.insertAdjacentHTML("beforebegin", `<div class="dr-hd"><span class="dr-hic">${ic(hd[1])}</span><span class="dr-eyebrow">${hd[0]}</span></div>`);
+    const ft = $(".dr-ft", el); if (n && ft) ft.insertAdjacentHTML("beforeend", `<p class="dr-trust">${ic("lock")}Private and secure. Your details stay with Skilido.</p>`);
+    // Skilido band: the step's header sits on the brand's navy, with its ecosystem tile, like the welcome screen
+    if (hd && !sc.dark) {
+      const band = document.createElement("div"), nav = $(".dr-nav", el), hdr = $(".dr-hd", el), h1 = $(".dr-bd > .dr-h", el), p1 = h1 && h1.nextElementSibling && h1.nextElementSibling.matches(".dr-p") ? h1.nextElementSibling : null;
+      band.className = "dr-band" + ($(".dr-bd.ctr", el) ? " ctr" : "") + (hd[2] ? " has-art" : "");
+      band.innerHTML = `<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i>${hd[2] ? `<img class="dr-band-art" src="m/art/wl-${hd[2]}.webp?v=1" alt="" aria-hidden="true">` : ""}`;
+      const txt = document.createElement("div"); txt.className = "dr-band-t"; [hdr, h1, p1].forEach((x) => x && txt.appendChild(x));
+      if (nav) band.prepend(nav); band.appendChild(txt); el.prepend(band); el.classList.add("banded");
+    }
     host.classList.toggle("dark", !!sc.dark); host.classList.toggle("stu", !!sc.student);
     const old = cur && cur.el; cur = { name, el };
-    // the step bar grows from where the last screen left it, instead of jumping
-    const was = old && $(".dr-prog i", old), bar = $(".dr-prog i", el);
-    if (was && bar && !RM) { const to = bar.style.width; bar.style.transition = "none"; bar.style.width = was.style.width; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ""; bar.style.width = to; })); }
     host.appendChild(el); if (sc.init) sc.init(el);
-    if (old) { if (RM) old.remove(); else { host.classList.add("dr-moving"); el.classList.add(o.back ? "in-b" : "in"); old.classList.add(o.back ? "out-b" : "out"); setTimeout(() => { old.remove(); host.classList.remove("dr-moving"); }, 190); } }
+    if (old) { if (RM) old.remove(); else { host.classList.add("dr-moving"); el.classList.add(o.back ? "in-b" : "in"); old.classList.add(o.back ? "out-b" : "out"); setTimeout(() => { old.remove(); host.classList.remove("dr-moving"); }, 280); } }
     const h = $(".dr-h", el); if (h) { h.setAttribute("tabindex", "-1"); setTimeout(() => h.focus({ preventScroll: true }), 30); }
     host.closest(".login-main")?.scrollTo({ top: 0, behavior: RM ? "auto" : "smooth" });
   }
@@ -167,7 +182,8 @@
 
   /* ---------- actions ---------- */
   const A = {
-    start: () => { S.mode = ""; go("contact"); },
+    start: () => { S.mode = ""; S.intent = "new"; S.notice = ""; HEAD.contact[0] = "Create your account"; go("contact"); },
+    signin: () => { S.mode = ""; S.intent = "in"; S.notice = ""; HEAD.contact[0] = "Sign in"; go("contact"); },
     student: () => go("scode"),
     back, closeSheet,
     demos: () => sheet(`<h3>Demo accounts</h3><p class="dr-p small">Sample people with saved progress. The PIN is shown on each screen.</p><div class="dr-look">${[["Returning parent", "Neha · PIN only, as on her own phone", "demoBack"], ["Parent on a new device", "98480 12345 · code, then PIN", "demoParent"], ["New parent", "A new number · connect a child with the slip", "demoNew"], ["Student at school", "Class code SKLDEM · tap a name", "student"], ["Teacher", "active.teacher@demo.skilido.com", "demoTeacher"], ["Administrator", "admin@demo.skilido.com", "demoAdmin"]].map(([t, s, a]) => `<button type="button" class="dr-lk dr-row" data-a="${a}"><div class="t"><b>${t}</b><small>${s}</small></div>${ic("back").replace("<svg", '<svg style="transform:rotate(180deg);width:18px"')}</button>`).join("")}</div>`),
@@ -186,11 +202,12 @@
     findChild: async (b) => { const code = $("#dr-ccode", host).value.trim().toUpperCase(), sid = $("#dr-sid", host).value.trim().toUpperCase(); btnBusy(b, true, "Checking with the school…");
       const r = await api("/child/find", { contact: S.contact, ticket: S.ticket, classCode: code, studentId: sid }); btnBusy(b, false);
       if (!r.ok) { $("#dr-ccbox", host).classList.add("err"); $("#dr-sidbox", host).classList.add("err"); const m = $("#dr-kmsg", host); m.textContent = r.b.message || "That didn't work. Please try again."; m.classList.add("on"); return; }
-      S.child = r.b.child; S.link = { classCode: code, studentId: sid }; S.direct = null; S.mode = "family"; go("childfound"); },
+      S.child = r.b.child; S.link = { classCode: code, studentId: sid }; S.direct = null; S.mode = "family";
+      const c = S.child; $("#dr-kfound", host).innerHTML = `<div class="dr-kid"><span class="dr-av" style="--c:${hue(c.name)}">${esc(c.first[0])}</span><div><b>${esc(c.name)}</b><small>${esc(c.cls)}${c.school ? ` · ${esc(c.school)}` : ""}</small><span class="dr-badge">${ic("check")}Matched by the school's record</span></div></div><p class="dr-p small">Not your child? Change the class code or Student ID above and check again.</p>`; $("#dr-kchips", host).hidden = true; b.dataset.a = "yesChild"; b.textContent = `Yes, that's ${c.first}. Continue`; b.disabled = false; $("#dr-kfound", host).scrollIntoView({ block: "nearest", behavior: "smooth" }); },
     yesChild: () => go("consent"),
     other: () => go("other"),
-    tick: (b) => { b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); const all = $$('.dr-ci[aria-checked="true"]', host).length === 5; $("#dr-cok", host).disabled = !all; $("#dr-tall", host).style.display = all ? "none" : ""; },
-    tickAll: () => $$(".dr-ci", host).forEach((b, i) => setTimeout(() => { b.setAttribute("aria-checked", "true"); if (i === 4) { $("#dr-cok", host).disabled = false; $("#dr-tall", host).style.display = "none"; } }, RM ? 0 : i * 110)),
+    tick: (b) => { b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); const nOn = $$('.dr-ci[aria-checked="true"]', host).length, all = nOn === 5; const cc = $("#dr-ccount b", host); if (cc) cc.textContent = nOn; $("#dr-ccount", host)?.classList.toggle("all", all); $("#dr-cok", host).disabled = !all; $("#dr-tall", host).style.display = all ? "none" : ""; },
+    tickAll: () => $$(".dr-ci", host).forEach((b, i) => setTimeout(() => { b.setAttribute("aria-checked", "true"); const cc = $("#dr-ccount b", host); if (cc) cc.textContent = i + 1; if (i === 4) { $("#dr-ccount", host)?.classList.add("all"); $("#dr-cok", host).disabled = false; $("#dr-tall", host).style.display = "none"; } }, RM ? 0 : i * 110)),
     consentOk: () => go("setpin"),
     directChild: () => go("direct"),
     directGo: () => { S.direct = { name: $("#dr-dn", host).value.trim(), grade: +$("#dr-dg", host).value, pin: $("#dr-dp", host).value }; if (/^(\d)\1+$/.test(S.direct.pin)) { const m = $("#dr-dmsg", host); m.textContent = "Choose a PIN that isn't all the same number."; m.classList.add("on"); return; } S.child = null; S.link = null; S.mode = "family"; go("consent"); },

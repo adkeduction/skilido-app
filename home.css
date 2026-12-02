@@ -214,3 +214,23 @@
   .hm-head h2 { font-size: 38px; } .hm-head.center h2 { font-size: 44px; } .hm-head p { font-size: 18px; }
   .hm-row { min-height: 72px; padding-inline: 30px; } .hm-row b { font-size: 18px; } .hm-row small { font-size: 15px; }
 }
+
+/* home hero · 2 Dec: the greeting leads, "Learn. Build. Grow." sits under it as the smaller line */
+.hm-hello { padding: 0; background: none; box-shadow: none; gap: 14px; font: 800 clamp(30px, 3.6vw, 52px)/1.08 var(--disp); letter-spacing: -.035em; color: var(--ink); text-wrap: balance; }
+.hm-hello .hm-av { width: 1.25em; height: 1.25em; flex: none; } .hm-hello .hm-av img, .hm-hello .hm-av svg { width: 100%; height: 100%; }
+.hm-hero h1 { margin-top: 14px; font-size: clamp(22px, 2.2vw, 32px); letter-spacing: -.02em; line-height: 1.15; }
+@media (min-width: 1500px) { .hm-hero h1 { font-size: 34px; } }
+@media (max-width: 1100px) { .hm-hero h1 { font-size: 24px; } }
+@media (max-width: 640px) { .hm-hello { font-size: 28px; } .hm-hero h1 { font-size: 20px; } }
+.hm-hero h1 [class*="hm-rays"] { display: none; } .hm-hero h1 .hm-swoosh { height: 10px; bottom: -6px; }
+
+/* 2 Dec · calmer home: fewer supporting lines, softer colour */
+.hm-sub, .hm-trust, .hm-head p { display: none; }
+.hm-hero, .hm-worlds > *, .hm-card { filter: saturate(.72); }
+.hm-hero { box-shadow: 0 1px 2px rgba(10, 27, 77, .04), 0 18px 40px -30px rgba(10, 27, 77, .3); }
+.hm-ctas { margin-top: 22px; }
+
+/* 2 Dec · hero copy as one aligned column: greeting, tagline, buttons share the left edge */
+.hm-hello { display: block; gap: 0; line-height: 1.1; } .hm-hello br { display: block; }
+.hm-copy { display: grid; justify-items: start; align-content: center; gap: 0; }
+.hm-hero h1 { margin-top: 16px; } .hm-ctas { margin-top: 26px; }
