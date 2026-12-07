@@ -61,13 +61,15 @@ textarea { min-height: 96px; resize: vertical; }
 .auth-points .tile { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 11px; background: linear-gradient(160deg, rgba(66, 90, 210, .55), rgba(30, 48, 150, .45)); box-shadow: inset 0 0 0 1px rgba(140, 165, 255, .22), 0 6px 16px -8px rgba(0, 0, 0, .5); }
 .auth-points .ic { width: 22px; height: 22px; color: var(--sun); }
 .auth-main { display: grid; place-items: center; padding: 40px 28px; background: radial-gradient(80% 60% at 100% 0%, #E9EAFF, transparent 70%), linear-gradient(160deg, #F6F7FE 0%, #EEF0FB 100%); }
-.auth-card { width: 100%; max-width: 470px; display: grid; gap: 22px; padding: clamp(28px, 3.6vw, 46px); border-radius: 24px; background: rgba(255, 255, 255, .92); border: 1px solid rgba(222, 226, 245, .9); box-shadow: 0 30px 60px -30px rgba(26, 36, 110, .28), 0 2px 6px rgba(26, 36, 110, .05); }
-.auth-card h2 { font-size: clamp(30px, 2.6vw, 38px); color: var(--navy); letter-spacing: -.025em; } .auth-card .lead { color: var(--ink-2); font-size: 16px; margin-top: 6px; }
+.auth-card { width: 100%; max-width: 520px; display: grid; gap: 22px; padding: clamp(28px, 3.6vw, 46px); border-radius: 24px; background: rgba(255, 255, 255, .92); border: 1px solid rgba(222, 226, 245, .9); box-shadow: 0 30px 60px -30px rgba(26, 36, 110, .28), 0 2px 6px rgba(26, 36, 110, .05); }
+.auth-card h2 { font-size: clamp(28px, 2.4vw, 38px); text-wrap: balance; color: var(--navy); letter-spacing: -.025em; } .auth-card .lead { color: var(--ink-2); font-size: 16px; margin-top: 6px; }
 .auth-card form { display: grid; gap: 18px; } .auth-card .field > span { font-size: 14.5px; font-weight: 600; color: var(--navy); }
 .auth-card input:not([type=checkbox]) { min-height: 48px; border-radius: 12px; font-size: 15.5px; border-color: #DADEEE; }
 .auth-card .pw button { top: 9px; }
 .auth-card .btn { min-height: 50px; width: 100%; border-radius: 12px; font-size: 15.5px; }
 .auth-card .btn.primary { margin-top: 6px; background: linear-gradient(180deg, #13226A, #0A1650); box-shadow: 0 12px 22px -12px rgba(11, 24, 70, .7); } .auth-card .btn.primary:hover { background: linear-gradient(180deg, #1C2E85, #0E1C5E); }
+.auth-email { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 18px; border-radius: 12px; background: #EEF0FC; color: var(--navy); font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; } .auth-email .ic { width: 20px; height: 20px; flex: none; color: var(--navy-2); }
+.auth-card .field small { font-size: 13px; color: var(--ink-2); }
 .auth-link { justify-self: center; color: var(--blue); font-weight: 500; font-size: 15px; } .auth-link:hover { text-decoration: underline; }
 .auth-foot { font-size: 13.5px; color: var(--ink-2); display: flex; gap: 10px; align-items: center; padding-top: 20px; border-top: 1px solid var(--line); margin: 0; } .auth-foot .ic { width: 18px; height: 18px; flex: none; }
 .pw { position: relative; } .pw input { padding-right: 64px; } .pw button { position: absolute; right: 6px; top: 6px; height: 30px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); } .pw button:hover { background: var(--line-2); }

@@ -99,8 +99,8 @@
     authPage(skel(2)); const r = await api("POST", "/auth/link", { token });
     if (!r.ok) return authPage(`<div><h2>This link doesn't work</h2><p class="lead">${esc(r.data.message || "It may have expired or been used already.")}</p></div><a class="btn" href="#/login">Go to sign in</a>`);
     const invite = r.data.kind === "invite";
-    authPage(`<div><h2>${invite ? `Welcome, ${esc(r.data.name.split(" ")[0])}` : "Choose a new password"}</h2><p class="lead">${invite ? "Set a password for your Sales Workspace account." : "Set a new password for your account."}</p></div><div class="auth-msg info">${esc(r.data.email)}</div>
-      <form id="f-set">${pwField("s-p1", "New password", "new-password", "At least 10 characters, with letters and a number.")}${pwField("s-p2", "Type it again", "new-password")}<div class="auth-msg bad" id="s-msg" hidden></div><button class="btn primary" type="submit">${invite ? "Create my password" : "Save new password"}</button></form>`);
+    authPage(`<div><h2>${invite ? `Welcome, ${esc(r.data.name.split(" ")[0])}` : "Choose a new password"}</h2><p class="lead">${invite ? "Create a password for your Sales Workspace account." : "Set a new password for your account."}</p></div><div class="auth-email">${ic("mail")}<span>${esc(r.data.email)}</span></div>
+      <form id="f-set">${pwField("s-p1", "New password", "new-password", "At least 10 characters, with letters and a number.")}${pwField("s-p2", "Confirm password", "new-password")}<div class="auth-msg bad" id="s-msg" hidden></div><button class="btn primary" type="submit">${invite ? "Create password" : "Save new password"}</button></form>`);
     $("#f-set").addEventListener("submit", async (e) => { e.preventDefault(); const a = $("#s-p1").value, b = $("#s-p2").value, m = $("#s-msg"); m.hidden = true;
       if (a !== b) { m.textContent = "The two passwords don't match."; m.hidden = false; return; }
       const x = await api("POST", "/auth/set-password", { token, password: a }); if (!x.ok) { m.textContent = x.data.message || "Please try again."; m.hidden = false; return; }
