@@ -77,14 +77,14 @@
   }
 
   /* ================= sign-in, invitation, reset ================= */
-  const authSide = `<aside class="auth-side"><img src="/assets/brand/skilido-light.webp" alt="Skilido" width="132" height="40"><div><h1>Sales Workspace</h1><p>Brochures, decks, pricing and Skilido books for the sales team, in one secure place.</p></div>
-    <div class="auth-points"><div>${ic("lock")}Only for Skilido employees with an @skilido.com account</div><div>${ic("shield")}Protected documents carry your name as a watermark</div><div>${ic("activity")}Access is recorded for security</div></div></aside>`;
+  const authSide = `<aside class="auth-side"><span class="auth-arc a1" aria-hidden="true"></span><span class="auth-arc a2" aria-hidden="true"></span><span class="auth-glow" aria-hidden="true"></span><div class="auth-side-in"><img src="/assets/brand/skilido-light.webp" alt="Skilido" width="150" height="46"><div class="auth-copy"><h1>Sales Workspace</h1><p>Secure decks, brochures, pricing, and books in one place.</p></div>
+    <ul class="auth-points"><li><span class="tile">${ic("lock")}</span>Skilido employees only</li><li><span class="tile">${ic("shield")}</span>Protected files are watermarked</li><li><span class="tile">${ic("activity")}</span>Access is monitored</li></ul></div></aside>`;
   const pwField = (id, label, auto, hint = "") => `<label class="field"><span>${label}</span><div class="pw"><input id="${id}" type="password" autocomplete="${auto}" required minlength="${auto === "new-password" ? 10 : 1}" maxlength="128"><button type="button" data-act="peek" aria-label="Show password">Show</button></div>${hint ? `<small>${hint}</small>` : ""}</label>`;
   function authPage(inner) { shellOn = false; app.innerHTML = `<div class="auth">${authSide}<main class="auth-main"><div class="auth-card">${inner}</div></main></div>`; const f = $("input", app); if (f) f.focus(); }
   function loginView(msg = "", kind = "bad") {
     authPage(`<div><h2>Sign in</h2><p class="lead">Use your Skilido work email.</p></div>${msg ? `<div class="auth-msg ${kind}">${esc(msg)}</div>` : ""}
       <form id="f-login" novalidate><label class="field"><span>Work email</span><input id="l-email" type="email" autocomplete="username" placeholder="name@skilido.com" required></label>${pwField("l-pass", "Password", "current-password")}
-      <button class="btn primary" type="submit">Sign in</button></form><a href="#/forgot">Forgot your password?</a><p class="auth-foot">${ic("info")}No account? Your Skilido administrator creates it and sends you a link.</p>`);
+      <button class="btn primary" type="submit">Sign in</button></form><a class="auth-link" href="#/forgot">Forgot password?</a><p class="auth-foot">${ic("info")}Account access is managed by your administrator.</p>`);
     $("#f-login").addEventListener("submit", async (e) => { e.preventDefault(); const b = $("button[type=submit]", e.target), email = $("#l-email").value.trim().toLowerCase();
       if (!/@skilido\.com$/.test(email)) return loginView("Use your @skilido.com work email.");
       b.disabled = true; b.textContent = "Signing in…"; const r = await api("POST", "/auth/login", { email, password: $("#l-pass").value }); b.disabled = false; b.textContent = "Sign in";
@@ -92,7 +92,7 @@
       tok.set(r.data.token); ME = r.data.me; location.hash = ME.role === "admin" ? "#/admin" : "#/files"; render(); });
   }
   function forgotView() {
-    authPage(`<div><h2>Forgot your password?</h2><p class="lead">Enter your work email. Your administrator will be asked to send you a reset link.</p></div><form id="f-forgot"><label class="field"><span>Work email</span><input id="fg-email" type="email" placeholder="name@skilido.com" required></label><button class="btn primary" type="submit">Request a reset link</button></form><a href="#/login">Back to sign in</a>`);
+    authPage(`<div><h2>Forgot your password?</h2><p class="lead">Enter your work email. Your administrator will be asked to send you a reset link.</p></div><form id="f-forgot"><label class="field"><span>Work email</span><input id="fg-email" type="email" placeholder="name@skilido.com" required></label><button class="btn primary" type="submit">Request a reset link</button></form><a class="auth-link" href="#/login">Back to sign in</a>`);
     $("#f-forgot").addEventListener("submit", async (e) => { e.preventDefault(); const r = await api("POST", "/auth/forgot", { email: $("#fg-email").value }); if (!r.ok) return toast(r.data.message || "Please try again."); authPage(`<div><h2>Request sent</h2><p class="lead">If that email has an account, your Skilido administrator will send you a reset link. Links work once and expire after 24 hours.</p></div><a class="btn" href="#/login">Back to sign in</a>`); });
   }
   async function linkView(token, mode) {
