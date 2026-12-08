@@ -57,12 +57,12 @@
   /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
   const ROLE = {
     parent: { home: "#/home", nav: ["home", "learn", "bazaar", "club"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // Growth (learn) holds Learn + Skill Passport + Icons Club; My School lives in the Club   // parents shop FLY Bazaar; FLY itself is the child's
-    student: { home: "#/home", nav: ["home", "learn", "fly"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
+    student: { home: "#/home", nav: ["home", "learn", "fly", "passport"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
     teacher: { home: "#/ayati", nav: ["ayati"], pages: ["ayati", "p"], hide: ["fly", "bazaar", "club", "learn", "passport", "lifelab", "spotlight"] },
   };
   /* Learn (students, parents) and Ayati Academy (teachers) show the account's real learning, in sections chosen for each role. */
   const LTABS = {
-    student: { learn: [["overview", "My courses", "book"], ["assess", "Assessments", "checkbox"], ["books", "Books", "library"], ["tasks", "Tasks", "file"], ["live", "Live sessions", "video"], ["progress", "My progress", "trend"]], lifelab: [["challenges", "Challenge board", "bulb"]] },
+    student: { learn: [["overview", "My courses", "book"], ["assess", "Assessments", "checkbox"], ["books", "Books", "library"], ["tasks", "Tasks", "file"], ["live", "Live sessions", "video"]], passport: [["progress", "My progress", "trend"]], lifelab: [["challenges", "Challenge board", "bulb"]] },
     parent: { learn: [["overview", "My children", "users"], ["add", "Add a child", "plus"]] },
     teacher: { ayati: [["overview", "My training", "cap"], ["teach", "Classroom", "book"], ["classwork", "My students", "users"]] },
   };
@@ -113,6 +113,7 @@
       if ((v === "course" || v === "task") && p[2]) return { view: "product", p: base, tab: v === "task" ? "tasks" : "overview", study: v, id: decodeURIComponent(p[2]) };
       const SXR = { lab: ["lifelab", "challenges"], assess: ["learn", "assess"], books: ["learn", "books"], teach: ["ayati", "teach"], classwork: ["ayati", "classwork"], review: ["ayati", "review"] }[v];
       if (SXR && LTABS[ME.role] && LTABS[ME.role][SXR[0]]) return { view: "product", p: SXR[0], tab: SXR[1] };
+      if (v === "growth" && ME.role === "student") return { view: "product", p: "passport", tab: "progress" };
       return { view: "product", p: base, tab: { home: "overview", learn: "overview", kids: "overview", tasks: "tasks", live: "live", growth: "progress", resources: "resources", addchild: "add" }[v] || "overview" }; }
     const R = roleOf(), want = p[0] || "home";
     if (R && !R.pages.includes(want)) { if (want !== "home" || R.home !== "#/home") { const h = R.home; setTimeout(() => { history.replaceState(null, "", h); render(); if (want !== "home") toast("That page isn't part of your account."); }, 0); return { view: "none" }; } }
