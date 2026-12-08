@@ -28,20 +28,23 @@
     return `<svg class="spx-radar" viewBox="-40 -6 400 340" role="img" aria-label="${areas.map((a) => `${a.short} ${a.score == null ? "not assessed" : a.score}`).join(", ")}">${grid}${axes}<polygon class="p" points="${poly}"/>${dots}${labels}</svg>`;
   }
   function trend(months, areaId, colour) {
+    const f0 = months.findIndex((m) => m.overall != null); if (f0 > 0) months = months.slice(Math.min(f0, months.length - 3));
     const W = 640, H = 220, L = 34, Rr = 12, T = 14, B = 30, x = (i) => L + i * (W - L - Rr) / (months.length - 1), y = (v) => T + (1 - v / 100) * (H - T - B);
     const series = (get) => { let d = "", on = false; months.forEach((m, i) => { const v = get(m); if (v == null) { on = false; return; } d += `${on ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; on = true; }); return d; };
     const grid = [0, 25, 50, 75, 100].map((v) => `<line class="g" x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}"/><text class="t" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
     const xl = months.map((m, i) => `<text class="t" x="${x(i)}" y="${H - 8}" text-anchor="middle">${mon(m.month)}</text>`).join("");
     const pts = (get, cls) => months.map((m, i) => (get(m) == null ? "" : `<circle class="${cls}" cx="${x(i)}" cy="${y(get(m))}" r="3.5"><title>${mon(m.month, true)}: ${get(m)}</title></circle>`)).join("");
     const ov = (m) => m.overall, ar = areaId ? (m) => m.areas[areaId] ?? null : null;
-    return `<svg class="spx-line" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly overall score for the last 12 months">${grid}${xl}<path class="o" d="${series(ov)}"/>${pts(ov, "od")}${ar ? `<path class="a" style="--c:${colour}" d="${series(ar)}"/>${pts(ar, "ad")}` : ""}</svg>`;
+    const full = months.every((m) => m.overall != null), fill = full ? `<path class="ar" d="${series(ov)}L${x(months.length - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z"/>` : "";
+    return `<svg class="spx-line" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly overall score, ${months.length} months">${grid}${xl}${fill}<path class="o" d="${series(ov)}"/>${pts(ov, "od")}${ar ? `<path class="a" style="--c:${colour}" d="${series(ar)}"/>${pts(ar, "ad")}` : ""}</svg>`;
   }
   const meter = (n) => `<span class="spx-meter" role="img" aria-label="Level ${n || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${n && i <= n ? "on" : ""}"></i>`).join("")}</span>`;
   const TL_CAP = 12;
   /* demo accounts only: a sample performance for the showcase. It carries no score or rating and adds nothing to the profile. */
   const DEMO_VID = { id: "demo-pitch", url: "assets/passport/demo-pitch.mp4?v=1", poster: "assets/passport/demo-pitch.jpg?v=1", title: "Product pitch", by: "Student showcase", at: null, featured: true, score: null, areas: [], feedback: "", kind: "sample", tall: true };
   const FLY_LBL = { idea: "Ideas", pitch: "Pitches", mentorship: "Mentorship", funding: "Funding", achievement: "Achievements" };
-  const sec = (id, title, sub, body, extra = "") => `<section class="spx-sec rv" id="${id}" aria-labelledby="${id}-h"><div class="spx-sh"><div><h2 id="${id}-h">${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${extra}</div>${body}</section>`;
+  const SEC_IC = { "pp-skills": ["target", "#2563EB"], "pp-insights": ["sparkle", "#7C3AED"], "pp-progress": ["trend", "#16A34A"], "pp-videos": ["video", "#DB2777"], "pp-fly": ["rocket", "#EA580C"], "pp-notes": ["checkbox", "#0EA5E9"], "pp-journey": ["clock", "#475569"] };
+  const sec = (id, title, sub, body, extra = "") => `<section class="spx-sec rv" id="${id}" aria-labelledby="${id}-h"><div class="spx-sh">${SEC_IC[id] ? `<span class="spx-gi spx-si" style="--c:${SEC_IC[id][1]}">${ic(SEC_IC[id][0])}</span>` : ""}<div><h2 id="${id}-h">${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${extra}</div>${body}</section>`;
   const empty = (icon, t, d) => `<div class="spx-empty">${ic(icon)}<b>${t}</b><small>${d}</small></div>`;
 
   /* ---------- the page ---------- */
@@ -62,6 +65,7 @@
       <span class="spx-glow" aria-hidden="true"></span>
       <div class="spx-id"><span class="spx-av" aria-hidden="true">${esc(st.first[0] || "S")}</span><div><small>Skill Passport</small><h1 tabindex="-1">${esc(st.name)}</h1><p>${esc([st.grade, st.cls, st.school].filter(Boolean).join(" · "))}</p>
         <div class="spx-chips"><span>${ic("shield")}${P.evidenceCount} evidence records</span><span>${ic("cal")}Active ${P.consistency.weeks} of 12 weeks</span></div></div></div>
+      <div class="spx-snap" aria-label="Skill snapshot"><small>Skill snapshot</small>${areas.map((a) => `<div class="r" style="--c:${a.colour}"><span>${esc(a.short)}</span><i><b style="--w:${a.score ?? 0}%"></b></i><em>${a.score ?? "–"}</em></div>`).join("")}</div>
       <div class="spx-score">${ring(ov.score)}<div><b>${ov.level ? esc(ov.level.name) : "Not assessed yet"}</b><small>${ov.level ? `Level ${ov.level.n} of 5 · ` : ""}${ov.assessed} of ${ov.of} areas assessed</small></div></div>
       <div class="spx-band${win ? "" : " solo"}">${win ? `<div class="spx-win">${ic("sparkle")}<span><small>Latest win · ${day(win.at)}</small><b>${esc(win.title)}</b><em>${esc(win.sub)}</em></span></div>` : ""}
       <p class="spx-sum">${summary}</p></div>
@@ -87,7 +91,7 @@
         ${P.learning.courses.map((c) => `<div class="spx-course" style="--c:${esc(c.colour)}"><div><b>${esc(c.title)}</b><span>${c.done} of ${c.total}</span></div><div class="bar"><i style="--w:${c.pct}%"></i></div></div>`).join("")}
         <div class="spx-cons"><div><b>${P.consistency.weeks}<i>/12</i></b><small>Active weeks</small></div><div><b>${P.consistency.streak}</b><small>Week streak</small></div><div><b>${P.learning.certificates.length}</b><small>Certificates</small></div><div><b>${P.learning.sessionsAttended}</b><small>Live sessions</small></div></div></div></div>`)}
 
-    ${sec("pp-videos", "Video showcase", "The best assessed performances, scored by a teacher on the five-level rubric.", P.showcase.length ? `<div class="spx-vids">${P.showcase.map((v, i) => `<figure class="spx-vid${v.tall ? " tall" : ""}" style="--i:${i}"><div class="spx-vbox"><video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture${v.poster ? ` poster="${esc(v.poster)}"` : ""} src="${esc(v.url)}" aria-label="${esc(v.title)}"></video>${v.featured ? `<span class="spx-feat">${ic("star")}Featured</span>` : ""}${v.score != null ? `<span class="spx-vs">${v.score}</span>` : ""}</div>
+    ${sec("pp-videos", "Video showcase", "Recorded performances. Where a teacher has assessed one, the rubric levels are shown.", P.showcase.length ? `<div class="spx-vids">${P.showcase.map((v, i) => `<figure class="spx-vid${v.tall ? " tall" : ""}" style="--i:${i}"><div class="spx-vbox"><video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture${v.poster ? ` poster="${esc(v.poster)}"` : ""} src="${esc(v.url)}" aria-label="${esc(v.title)}"></video>${v.featured ? `<span class="spx-feat">${ic("star")}Featured</span>` : ""}${v.score != null ? `<span class="spx-vs">${v.score}</span>` : ""}</div>
         <figcaption><b>${esc(v.title)}</b><small>${v.at ? `${day(v.at)} · ` : ""}${esc(v.by)}</small><div class="spx-vareas">${v.areas.map((a) => `<span style="--c:${A[a.id]?.colour || "#64748B"}">${esc(A[a.id]?.short || a.id)} · L${a.level}</span>`).join("")}</div>${v.feedback ? `<q>${esc(v.feedback)}</q>` : ""}
         ${V.canAssess && v.kind === "review" ? `<button type="button" class="spx-link" data-pp-feature="${v.id}" data-on="${v.featured ? "" : "1"}">${v.featured ? "Remove from featured" : "Feature this video"}</button>` : ""}</figcaption></figure>`).join("")}</div>` : empty("video", "No assessed videos yet", V.canAssess ? "Record an assessment below to add the first one." : "Assessed performance videos appear here."))}
 
