@@ -221,7 +221,7 @@
   const sxFill = (el) => { if (el && el.querySelector("[data-sx-view]")) sxLoad().then((X) => X.fill(el)).catch(() => toast("We couldn't load this page. Please check your connection.")); };
   /* Skill Passport (passport.js): loaded on first use, rendered into any [data-spx-student] host */
   let ppP = null;
-  const ppLoad = () => (ppP ||= new Promise((res, rej) => { if (!document.querySelector("link[data-pp]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "passport.css?v=6"; l.dataset.pp = "1"; document.head.appendChild(l); } const sc = document.createElement("script"); sc.src = "passport.js?v=4"; sc.onload = () => res(window.SkilidoPassport); sc.onerror = () => { ppP = null; rej(new Error("passport")); }; document.head.appendChild(sc); }));
+  const ppLoad = () => (ppP ||= new Promise((res, rej) => { if (!document.querySelector("link[data-pp]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "passport.css?v=6"; l.dataset.pp = "1"; document.head.appendChild(l); } const sc = document.createElement("script"); sc.src = "passport.js?v=5"; sc.onload = () => res(window.SkilidoPassport); sc.onerror = () => { ppP = null; rej(new Error("passport")); }; document.head.appendChild(sc); }));
   const ppFill = (el) => { const h = el && el.querySelector("[data-spx-student]:not([data-pp-on])"); if (h) ppLoad().then((X) => X.mount(h, { api, student: h.dataset.spxStudent, toast })).catch(() => toast("We couldn't load the Skill Passport. Please check your connection.")); };
   const ppHost = (id = "") => `<div class="spx" data-spx-student="${esc(id)}"></div>`;
   const sxHost = (view) => `<div class="sx" data-sx-view="${view}"></div>`;
