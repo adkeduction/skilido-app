@@ -322,3 +322,8 @@ html.sx-lock, html.sx-lock body { overflow: hidden; } html.sx-lock #toast { z-in
 .sx-slide .sx-btn.big { margin-top: 2vh; }
 @media (max-width: 899px) { .sx-today { grid-template-columns: 1fr; padding: 24px 20px; } .sx-today-s { grid-template-columns: auto 1fr; justify-items: start; text-align: left; column-gap: 16px; } .sx-today-s .sx-ring { grid-row: span 2; } .sx-today-s .sx-btn.done, .sx-today-s small { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .sx-today-t .sx-next .sx-btn { flex: 1 1 100%; } .sx-journey { grid-template-columns: 1fr; } }
+
+/* a book whose cover is its own first page (site books) */
+.sx-cover.img { padding: 0; overflow: hidden; background: #fff; }
+.sx-cover.img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: inherit; }
+.sx-cover.img i { z-index: 1; }

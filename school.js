@@ -225,13 +225,15 @@
   ACT.wksubmit = async (el) => { const L = top(); clearTimeout(L.saveT); el.disabled = true; const r = await api("POST", "/work/submit", L.save()); el.disabled = false; if (!r.ok) return toast(r.data.message || "Please try again."); L.again = false; L.saved(""); toast(r.data.late ? "Handed in, after the deadline. Your teacher has been told." : "Handed in. Your teacher has been told."); await LAYERS.work(L); me(true); };
 
   /* ================= Books: a page-turning reader (students read, teachers present) ================= */
+  /* books that ship with the site (too big for a class upload): first on every shelf, cover = the book's own first page */
+  const SHELF = [{ id: "site:leap-l2", title: "LEAP Student Handbook", subtitle: "Level 2", colour: "#F26B1D", programme: "LEAP", pdf: "assets/books/leap-level-2.pdf?v=1", cover: "assets/books/leap-level-2-cover.webp?v=2" }];
   VIEWS.books = async (host) => {
     const teacher = host.dataset.teacher === "1", r = await api("GET", teacher ? "/teach/library" : "/books"); if (!r.ok) return (host.innerHTML = fail(r.data.message));
-    const books = teacher ? [...r.data.courses, ...(r.data.pdfBooks || [])] : r.data.books;
+    const books = [...SHELF, ...(teacher ? [...r.data.courses, ...(r.data.pdfBooks || [])] : r.data.books).filter((x) => !/^LEAP Level 2$/i.test(String(x.title || "").trim()))];   // the handbook replaces the generated LEAP Level 2 book
     host.innerHTML = `${teacher ? "" : `<section class="sx-hero books"><div class="sx-hero-t"><span class="sx-eyebrow">My books</span><h1 tabindex="-1">Read your Skilido books</h1><p>Turn the pages of your 3L and LEAP books, and any book your teacher adds, just like in class.</p></div></section>`}
       <div class="sx-shelf">${books.map((b) => shelfBook(b, teacher)).join("") || empty("book", "No books yet", "Books for your class appear here.")}</div>`;
   };
-  const shelfBook = (b, teacher) => `<button class="sx-bookc" data-sx-act="open" data-layer="book" data-full="1" data-id="${teacher ? "t:" : ""}${esc(b.id)}" style="--c:${esc(b.colour)}"><span class="sx-cover${b.pdf ? " pdf" : ""}"><i></i><small>${esc(b.programme)}</small><b>${esc(b.title)}</b><em>${esc(b.subtitle || b.grades || "")}</em></span><span class="sx-bookc-t"><b>${esc(b.title)}</b><small>${teacher && b.lessons ? `${b.lessons.length} sessions · ${esc(b.grades)}` : esc(b.subtitle || "")}</small><span>${ic("book")}Open book</span></span></button>`;
+  const shelfBook = (b, teacher) => `<button class="sx-bookc" data-sx-act="open" data-layer="book" data-full="1" data-id="${teacher ? "t:" : ""}${esc(b.id)}" style="--c:${esc(b.colour)}">${b.cover ? `<span class="sx-cover img"><img src="${esc(b.cover)}" alt="${esc(b.title)} cover" loading="lazy"><i></i></span>` : `<span class="sx-cover${b.pdf ? " pdf" : ""}"><i></i><small>${esc(b.programme)}</small><b>${esc(b.title)}</b><em>${esc(b.subtitle || b.grades || "")}</em></span>`}<span class="sx-bookc-t"><b>${esc(b.title)}</b><small>${teacher && b.lessons ? `${b.lessons.length} sessions · ${esc(b.grades)}` : esc(b.subtitle || "")}</small><span>${ic("book")}Open book</span></span></button>`;
   const yt = (id, title) => `<div class="sx-yt"><iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}?rel=0&modestbranding=1" title="${esc(title || "Video")}" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
   function pageHTML(p, n, book) {
     if (!p) return `<div class="sx-pg blank"></div>`;
@@ -249,7 +251,7 @@
   let pdfP = null;
   const pdfjs = () => (pdfP ||= import(new URL("assets/vendor/pdfjs/pdf.min.js", document.baseURI).href).then((m) => { m.GlobalWorkerOptions.workerSrc = new URL("assets/vendor/pdfjs/pdf.worker.min.js", document.baseURI).href; return m; }).catch((e) => { pdfP = null; throw e; }));
   LAYERS.book = async (L) => {
-    const teacher = String(L.arg).startsWith("t:"), id = String(L.arg).replace(/^t:/, ""), r = await api("GET", `${teacher ? "/teach/book" : "/book"}?id=${encodeURIComponent(id)}`); if (!r.ok) return (L.body.innerHTML = fail(r.data.message));
+    const teacher = String(L.arg).startsWith("t:"), id = String(L.arg).replace(/^t:/, ""), own = SHELF.find((x) => x.id === id), r = own ? { ok: true, data: own } : await api("GET", `${teacher ? "/teach/book" : "/book"}?id=${encodeURIComponent(id)}`); if (!r.ok) return (L.body.innerHTML = fail(r.data.message));
     const b = r.data; L.book = b; L.title(b.title); L.el.style.setProperty("--c", b.colour); L.ratio = 0.75; L.busy = false; L.next = 0;
     if (b.pdf) {
       L.body.innerHTML = `<div class="sx-reader"><div class="sx-bkload"><i></i><b>Opening the book…</b></div></div>`;

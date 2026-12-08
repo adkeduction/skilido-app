@@ -191,7 +191,7 @@
 
   /* Assessments, Books and the teacher screens (school.js) open above the phone app as full-screen layers */
   let schoolP = null;
-  window.SkilidoSchoolOpen = (view, title) => { schoolP ||= new Promise((res, rej) => { if (window.SkilidoSchool) return res(window.SkilidoSchool); if (!document.querySelector("link[data-sx]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "school.css?v=6"; l.dataset.sx = "1"; document.head.appendChild(l); } const s = document.createElement("script"); s.src = "school.js?v=7"; s.onload = () => res(window.SkilidoSchool); s.onerror = () => { schoolP = null; rej(new Error("school")); }; document.head.appendChild(s); }); return view ? schoolP.then((X) => X.screen(view, title)).catch(() => {}) : schoolP; };
+  window.SkilidoSchoolOpen = (view, title) => { schoolP ||= new Promise((res, rej) => { if (window.SkilidoSchool) return res(window.SkilidoSchool); if (!document.querySelector("link[data-sx]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "school.css?v=9"; l.dataset.sx = "1"; document.head.appendChild(l); } const s = document.createElement("script"); s.src = "school.js?v=9"; s.onload = () => res(window.SkilidoSchool); s.onerror = () => { schoolP = null; rej(new Error("school")); }; document.head.appendChild(s); }); return view ? schoolP.then((X) => X.screen(view, title)).catch(() => {}) : schoolP; };
   /* the Skill Passport (passport.js) opens the same way, in a full-screen layer, on the account's real data */
   let ppP = null;
   window.SkilidoPassportOpen = (student, title) => {
