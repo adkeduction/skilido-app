@@ -214,6 +214,19 @@ const STRIP={get learn(){return P()?[["grid","All","top"],["chart","Growth","l-g
  fly:[["home","Home","home"],["book","Learn","learn"],["brush","Build","build"],["users","Experts","experts"],["chat","Squad","squad"],["rocket","Boost","boost"],["bag","Shop","shop"],["shield","Passport","passport"]],
  club:[["check","My Missions","missions"],["video","Learn & Grow","learn"],["star","Spotlight","spotlight"],["compass","My City","city"],["ticket","My Club","club"],["school","My School","school"]],
  bazaar:[["grid","All"],["dice","Games"],["brush","Craft"],["book","Books"],["plant","Plants"]]};
+function studentWelcome(){
+  const data = L(), next = data?.next;
+  const label = next ? (next.state === "started" ? "Continue Learning" : data.lessonsDone ? "Start Next Lesson" : "Start Learning") : (data?.lessonsDone ? "Review Learning" : "View courses");
+  return `<section class="student-welcome" aria-labelledby="student-welcome-title">
+    <h2 id="student-welcome-title">Hi ${K.c}!<br>Ready to learn today?</h2>
+    <p>Learn. Build. <span>Grow.</span></p>
+    <div class="student-welcome-actions">
+      <button type="button" class="btn b-sun" data-a="${next ? "lesson" : "vert"}" data-v="${next ? esc(next.id) : "learn"}">${ic("play")}${label}${ic("right")}</button>
+      <button type="button" class="btn" data-a="studyplan">${ic("cal")}View my plan</button>
+    </div>
+    <div class="student-welcome-art" aria-hidden="true"><span class="student-welcome-kits"><img src="/assets/generated/kits-v1.webp" alt=""></span><img src="/assets/generated/student-v1.webp" alt=""></div>
+  </section>`;
+}
 function festHTML(){
   const v=S.v;if(S.sub[v]&&S.sub[v]!==STRIP[v][0][2])return "";
   const fest={foryou:["This week",P()?""+K.c+"'s big week":"Your big week",(HB?HB.week:[["Pitch day","Fri 28","rocket","vert","fly"],["Science Walk","Sat 30","c1","push","exp","walk"],["Story 6","3 of 5 steps","sbook","push","story"],["Winter Bazaar","6 Dec","bazaar","vert","bazaar"]]).filter(x=>P()||x[4]!=="exp")],
@@ -229,7 +242,7 @@ function hmInner(){
   return `<div class="srow"><button class="sb" data-a="push" data-v="search">${ic("search")}<span class="tx">Search for "<span class="rot">${SEARCHW[v][0]}</span>"</span>${ic("mic",'style="color:#7C4DEB"')}</button>
       ${v==="bazaar"?`<button class="sq" data-a="push" data-v="cart" aria-label="Cart">${ic("bag")}${count()?`<span class="n">${count()}</span>`:""}</button>`:`<button class="sq" data-a="tab" data-v="activity" aria-label="My calendar">${ic("cal")}</button>`}</div>
     ${strip?`<div class="strip hs"><i class="sind"></i>${strip.map(([i,l,t],n)=>{const sub=!!S.sub[v],bz=v==="bazaar";return `<button data-a="${bz?"bcat":sub?"sec":"jump"}" data-v="${bz?l:t}" aria-pressed="${bz?S.bcat===l:sub?S.sub[v]===t:n===0}">${ic(i)}${l}</button>`}).join("")}</div>`:""}
-    <div class="festw">${festHTML()}</div>`;
+    <div class="festw">${v === "foryou" && !P() ? studentWelcome() : festHTML()}</div>`;
 }
 function bodyInner(){return ({foryou:hForYou,learn:hLearn,fly:hFly,club:hClub,bazaar:hBazaar})[S.v]()+`<div class="signoff"><b>Learn.<br>Build.<br>Grow.</b><span>Skilido One · ADK Education Park</span></div>`}
 function home(){
@@ -577,6 +590,7 @@ function sheetFor(v){
 
 /* ---------------- actions ---------------- */
 const A={
+ studyplan(){S.act="Learning"; A.tab("activity")},
  tab(v){const a=TABS.findIndex(t=>t[0]===S.tab),b=TABS.findIndex(t=>t[0]===v),had=stack.length;popAll();S.tab=v;S.q="";root();if(a!==b&&!had&&rootEl.animate&&!RM())rootEl.animate([{opacity:0,transform:`translateX(${b>a?44:-44}px) scale(.985)`},{opacity:1,transform:"none"}],{duration:460,easing:"cubic-bezier(.32,.72,0,1)"})},
  sec(v,t){closeSheet();const w=S.v;if(!S.sub[w]||S.tab!=="home"){return}const keys=STRIP[w].map(x=>x[2]),a=keys.indexOf(S.sub[w]),b=keys.indexOf(v);if(a===b||b<0)return;S.sub[w]=v;
    const st=$(".strip",rootEl);if(st){st.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v));placeInd(true)}

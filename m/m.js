@@ -91,7 +91,7 @@
     const [nl, nc] = started[0] || (sug ? lessonOf(sug.id) : [null, null]);
     return { ...base, courses, skills: s.skills || [], tasks: s.assignments || [], certs: s.certificates || [], suggestions: s.suggestions || [],
       lessonsDone: courses.reduce((a, c) => a + c.done, 0), tasksDue: (s.assignments || []).filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)).length,
-      next: nl ? { id: nl.id, kind: "lesson", title: nl.title, why: nl.state === "started" ? "Pick up where you left off" : (sug && sug.why) || "Next lesson", course: nc.title, pct: nc.pct, colour: nc.colour } : null };
+      next: nl ? { id: nl.id, kind: "lesson", state: nl.state, title: nl.title, why: nl.state === "started" ? "Pick up where you left off" : (sug && sug.why) || "Next lesson", course: nc.title, pct: nc.pct, colour: nc.colour } : null };
   }
 
   /* the sign-in simulator in the artifact is replaced by the site's real flows */

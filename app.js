@@ -860,17 +860,24 @@
   const homeST = () => (ME && ME.learn && window.SkilidoPortal && window.SkilidoPortal.ready() ? window.SkilidoPortal.snapshot() : null);
   function learnStep() {
     const st = homeST(), mine = st ? st.courses.filter((c) => c.mine) : [];
-    if (!st || isParent() || !mine.length) return { label: "Start learning", href: "#/learn" };
-    const L = mine.flatMap((c) => c.lessons), done = L.filter((l) => l.state === "done").length, open = L.find((l) => l.state === "started"), next = L.find((l) => l.state === "new");
-    if (open) return { label: "Continue Learning", href: `#/p/lesson/${encodeURIComponent(open.id)}` };
-    if (next) return { label: done ? "Start Next Lesson" : "Start Learning", href: `#/p/lesson/${encodeURIComponent(next.id)}` };
+    if (!st || isParent()) return { label: "Start learning", href: "#/learn" };
+    const lessons = mine.flatMap((course) => course.lessons);
+    const active = st.courses.flatMap((course) => course.lessons).find((lesson) => lesson.state === "started");
+    const next = lessons.find((lesson) => lesson.state === "new");
+    if (active) return { label: "Continue Learning", href: `#/p/lesson/${encodeURIComponent(active.id)}` };
+    if (next) return { label: lessons.some((lesson) => lesson.state === "done") ? "Start Next Lesson" : "Start Learning", href: `#/p/lesson/${encodeURIComponent(next.id)}` };
+    if (!lessons.length) return { label: "View courses", href: "#/learn" };
     return { label: "Review Learning", href: "#/learn" };
   }
   let HOME_SYNC = 0;
   async function syncHome() {   // fresh progress each time Home opens; only the button changes
     const P = window.SkilidoPortal, run = ++HOME_SYNC; if (!ME || !ME.learn || !P || !P.ready() || isParent()) return;
-    await P.refresh().catch(() => {}); if (run !== HOME_SYNC) return;
-    const b = $(".hm-hero .hm-btn.sun"), s = learnStep(); if (b && b.getAttribute("href") !== s.href) { b.setAttribute("href", s.href); b.innerHTML = `${ic("play", "ic ic-solid")}${s.label} ${ic("arrow")}`; }
+    const button = $(".hm-hero .hm-btn.sun");
+    await P.refresh().catch(() => {});
+    if (run !== HOME_SYNC || !button?.isConnected) return;
+    const action = learnStep();
+    button.href = action.href;
+    $(".hm-lesson-label", button).textContent = action.label;
   }
   function homeHTML() {
     const left = TODOS.filter(([id]) => !done.has(id)).length, par = isParent(), R = roleOf(), hide = R ? R.hide : ROLE.parent.hide;
@@ -881,15 +888,20 @@
     const my = [["x-mybook", "#DCEBFF", "#EEF5FF", "#2563EB", "Continue learning", "Story 6 · The Clever Crow", "#/learn/learning"], ["x-myclip", "#FFE6D9", "#FFF4EE", "#EA580C", "My activities", left ? `${left} task${left > 1 ? "s" : ""} to complete` : "All done this week", "#/learn/learning"], ["x-mychart", "#DDF5E4", "#F0FBF3", "#16A34A", "My progress", "See how you're growing", par ? "#/learn" : "#/passport"]];
     return `
     <div class="dash hm">
-      <section class="hm-hero" aria-labelledby="hm-h1"><span class="hm-glow" aria-hidden="true"></span>
+      <section class="hm-hero hx${par ? "" : " hx-student"}" aria-labelledby="hm-h1"><span class="hm-glow" aria-hidden="true"></span>
         <div class="hm-copy">
-          <p class="hm-hello">Hi ${DEMO.child}!<br>Ready to learn today?</p>
+          <p class="hm-hello">Hi ${esc(DEMO.child)}!<br>Ready to learn today?</p>
           <h1 id="hm-h1" tabindex="-1"><span class="hm-w" style="--i:0">Learn.</span> <span class="hm-w" style="--i:1">Build.</span> <span class="hm-w hm-grow" style="--i:2">Grow.<svg class="hm-swoosh" viewBox="0 0 220 26" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18 C 60 5, 150 3, 216 13"/></svg>${rays("hm-rays-h1")}</span></h1>
           <p class="hm-sub">Real-world learning for confident, future-ready kids.</p>
-          <div class="hm-ctas">${(() => { const s = learnStep(); return `<a class="hm-btn sun" href="${s.href}">${ic("play", "ic ic-solid")}${s.label} ${ic("arrow")}</a>`; })()}<a class="hm-btn glass" href="#/learn${par ? "/learning" : "/home"}">${ic("cal")}View my plan</a></div>
+          <div class="hm-ctas">${(() => { const s = learnStep(); return `<a class="hm-btn sun" href="${s.href}">${ic("play", "ic ic-solid")}<span class="hm-lesson-label">${s.label}</span>${ic("arrow")}</a>`; })()}<a class="hm-btn glass" href="#/learn${par ? "/learning" : "/tasks"}">${ic("cal")}View my plan</a></div>
           <ul class="hm-trust">${[["shield", "#7C3AED", "Age-appropriate", "learning"], ["chart", "#16A34A", "Skill-based", "growth"], ["star", "#E11D74", "Trusted by", "parents & educators"]].map(([i, c, a, b], n) => `<li style="--c:${c};--i:${n}"><span>${ic(i)}</span>${a}<br>${b}</li>`).join("")}</ul>
         </div>
-        <div class="hm-scene" aria-hidden="true">${learningScene("kits")}</div>
+        <div class="hx-scene" aria-hidden="true">
+          <svg class="hx-wave" viewBox="0 0 1000 300" preserveAspectRatio="none"><defs><linearGradient id="hx-hill" x2="0" y2="1"><stop stop-color="#b494f2"/><stop offset="1" stop-color="#d9cdfa"/></linearGradient><linearGradient id="hx-line"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".32" stop-color="#fffbdb"/><stop offset=".72" stop-color="#ffe483"/><stop offset="1" stop-color="#fce4ff" stop-opacity="0"/></linearGradient></defs><path class="w1" d="M0 300 C 160 295 290 300 410 257 S 650 151 755 112 S 914 81 1000 134 L1000 300 Z"/><path class="gl" d="M360 270 C 520 204 650 152 755 112 S 914 81 1000 134"/></svg>
+          <span class="hx-pod"></span><img class="hx-kits" src="assets/generated/kits-v1.webp" alt=""><span class="hx-rays"><i></i><i></i><i></i></span>
+          <span class="hx-book">${ic("book")}</span><img class="hx-kid" src="assets/generated/student-v1.webp" alt="">
+          <svg class="hx-cloud" viewBox="0 0 1000 72" preserveAspectRatio="none"><defs><linearGradient id="hx-foreground" x2="0" y2="1"><stop stop-color="#f3edff"/><stop offset="1" stop-color="#c7b7f1"/></linearGradient></defs><path d="M0 72 C 115 70 156 27 233 23 S 353 63 436 65 S 556 38 628 45 S 751 59 824 38 S 931 6 1000 13 L1000 72 Z"/></svg>
+        </div>
       </section>
 
       <section class="hm-sec" aria-labelledby="hm-ex">

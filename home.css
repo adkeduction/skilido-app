@@ -245,3 +245,66 @@
   .hm-scene .scene-kits { height: 226px; width: auto; max-height: none; bottom: 7%; }
   .hm-scene .scene-student { height: 290px; width: auto; max-height: none; max-width: none; bottom: -12%; }
 }
+
+/* ===== Hero banner v2 (image-12 match) — laptop ===== */
+@media (min-width: 761px) {
+  .hm-hero.hx { display: block; container-type: inline-size; aspect-ratio: 4.45 / 1; min-height: 0; padding: 0; border-radius: 34px;
+    background: radial-gradient(120% 140% at 100% 0%, #CDBEFA 0%, rgba(205,190,250,0) 55%), linear-gradient(100deg, #F6F3FF 0%, #EEE8FF 42%, #DCD0FB 72%, #CBB9F7 100%); }
+  .hm-hero.hx .hm-glow { display: none; }
+  .hm-hero.hx .hm-copy { position: absolute; z-index: 3; left: 4.9cqw; top: 0; bottom: 0; width: 50cqw; padding: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .hm-hero.hx .hm-hello { font-size: 3.8cqw; line-height: 1.1; letter-spacing: -.035em; }
+  .hm-hero.hx h1 { margin-top: 1cqw; font-size: 2.3cqw; line-height: 1.15; letter-spacing: -.02em; }
+  .hm-hero.hx h1 .hm-swoosh { height: .7cqw; bottom: -.45cqw; }
+  .hm-hero.hx .hm-sub, .hm-hero.hx .hm-trust { display: none; }
+  .hm-hero.hx .hm-ctas { margin-top: 1.9cqw; gap: 1.2cqw; flex-wrap: nowrap; }
+  .hm-hero.hx .hm-btn { min-height: 3.8cqw; padding: 0 1.9cqw; font-size: 1.25cqw; gap: .75cqw; }
+  .hm-hero.hx .hm-btn .ic { width: 1.25cqw; height: 1.25cqw; }
+  .hm-hero.hx .hm-btn .ic-solid { width: 1cqw; height: 1cqw; }
+  .hx-scene { position: absolute; inset: 0; z-index: 1; pointer-events: none; animation: hm-scene 1s var(--out) .2s both; }
+  .hx-wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hx-wave .w1 { fill: rgba(255,255,255,.28); }
+  .hx-wave .w2 { fill: rgba(255,255,255,.34); }
+  .hx-wave .gl { fill: none; stroke: #F5C443; stroke-width: 2; stroke-linecap: round; opacity: .85; vector-effect: non-scaling-stroke; }
+  .hx-pod { position: absolute; left: 58.8%; width: 20%; top: 74%; height: 15%; border-radius: 50%;
+    background: radial-gradient(closest-side, #E9E1FF 0%, #D6C9FB 62%, #C3B2F4 100%); box-shadow: 0 1.2cqw 2cqw -1.2cqw rgba(84,58,180,.45), inset 0 .3cqw 0 rgba(255,255,255,.7); }
+  .hx-kits { position: absolute; left: 60.6%; width: 17%; bottom: 17%; height: auto; filter: drop-shadow(0 1cqw 1.2cqw rgba(60,40,140,.25)); animation: hm-float 5.5s ease-in-out infinite; }
+  .hx-rays { position: absolute; left: 58.6%; top: 27%; width: 3cqw; height: 3cqw; }
+  .hx-rays i { position: absolute; left: 50%; bottom: 0; width: .32cqw; height: 1.3cqw; border-radius: 9px; background: #F7B500; transform-origin: 50% 100%; animation: hm-twinkle 2.6s ease-in-out infinite; }
+  .hx-rays i:nth-child(1) { transform: rotate(-50deg); } .hx-rays i:nth-child(2) { transform: rotate(-12deg); animation-delay: .3s; } .hx-rays i:nth-child(3) { transform: rotate(26deg); animation-delay: .6s; }
+  .hx-book { position: absolute; left: 76.4%; top: 11%; width: 2.6cqw; height: 2.6cqw; color: #7C5CF0; opacity: .75; animation: hm-float 4.5s ease-in-out -1s infinite; }
+  .hx-book .ic { width: 100%; height: 100%; }
+  .hx-kid { position: absolute; left: 77.6%; height: 99%; top: 5.6%; width: auto; z-index: 1; filter: drop-shadow(0 1cqw 1.4cqw rgba(60,40,140,.22)); }
+  .hx-cloud { position: absolute; z-index: 2; left: 50%; right: 0; bottom: 0; width: 50%; height: 15%; }
+  .hx-cloud path { fill: #fff; opacity: .92; }
+}
+@media (max-width: 760px) { .hx-scene { display: none; } }
+
+/* Student Home reference. Scale the desktop composition with the banner width. */
+@media (min-width: 768px) {
+  .hm-hero.hx-student {
+    aspect-ratio: 4.45;
+    border-radius: clamp(25px, 3.2vw, 48px);
+    background: radial-gradient(ellipse at 70% 95%, #bba3f0a6, transparent 63%),
+      linear-gradient(112deg, #f5f0ff 0%, #eee7fc 36%, #d4c4fa 83%, #cab8f7);
+    filter: none;
+    box-shadow: inset 0 0 0 1px #e3d9f9, 0 18px 32px -23px #ae94df80;
+  }
+  .hm-hero.hx-student .hm-copy { left: 5.1cqw; bottom: .75cqw; width: 53cqw; }
+  .hm-hero.hx-student .hm-hello { font-size: 3.78cqw; line-height: 1.02; letter-spacing: -.032em; text-wrap: initial; }
+  .hm-hero.hx-student h1 { font-size: 2.54cqw; margin-top: .8cqw; }
+  .hm-hero.hx-student .hm-ctas { margin-top: 2.35cqw; gap: .97cqw; margin-left: -.29cqw; }
+  .hm-hero.hx-student .hm-btn { min-height: max(44px, 3.93cqw); padding-inline: 1.78cqw; gap: .89cqw; font-size: max(12px, 1.4cqw); }
+  .hm-hero.hx-student .hm-btn .ic { width: max(14px, 1.48cqw); height: max(14px, 1.48cqw); }
+  .hm-hero.hx-student .hm-btn.sun { background: linear-gradient(#ffe464, #ffcc1d 48%, #ffba05); }
+  .hm-hero.hx-student .hm-swoosh { height: .83cqw; stroke: #ffd124; }
+  .hx-student .hx-wave .w1 { fill: url(#hx-hill); }
+  .hx-student .hx-wave .gl { stroke: url(#hx-line); opacity: 1; }
+  .hx-student .hx-pod { left: 59%; width: 20%; height: 13%; top: 75%; background: radial-gradient(ellipse at 50% 0%, #f2eaff, #c5a3fc); box-shadow: 0 .65cqw 0 #ae89ed, 0 1.1cqw 1.1cqw -.6cqw #6740bb; }
+  .hx-student .hx-kits { left: 60%; width: 18%; bottom: 18%; }
+  .hx-student .hx-rays { left: 69.5%; top: 26%; }
+  .hx-student .hx-book { left: 77.3%; top: 13%; color: #fff; opacity: .95; transform: rotate(-23deg); }
+  .hx-student .hx-kid { left: 78%; height: 99%; top: 5%; }
+  .hx-student .hx-cloud { left: 35%; width: 65%; height: 16%; }
+  .hx-student .hx-cloud path { fill: url(#hx-foreground); stroke: #faf5ff; stroke-width: 2.5; opacity: 1; }
+  .hx-student :is(.hx-kits, .hx-book, .hx-rays i) { animation: none; }
+}
