@@ -33,7 +33,12 @@
     if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.message || "This file couldn't be opened."); e.status = r.status; throw e; }
     return { buf: await r.arrayBuffer(), headers: r.headers };
   }
-  function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3800); }
+  function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; t.classList.remove("out", "in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toastT); toastT = setTimeout(() => { t.classList.add("out"); toastT = setTimeout(() => (t.hidden = true), 200); }, 3800); }
+  /* leave animations: play the closing motion, then remove (instant when the user prefers less motion) */
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function leave(el, ms = 180) { if (!el || el.dataset.leaving) return; el.dataset.leaving = "1"; if (calm()) return el.remove(); el.classList.add("out"); setTimeout(() => el.remove(), ms); }
+  /* new page content rises in, a few blocks at a time */
+  function enter(page) { if (calm()) return; [...page.children].forEach((c, i) => { c.style.animationDelay = `${Math.min(i, 5) * 45}ms`; c.classList.add("enter"); }); $$(".tile, .book, .row:not(.head)", page).slice(0, 18).forEach((c, i) => { c.style.animationDelay = `${80 + i * 28}ms`; c.classList.add("enter"); }); }
 
   /* ---------- small formatters ---------- */
   const size = (n) => (!n ? "" : n > 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -60,56 +65,95 @@
   /* ---------- dialogs, menus ---------- */
   function modal(html, { wide = false, onClose } = {}) {
     const m = document.createElement("div"); m.className = `modal${wide ? " wide" : ""}`; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.innerHTML = `<div>${html}</div>`;
-    const close = () => { m.remove(); document.removeEventListener("keydown", key); if (onClose) onClose(); };
+    const close = () => { if (m.dataset.leaving) return; leave(m); document.removeEventListener("keydown", key); if (onClose) onClose(); };
     const key = (e) => { if (e.key === "Escape") close(); };
     m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) close(); }); document.addEventListener("keydown", key);
     document.body.appendChild(m); setTimeout(() => { const f = $("input, select, textarea, button:not([data-close])", m); if (f) f.focus(); }, 30); m.close = close; return m;
   }
-  function confirmBox(title, text, okLabel = "Confirm", danger = false) { return new Promise((res) => { const m = modal(`<div class="head"><h2>${title}</h2></div><p class="muted">${text}</p><div class="foot"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? "danger solid" : "primary"}" data-ok>${okLabel}</button></div>`, { onClose: () => res(false) }); $("[data-ok]", m).addEventListener("click", () => { res(true); m.remove(); }); }); }
+  function confirmBox(title, text, okLabel = "Confirm", danger = false) { return new Promise((res) => { const m = modal(`<div class="head"><h2>${title}</h2></div><p class="muted">${text}</p><div class="foot"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? "danger solid" : "primary"}" data-ok>${okLabel}</button></div>`, { onClose: () => res(false) }); $("[data-ok]", m).addEventListener("click", () => { res(true); m.close(); }); }); }
   function menu(anchor, items) {
     $$(".menu").forEach((x) => x.remove()); const m = document.createElement("div"); m.className = "menu"; m.setAttribute("role", "menu");
     m.innerHTML = items.map((it, i) => (it === "-" ? "<hr>" : `<button role="menuitem" data-i="${i}" class="${it.danger ? "danger" : ""}">${ic(it.icon || "chev")}${esc(it.label)}</button>`)).join("");
     document.body.appendChild(m); const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
     m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`; m.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
-    const close = () => { m.remove(); document.removeEventListener("click", out, true); }, out = (e) => { if (!m.contains(e.target)) close(); };
+    const close = () => { leave(m, 140); document.removeEventListener("click", out, true); document.removeEventListener("keydown", esc_, true); }, out = (e) => { if (!m.contains(e.target)) close(); }, esc_ = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); anchor.focus(); } };
+    m.style.transformOrigin = `${r.right - w > 8 ? "right" : "left"} ${r.bottom + 6 + h > innerHeight ? "bottom" : "top"}`; document.addEventListener("keydown", esc_, true);
     m.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; close(); items[+b.dataset.i].run(); });
     setTimeout(() => document.addEventListener("click", out, true), 0); const f = $("button", m); if (f) f.focus();
   }
 
   /* ================= sign-in, invitation, reset ================= */
-  const authSide = `<aside class="auth-side"><span class="auth-arc a1" aria-hidden="true"></span><span class="auth-arc a2" aria-hidden="true"></span><span class="auth-glow" aria-hidden="true"></span><div class="auth-side-in"><img src="/assets/brand/skilido-light.webp" alt="Skilido" width="150" height="46"><div class="auth-copy"><h1>Sales Workspace</h1><p>Secure decks, brochures, pricing, and books in one place.</p></div>
-    <ul class="auth-points"><li><span class="tile">${ic("lock")}</span>Skilido employees only</li><li><span class="tile">${ic("shield")}</span>Protected files are watermarked</li><li><span class="tile">${ic("activity")}</span>Access is monitored</li></ul></div></aside>`;
-  const pwField = (id, label, auto, hint = "") => `<label class="field"><span>${label}</span><div class="pw"><input id="${id}" type="password" autocomplete="${auto}" required minlength="${auto === "new-password" ? 10 : 1}" maxlength="128"><button type="button" data-act="peek" aria-label="Show password">Show</button></div>${hint ? `<small>${hint}</small>` : ""}</label>`;
-  function authPage(inner) { shellOn = false; app.innerHTML = `<div class="auth">${authSide}<main class="auth-main"><div class="auth-card">${inner}</div></main></div>`; const f = $("input", app); if (f) f.focus(); }
+  /* the folder of sales files, drawn in SVG so it stays sharp at any size */
+  const ART = `<svg class="auth-art" viewBox="0 0 440 330" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="fa-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C7BFF"/><stop offset="1" stop-color="#1D3CC4"/></linearGradient>
+    <linearGradient id="fa-front" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#6E9BFF" stop-opacity=".97"/><stop offset=".55" stop-color="#2F5BF0" stop-opacity=".96"/><stop offset="1" stop-color="#1A37C2"/></linearGradient>
+    <linearGradient id="fa-lock" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B6ECFF"/><stop offset="1" stop-color="#3A8CF5"/></linearGradient>
+    <linearGradient id="fa-sheet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FF"/><stop offset="1" stop-color="#D8E1FB"/></linearGradient>
+    <radialGradient id="fa-glow"><stop offset="0" stop-color="#5B8CFF" stop-opacity=".85"/><stop offset="1" stop-color="#5B8CFF" stop-opacity="0"/></radialGradient>
+    <filter id="fa-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#061046" flood-opacity=".35"/></filter></defs>
+    <ellipse cx="220" cy="306" rx="190" ry="20" fill="url(#fa-glow)"/>
+    <path d="M58 98q0-18 18-18h92q8 0 13 6l12 14h172q18 0 18 18v168q0 18-18 18H76q-18 0-18-18z" fill="url(#fa-back)"/>
+    <rect x="130" y="22" width="210" height="160" rx="14" fill="url(#fa-sheet)" transform="rotate(5 235 102)" opacity=".9"/>
+    <g filter="url(#fa-sh)">
+      <g class="doc d1" transform="rotate(-13 120 112)"><rect x="80" y="56" width="82" height="108" rx="11" fill="#fff"/><rect x="92" y="76" width="46" height="30" rx="7" fill="#E5484D"/><text x="115" y="96" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="14" font-weight="800" fill="#fff">PDF</text><rect x="92" y="118" width="56" height="5" rx="2.5" fill="#E3E8F5"/><rect x="92" y="130" width="40" height="5" rx="2.5" fill="#E3E8F5"/></g>
+      <g class="doc d2" transform="rotate(-4 192 100)"><rect x="150" y="46" width="82" height="108" rx="11" fill="#fff"/><rect x="164" y="66" width="38" height="38" rx="9" fill="#F07A1A"/><text x="183" y="92" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="20" font-weight="800" fill="#fff">P</text><rect x="164" y="116" width="54" height="5" rx="2.5" fill="#E3E8F5"/><rect x="164" y="128" width="38" height="5" rx="2.5" fill="#E3E8F5"/></g>
+      <g class="doc d3" transform="rotate(5 262 104)"><rect x="220" y="50" width="82" height="108" rx="11" fill="#fff"/><rect x="234" y="70" width="38" height="38" rx="9" fill="#1F9D55"/><text x="253" y="96" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="20" font-weight="800" fill="#fff">X</text><rect x="234" y="120" width="54" height="5" rx="2.5" fill="#E3E8F5"/><rect x="234" y="132" width="38" height="5" rx="2.5" fill="#E3E8F5"/></g>
+      <g class="doc d4" transform="rotate(13 330 118)"><rect x="290" y="66" width="80" height="104" rx="11" fill="#fff"/><rect x="304" y="86" width="38" height="38" rx="9" fill="#6D4AE8"/><path d="M318 96v18l14-9z" fill="#fff"/><rect x="304" y="134" width="50" height="5" rx="2.5" fill="#E3E8F5"/></g>
+    </g>
+    <path d="M44 150q-2-16 14-16h324q16 0 14 16l-14 130q-2 16-18 16H76q-16 0-18-16z" fill="url(#fa-front)"/>
+    <path d="M58 134h324q16 0 14 16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <image href="/assets/brand/skilido-light.webp" x="140" y="196" width="160" height="48"/>
+    <g class="lock" filter="url(#fa-sh)"><rect x="326" y="236" width="70" height="70" rx="18" fill="url(#fa-lock)"/><rect x="326.5" y="236.5" width="69" height="69" rx="17.5" fill="none" stroke="#fff" stroke-opacity=".6"/><path d="M350 266v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><rect x="344" y="264" width="34" height="27" rx="6" fill="#fff"/><circle cx="361" cy="276" r="3.6" fill="#2F6FE0"/><rect x="359.5" y="277" width="3" height="7" rx="1.5" fill="#2F6FE0"/></g></svg>`;
+  const authSide = `<aside class="auth-side"><span class="auth-arc a1" aria-hidden="true"></span><span class="auth-arc a2" aria-hidden="true"></span><div class="auth-side-in"><img class="auth-logo" src="/assets/brand/skilido-light.webp" alt="Skilido" width="150" height="46"><div class="auth-copy"><h1>Sales <span>Workspace</span></h1><p>Your central space for sales resources, books, decks, pricing, and more.</p></div>${ART}</div></aside>`;
+  const inField = (id, label, icon, type, auto, ph, extra = "") => `<label class="field" for="${id}"><span>${label}</span><div class="inp">${ic(icon)}<input id="${id}" type="${type}" autocomplete="${auto}" placeholder="${ph}" required ${extra}></div></label>`;
+  const pwField = (id, label, auto, hint = "", ph = "Enter your password") => `<label class="field" for="${id}"><span>${label}</span><div class="inp pw">${ic("lock")}<input id="${id}" type="password" autocomplete="${auto}" placeholder="${ph}" required minlength="${auto === "new-password" ? 10 : 1}" maxlength="128"><button type="button" data-act="peek" aria-label="Show password" aria-pressed="false">Show</button></div>${hint ? `<small>${hint}</small>` : ""}</label>`;
+  const arrow = `<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+  /* the side panel stays put between sign-in screens; only the card changes, with a short fade */
+  function authPage(inner) {
+    const fresh = !$(".auth", app); shellOn = false;
+    if (fresh) app.innerHTML = `<div class="auth">${authSide}<main class="auth-main"><div class="auth-card"></div></main></div>`;
+    const card = $(".auth-card", app); card.innerHTML = inner; card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
+    const f = $("input", card); if (f) f.focus({ preventScroll: true });
+  }
+  const busy = (b, on, label) => { b.disabled = on; b.classList.toggle("busy", on); if (label) b.querySelector(".lbl").textContent = label; };
   function loginView(msg = "", kind = "bad") {
-    authPage(`<div><h2>Sign in</h2><p class="lead">Use your Skilido work email.</p></div>${msg ? `<div class="auth-msg ${kind}">${esc(msg)}</div>` : ""}
-      <form id="f-login" novalidate><label class="field"><span>Work email</span><input id="l-email" type="email" autocomplete="username" placeholder="name@skilido.com" required></label>${pwField("l-pass", "Password", "current-password")}
-      <button class="btn primary" type="submit">Sign in</button></form><a class="auth-link" href="#/forgot">Forgot password?</a><p class="auth-foot">${ic("info")}Account access is managed by your administrator.</p>`);
-    $("#f-login").addEventListener("submit", async (e) => { e.preventDefault(); const b = $("button[type=submit]", e.target), email = $("#l-email").value.trim().toLowerCase();
-      if (!/@skilido\.com$/.test(email)) return loginView("Use your @skilido.com work email.");
-      b.disabled = true; b.textContent = "Signing in…"; const r = await api("POST", "/auth/login", { email, password: $("#l-pass").value }); b.disabled = false; b.textContent = "Sign in";
-      if (!r.ok) { loginView(r.data.message || "That didn't work. Please try again."); $("#l-email").value = email; return; }
+    authPage(`<div class="auth-h"><h2>Sign in</h2><p class="lead">Use your Skilido work email to access Sales Workspace.</p></div>${msg ? `<div class="auth-msg ${kind}" role="alert">${esc(msg)}</div>` : ""}
+      <form id="f-login" novalidate>${inField("l-email", "Work email", "mail", "email", "username", "name@skilido.com")}${pwField("l-pass", "Password", "current-password")}
+      <button class="btn primary go" type="submit"><span class="lbl">Sign in</span>${arrow}</button></form><a class="auth-link" href="#/forgot">Forgot password?</a>`);
+    $("#f-login").addEventListener("submit", async (e) => { e.preventDefault(); const b = $("button[type=submit]", e.target), email = $("#l-email").value.trim().toLowerCase(), pass = $("#l-pass").value;
+      if (!/@skilido\.com$/.test(email)) { loginView("Use your @skilido.com work email."); $("#l-email").value = email; return; }
+      if (!pass) { loginView("Enter your password."); $("#l-email").value = email; $("#l-pass").focus(); return; }
+      busy(b, true, "Signing in…"); const r = await api("POST", "/auth/login", { email, password: pass }); busy(b, false, "Sign in");
+      if (!r.ok) { loginView(r.data.message || "That didn't work. Please try again."); $("#l-email").value = email; $("#l-pass").focus(); return; }
       tok.set(r.data.token); ME = r.data.me; location.hash = ME.role === "admin" ? "#/admin" : "#/files"; render(); });
   }
   function forgotView() {
-    authPage(`<div><h2>Forgot your password?</h2><p class="lead">Enter your work email. Your administrator will be asked to send you a reset link.</p></div><form id="f-forgot"><label class="field"><span>Work email</span><input id="fg-email" type="email" placeholder="name@skilido.com" required></label><button class="btn primary" type="submit">Request a reset link</button></form><a class="auth-link" href="#/login">Back to sign in</a>`);
-    $("#f-forgot").addEventListener("submit", async (e) => { e.preventDefault(); const r = await api("POST", "/auth/forgot", { email: $("#fg-email").value }); if (!r.ok) return toast(r.data.message || "Please try again."); authPage(`<div><h2>Request sent</h2><p class="lead">If that email has an account, your Skilido administrator will send you a reset link. Links work once and expire after 24 hours.</p></div><a class="btn" href="#/login">Back to sign in</a>`); });
+    authPage(`<div class="auth-h"><h2>Forgot your password?</h2><p class="lead">Enter your work email and we'll help you set a new one.</p></div><form id="f-forgot" novalidate>${inField("fg-email", "Work email", "mail", "email", "username", "name@skilido.com")}<button class="btn primary go" type="submit"><span class="lbl">Send reset link</span>${arrow}</button></form><a class="auth-link" href="#/login">Back to sign in</a>`);
+    $("#f-forgot").addEventListener("submit", async (e) => { e.preventDefault(); const email = $("#fg-email").value.trim().toLowerCase(); if (!/@skilido\.com$/.test(email)) return toast("Use your @skilido.com work email.");
+      const b = $("button[type=submit]", e.target); busy(b, true, "Sending…"); const r = await api("POST", "/auth/forgot", { email }); busy(b, false, "Send reset link"); if (!r.ok) return toast(r.data.message || "Please try again.");
+      authPage(`<div class="auth-done">${ic("mail")}</div><div class="auth-h"><h2>Check your inbox</h2><p class="lead">${r.data.email ? `If <b>${esc(email)}</b> has an account, a reset link is on its way. It works once and expires after 24 hours.` : "If that email has an account, your Skilido administrator will send you a reset link. Links work once and expire after 24 hours."}</p></div><a class="btn" href="#/login">Back to sign in</a>`); });
   }
+  /* a new password: one quiet hint line that turns green when the password meets the server's rules */
+  const pwOk = (a) => a.length >= 10 && /[a-z]/i.test(a) && /\d/.test(a);
+  const hintHTML = `<p class="pw-hint" id="pw-hint">At least 10 characters, with letters and a number.</p>`;
+  function watchPw(i1, i2) { const h = $("#pw-hint"), up = () => { const good = pwOk(i1.value), same = !!i2.value && i1.value === i2.value; h.classList.toggle("ok", good && same); h.textContent = !good ? "At least 10 characters, with letters and a number." : !i2.value ? "Now type it again to confirm." : same ? "Looks good." : "The two passwords don't match yet."; }; i1.addEventListener("input", up); i2.addEventListener("input", up); return () => pwOk(i1.value) && i1.value === i2.value; }
   async function linkView(token, mode) {
-    authPage(skel(2)); const r = await api("POST", "/auth/link", { token });
-    if (!r.ok) return authPage(`<div><h2>This link doesn't work</h2><p class="lead">${esc(r.data.message || "It may have expired or been used already.")}</p></div><a class="btn" href="#/login">Go to sign in</a>`);
-    const invite = r.data.kind === "invite";
-    authPage(`<div><h2>${invite ? `Welcome, ${esc(r.data.name.split(" ")[0])}` : "Choose a new password"}</h2><p class="lead">${invite ? "Create a password for your Sales Workspace account." : "Set a new password for your account."}</p></div><div class="auth-email">${ic("mail")}<span>${esc(r.data.email)}</span></div>
-      <form id="f-set">${pwField("s-p1", "New password", "new-password", "At least 10 characters, with letters and a number.")}${pwField("s-p2", "Confirm password", "new-password")}<div class="auth-msg bad" id="s-msg" hidden></div><button class="btn primary" type="submit">${invite ? "Create password" : "Save new password"}</button></form>`);
-    $("#f-set").addEventListener("submit", async (e) => { e.preventDefault(); const a = $("#s-p1").value, b = $("#s-p2").value, m = $("#s-msg"); m.hidden = true;
-      if (a !== b) { m.textContent = "The two passwords don't match."; m.hidden = false; return; }
-      const x = await api("POST", "/auth/set-password", { token, password: a }); if (!x.ok) { m.textContent = x.data.message || "Please try again."; m.hidden = false; return; }
-      history.replaceState(null, "", location.pathname + "#/"); if (x.data.pending) return authPage(`<div><h2>Password saved</h2><p class="lead">Your account is waiting for an administrator to approve it. You can sign in once it's approved.</p></div><a class="btn" href="#/login">Go to sign in</a>`);
-      tok.set(x.data.token); ME = x.data.me; render(); });
+    authPage(`<div class="auth-h"><h2>${mode === "welcome" ? "Set your password" : "Reset your password"}</h2><p class="lead">Checking your link…</p></div>${skel(2)}`); const r = await api("POST", "/auth/link", { token });
+    if (!r.ok) return authPage(`<div class="auth-h"><h2>This link has expired</h2><p class="lead">${esc(r.data.message || "It may have been used already.")}</p></div><a class="btn" href="#/login">Go to sign in</a>`);
+    const invite = r.data.kind === "invite", label = invite ? "Set password" : "Reset password";
+    authPage(`<div class="auth-h"><h2>${invite ? "Set your password" : "Reset your password"}</h2><p class="lead">For <b>${esc(r.data.email)}</b></p></div>
+      <form id="f-set" novalidate>${pwField("s-p1", "New password", "new-password", "", "Create a password")}${pwField("s-p2", "Confirm password", "new-password", "", "Type it again")}${hintHTML}<div class="auth-msg bad" id="s-msg" role="alert" hidden></div><button class="btn primary go" type="submit"><span class="lbl">${label}</span>${arrow}</button></form><a class="auth-link" href="#/login">Back to sign in</a>`);
+    const ok = watchPw($("#s-p1"), $("#s-p2"));
+    $("#f-set").addEventListener("submit", async (e) => { e.preventDefault(); const a = $("#s-p1").value, m = $("#s-msg"), b = $("button[type=submit]", e.target); m.hidden = true;
+      if (!ok()) { m.textContent = a !== $("#s-p2").value && pwOk(a) ? "The two passwords don't match." : "Use at least 10 characters, with letters and a number."; m.hidden = false; return; }
+      busy(b, true, "Saving…"); const x = await api("POST", "/auth/set-password", { token, password: a }); busy(b, false, label); if (!x.ok) { m.textContent = x.data.message || "Please try again."; m.hidden = false; return; }
+      history.replaceState(null, "", location.pathname + "#/"); if (x.data.pending) return authPage(`<div class="auth-h"><h2>Password saved</h2><p class="lead">An administrator needs to approve your account before you can sign in.</p></div><a class="btn" href="#/login">Go to sign in</a>`);
+      tok.set(x.data.token); ME = x.data.me; toast("Password saved."); render(); });
   }
   function changeView() {
-    authPage(`<div><h2>Set your own password</h2><p class="lead">You signed in with a temporary password. Choose a new one to continue.</p></div><form id="f-ch">${pwField("c-cur", "Temporary password", "current-password")}${pwField("c-p1", "New password", "new-password", "At least 10 characters, with letters and a number.")}<div class="auth-msg bad" id="c-msg" hidden></div><button class="btn primary" type="submit">Save and continue</button></form><button class="btn ghost" data-act="signout">Sign out</button>`);
-    $("#f-ch").addEventListener("submit", async (e) => { e.preventDefault(); const m = $("#c-msg"), r = await api("POST", "/auth/password", { current: $("#c-cur").value, password: $("#c-p1").value }); if (!r.ok) { m.textContent = r.data.message; m.hidden = false; return; } ME.mustChange = false; toast("Password saved."); render(); });
+    authPage(`<div class="auth-h"><h2>Set your password</h2><p class="lead">Replace the temporary password you were given.</p></div><form id="f-ch" novalidate>${pwField("c-cur", "Temporary password", "current-password", "", "Temporary password")}${pwField("c-p1", "New password", "new-password", "", "Create a password")}${pwField("c-p2", "Confirm password", "new-password", "", "Type it again")}${hintHTML}<div class="auth-msg bad" id="c-msg" role="alert" hidden></div><button class="btn primary go" type="submit"><span class="lbl">Set password</span>${arrow}</button></form><button class="auth-link" data-act="signout">Sign out</button>`);
+    const ok = watchPw($("#c-p1"), $("#c-p2"));
+    $("#f-ch").addEventListener("submit", async (e) => { e.preventDefault(); const m = $("#c-msg"); m.hidden = true; if (!ok()) { m.textContent = "Use at least 10 characters, with letters and a number, typed the same twice."; m.hidden = false; return; } const b = $("button[type=submit]", e.target); busy(b, true, "Saving…"); const r = await api("POST", "/auth/password", { current: $("#c-cur").value, password: $("#c-p1").value }); busy(b, false, "Set password"); if (!r.ok) { m.textContent = r.data.message; m.hidden = false; return; } ME.mustChange = false; toast("Password saved."); render(); });
   }
   async function signOut(msg) {
     if (tok.get() && !msg) await api("POST", "/auth/logout"); tok.set(""); ME = null; closeViewer(true); $$(".modal, .drawer, .menu").forEach((x) => x.remove());
@@ -118,16 +162,18 @@
 
   /* ================= the workspace shell ================= */
   /* the team has one place: Resources. Administrators get four tabs. */
-  const TEAM_NAV = [["files", "Resources", "folder"]];
+  const TEAM_NAV = [["files", "Home", "home"], ["favs", "Favourites", "star"]];
   const ADMIN_NAV = [["admin/files", "Files", "folder"], ["admin/team", "Team", "users"], ["admin/activity", "Activity", "activity"], ["admin/settings", "Settings", "settings"]];
   function shell() {
     const isAdmin = ME.role === "admin", nav = (list) => list.map(([k, l, i]) => `<a href="#/${k}" data-nav="${k}">${ic(i)}<span>${l}</span></a>`).join("");
     const top = `<form class="search" id="f-search" role="search">${ic("search")}<input type="search" id="q" placeholder="Search files and folders" aria-label="Search" autocomplete="off"></form><span class="grow"></span>
         <button class="btn ghost icon bell" data-act="notices" aria-label="Notifications">${ic("bell")}<i id="bell-dot" hidden></i></button>`;
     if (!isAdmin) {
-      app.innerHTML = `<div class="shell solo" id="shell"><div class="main"><header class="top" id="top"><a class="brand" href="#/files"><img src="/assets/brand/skilido-dark.webp" alt="Skilido" width="96" height="29"><span>Sales<br>Workspace</span></a>${top}
-        <button class="btn ghost av-btn" data-act="account" aria-label="Your account"><span class="av">${esc(ME.name.trim()[0] || "S")}</span></button></header>
-        <main class="page" id="page" tabindex="-1"></main></div></div>`;
+      /* the sales team: a slim two-tab rail (Home, Favourites), the top bar, and the page */
+      app.innerHTML = `<div class="shell solo" id="shell"><header class="top" id="top"><a class="brand" href="#/files"><img src="/assets/brand/skilido-dark.webp" alt="Skilido" width="96" height="29"><span>Sales<br>Workspace</span></a>${top}
+          <button class="av-btn" data-act="account" aria-label="Your account" aria-haspopup="menu"><span class="av">${esc(ME.name.trim()[0] || "S")}</span></button></header>
+        <nav class="rail" aria-label="Workspace">${TEAM_NAV.map(([k, l, i]) => `<a href="#/${k}" data-nav="${k}" title="${l}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
+        <main class="page" id="page" tabindex="-1"></main></div>`;
     } else {
       app.innerHTML = `<div class="shell" id="shell"><aside class="side" aria-label="Admin"><div class="brand"><img src="/assets/brand/skilido-dark.webp" alt="Skilido" width="96" height="29"><span>Sales<br>Workspace</span></div>
         <nav class="nav">${nav(ADMIN_NAV)}</nav>
@@ -145,21 +191,24 @@
     const r = await api("GET", "/home"); if (!r.ok) return; const c = r.data.counts, set = (id, n) => { const el = $(id); if (el) { el.hidden = !n; el.textContent = n > 99 ? "99+" : n; } };
     const d = $("#bell-dot"); if (d) d.hidden = !(c.notices || c.newAnnouncements); return r.data;
   }
-  function setNav(k) { $$(".nav a").forEach((a) => (a.dataset.nav === k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"))); const s = $("#shell"); if (s) s.classList.remove("open"); }
+  function setNav(k) { $$(".rail a").forEach((a) => (a.dataset.nav === k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"))); $$(".nav a").forEach((a) => (a.dataset.nav === k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"))); const s = $("#shell"); if (s) s.classList.remove("open"); }
 
   /* ---------- tiles and rows ---------- */
   const meta = (it) => [it.type === "folder" ? `${it.children ?? 0} item${it.children === 1 ? "" : "s"}` : TYPE_LABEL[it.type] || "", it.pages ? `${it.pages} pages` : "", it.type !== "folder" ? size(it.size) : ""].filter(Boolean).join(" · ");
   const href = (it) => (it.kind === "folder" ? `#/files/${it.id}` : `#/file/${it.id}`);
   function tile(it) {
-    if (it.kind === "folder") return `<a class="tile folder" href="${href(it)}">${badge(it)}<div><b>${esc(it.name)}</b><small>${esc(meta(it))}</small>${permChips(it.perm) ? `<div class="tags" style="margin-top:6px">${permChips(it.perm)}</div>` : ""}</div></a>`;
-    return `<div class="tile"><a href="${href(it)}" style="display:contents;color:inherit">${badge(it, "lg")}<b>${esc(it.name)}</b></a><small>${esc(meta(it))}${it.path ? ` · ${esc(it.path)}` : ""}</small><div class="tags">${it.isNew ? `<span class="chip new">New</span>` : ""}${permChips(it.perm)}</div></div>`;
+    const tags = `${it.kind === "file" && it.isNew ? `<span class="chip new">New</span>` : ""}${permChips(it.perm)}`;
+    const sub = [meta(it), it.kind === "file" ? it.path : ""].filter(Boolean).map(esc).join(" · ").replace(/ · /g, '<span class="dot">·</span>');
+    /* one card for folders and files: icon, name and details in a row, access chips under the name, a menu at the top right */
+    return `<article class="tile ${it.kind}" data-id="${it.id}"><a class="tile-link" href="${href(it)}" aria-label="Open ${esc(it.name)}"></a>${badge(it)}<div class="tile-t"><b>${esc(it.name)}</b><small>${sub}</small>${tags ? `<div class="tags">${tags}</div>` : ""}</div><button class="tile-more" data-act="more" data-id="${it.id}" aria-label="More options for ${esc(it.name)}" aria-haspopup="menu">${ic("dots")}</button></article>`;
   }
   function rowsHTML(items, { head = true } = {}) {
     if (!items.length) return "";
     return `<div class="rows" role="list">${head ? `<div class="row head" role="presentation"><span></span><span>Name</span><span class="c">Access</span><span class="c">Size</span><span class="c">Updated</span><span></span></div>` : ""}${items.map((it) => `<div class="row" role="listitem"><a href="${href(it)}" style="display:contents;color:inherit">${badge(it)}<span><b>${esc(it.name)}</b><small>${esc(it.path || meta(it))}${it.viewedAt ? ` · viewed ${when(it.viewedAt)}` : ""}</small></span></a><span class="c">${permChips(it.perm) || `<span class="chip ok">${ic("check")}Standard</span>`}${it.isNew ? ` <span class="chip new">New</span>` : ""}</span><span class="c">${it.kind === "folder" ? "—" : size(it.size)}</span><span class="c">${when(it.publishedAt || it.updatedAt)}</span><span></span></div>`).join("")}</div>`;
   }
   const viewMode = () => { try { return localStorage.getItem("sw.view") || "grid"; } catch { return "grid"; } };
-  function itemsHTML(items) { const folders = items.filter((i) => i.kind === "folder"), books = items.filter((i) => i.kind === "file" && i.book), files = items.filter((i) => i.kind === "file" && !i.book); if (viewMode() === "list") return rowsHTML(items); return `${folders.length ? `<div class="grid" style="margin-bottom:${files.length || books.length ? 18 : 0}px">${folders.map(tile).join("")}</div>` : ""}${books.length ? `<div class="shelf" style="margin-bottom:${files.length ? 18 : 0}px">${books.map(bookHTML).join("")}</div>` : ""}${files.length ? `<div class="grid">${files.map(tile).join("")}</div>` : ""}`; }
+  const CARDS = new Map();
+  function itemsHTML(items) { items.forEach((x) => CARDS.set(x.id, x)); const folders = items.filter((i) => i.kind === "folder"), books = items.filter((i) => i.kind === "file" && i.book), files = items.filter((i) => i.kind === "file" && !i.book); if (viewMode() === "list") return rowsHTML(items); return !books.length ? `<div class="grid">${[...folders, ...files].map(tile).join("")}</div>` : `${folders.length ? `<div class="grid" style="margin-bottom:${files.length || books.length ? 18 : 0}px">${folders.map(tile).join("")}</div>` : ""}${books.length ? `<div class="shelf" style="margin-bottom:${files.length ? 18 : 0}px">${books.map(bookHTML).join("")}</div>` : ""}${files.length ? `<div class="grid">${files.map(tile).join("")}</div>` : ""}`; }
   const viewToggle = () => `<div class="seg" role="group" aria-label="View"><button data-act="view" data-v="grid" aria-pressed="${viewMode() === "grid"}">${ic("grid")}<span class="sr">Grid</span></button><button data-act="view" data-v="list" aria-pressed="${viewMode() === "list"}">${ic("list")}<span class="sr">List</span></button></div>`;
 
   /* ================= team pages ================= */
@@ -169,13 +218,18 @@
       const [r, an] = await Promise.all([api("GET", `/folder${id ? `?id=${encodeURIComponent(id)}` : ""}`), atTop ? api("GET", "/announcements") : null]); if (!r.ok) return (el.innerHTML = fail(r.data.message)); const d = r.data;
       const crumbs = d.crumbs[0] && d.crumbs[0].id !== ROOT ? [{ id: ROOT, name: "Resources" }, ...d.crumbs] : d.crumbs.map((c) => (c.id === ROOT ? { ...c, name: "Resources" } : c));
       const news = an && an.ok ? an.data.items.filter((x) => x.isNew || x.pinned).slice(0, 2) : [];
-      const first = ME.name.split(" ")[0];
-      el.innerHTML = `<div class="page-h"><div><h1>${atTop ? `Hi ${esc(first)}` : esc(d.folder.name)}</h1><p>${atTop ? "Everything the Skilido team has shared with you. Open a folder to find files." : esc(d.folder.description || "")}</p></div><div class="actions">${atTop ? "" : permChips(d.folder.perm)}</div></div>
-        ${news.length ? `<div class="ann" style="margin-bottom:16px">${news.map(annHTML).join("")}</div>` : ""}
-        <div class="toolbar"><nav class="crumbs" aria-label="Folder path">${crumbs.map((c, i) => (i === crumbs.length - 1 ? `<span>${esc(c.name)}</span>` : `<a href="#/files/${c.id}">${esc(c.name)}</a>${ic("chev")}`)).join("")}</nav>${viewToggle()}</div>
-        ${d.items.length ? itemsHTML(d.items) : `<div class="panel">${empty("folder", "This folder is empty", "Files appear here when an administrator publishes them.")}</div>`}`;
+      const first = ME.name.split(" ")[0], n = d.items.length;
+      el.innerHTML = `${atTop ? `<section class="hello"><h1>Hi ${esc(first)}</h1><p>Everything the Skilido team has shared <em>with you</em>. Open a folder to find sales decks, brochures, pricing, and books.</p></section>` : `<nav class="crumbs" aria-label="Folder path">${crumbs.map((c, i) => (i === crumbs.length - 1 ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="#/files${c.id === ROOT ? "" : "/" + c.id}">${i === 0 ? ic("back") : ""}${esc(c.name)}</a>${ic("chev")}`)).join("")}</nav>`}
+        ${news.length ? `<div class="ann">${news.map(annHTML).join("")}</div>` : ""}
+        <section class="res"><div class="res-h"><span class="res-ic">${ic(atTop ? "layers" : "folder")}</span><div class="res-t"><h2>${atTop ? "Resources" : esc(d.folder.name)}</h2><p>${atTop ? "Shared sales files and folders for your day-to-day work." : esc(d.folder.description || `${n} item${n === 1 ? "" : "s"}`)}</p></div>${atTop ? "" : `<div class="tags">${permChips(d.folder.perm)}</div>`}${viewToggle()}</div>
+        ${n ? itemsHTML(d.items) : `<div class="panel">${empty("folder", "This folder is empty", "Files appear here when an administrator publishes them.")}</div>`}</section>`;
       paintCovers(el);
       if (news.some((x) => x.isNew)) setTimeout(() => api("POST", "/seen").then(refreshBadges), 5000);
+    },
+    async favs(el) {
+      el.innerHTML = skel(3); const r = await api("GET", "/favourites"); if (!r.ok) return (el.innerHTML = fail(r.data.message)); const items = r.data.items;
+      el.innerHTML = `<section class="res"><div class="res-h"><span class="res-ic star">${ic("star")}</span><div class="res-t"><h2>Favourites</h2><p>${items.length ? `${items.length} saved for quick access.` : "Files and folders you star appear here."}</p></div>${items.length ? viewToggle() : ""}</div>
+        ${items.length ? itemsHTML(items) : `<div class="panel">${empty("star", "No favourites yet", "Open the ••• menu on any file or folder and choose “Add to favourites”.", `<a class="btn" href="#/files">Browse Resources</a>`)}</div>`}</section>`;
     },
     async profile(el) {
       el.innerHTML = skel(2); const [m, n] = await Promise.all([api("GET", "/me"), api("GET", "/notices")]); if (!m.ok) return (el.innerHTML = fail(m.data.message)); const u = m.data.me;
@@ -234,7 +288,7 @@
     viewer.cleanup.push(() => clearInterval(iv));
   }
   function closeViewer(silent) {
-    if (!viewer) return; viewer.cleanup.forEach((f) => { try { f(); } catch {} }); if (viewer.pdf) viewer.pdf.destroy(); viewer.el.remove(); viewer = null; document.documentElement.style.overflow = "";
+    if (!viewer) return; viewer.cleanup.forEach((f) => { try { f(); } catch {} }); if (viewer.pdf) viewer.pdf.destroy(); if (silent) viewer.el.remove(); else leave(viewer.el, 200); viewer = null; document.documentElement.style.overflow = "";
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $("#print-area")?.remove(); document.body.classList.remove("can-print");
     if (!silent) { if (/^#\/file\//.test(location.hash)) history.replaceState(null, "", location.pathname + lastPage); if (!shellOn && ME) render(); }
   }
@@ -353,7 +407,7 @@
 
   /* ================= routing ================= */
   let adminP = null;
-  const loadAdmin = () => (adminP ||= new Promise((res, rej) => { if (window.SWAdmin) return res(window.SWAdmin); const s = document.createElement("script"); s.src = "/sales/sales-admin.js?v=5"; s.onload = () => res(window.SWAdmin); s.onerror = () => { adminP = null; rej(new Error("admin")); }; document.head.appendChild(s); }));
+  const loadAdmin = () => (adminP ||= new Promise((res, rej) => { if (window.SWAdmin) return res(window.SWAdmin); const s = document.createElement("script"); s.src = "/sales/sales-admin.js?v=7"; s.onload = () => res(window.SWAdmin); s.onerror = () => { adminP = null; rej(new Error("admin")); }; document.head.appendChild(s); }));
   async function render() {
     const h = location.hash.replace(/^#\/?/, ""), [r, ...rest] = h.split("/"), arg = rest.join("/");
     if (r === "welcome" || r === "reset") { if (tok.get()) { await api("POST", "/auth/logout"); tok.set(""); ME = null; } return linkView(arg, r); }
@@ -367,9 +421,10 @@
   async function go(r, arg) {
     const page = $("#page"); scrollTo(0, 0);
     if (r === "admin") { if (ME.role !== "admin") { location.hash = "#/files"; return; } const k = { "": "activity", dashboard: "activity", logs: "activity", books: "files", announcements: "team", security: "settings" }[arg.split("/")[0]] ?? arg.split("/")[0]; setNav(`admin/${k}`); page.innerHTML = skel(4); try { const A = await loadAdmin(); await A.route(arg || "dashboard", page); } catch (e) { console.error(e); page.innerHTML = fail("The admin tools didn't load."); } return; }
-    if (!["files", "search", "profile"].includes(r)) r = "files";   // older links (home, books, recent…) all land in Resources
-    const fn = P[r]; setNav(r === "files" ? "files" : ""); document.title = `${{ files: "Resources", search: "Search", profile: "Your account" }[r]} · Skilido Sales Workspace`;
-    await fn(page, arg); page.focus({ preventScroll: true });
+    if (!["files", "search", "profile", "favs"].includes(r)) r = "files";   // older links (home, books, recent…) all land in Resources
+    if (r !== "search" && $("#q")) $("#q").value = "";
+    const fn = P[r]; setNav(r === "files" || r === "favs" ? r : ""); document.title = `${{ files: "Resources", search: "Search", profile: "Your account", favs: "Favourites" }[r]} · Skilido Sales Workspace`;
+    await fn(page, arg); enter(page); page.focus({ preventScroll: true });
   }
   addEventListener("hashchange", render);
 
@@ -381,6 +436,10 @@
     if (a === "menu") return $("#shell")?.classList.toggle("open");
     if (a === "account") return menu(el, [{ icon: "user", label: `${ME.name} · ${ME.email}`, run: () => (location.hash = "#/profile") }, { icon: "key", label: "Change password", run: () => (location.hash = "#/profile") }, "-", { icon: "logout", label: "Sign out", run: () => signOut() }]);
     if (a === "reload") return render();
+    if (a === "more") { e.preventDefault(); const it = CARDS.get(el.dataset.id); if (!it) return; const url = `${location.origin}${location.pathname}${href(it)}`;
+      return menu(el, [{ icon: it.kind === "folder" ? "folder" : "eye", label: it.kind === "folder" ? "Open folder" : "Open", run: () => (location.hash = href(it)) },
+        { icon: "star", label: it.fav ? "Remove from favourites" : "Add to favourites", run: async () => { const r = await api("POST", "/fav", { id: it.id, on: !it.fav }); if (!r.ok) return toast(r.data.message); it.fav = !it.fav; toast(it.fav ? "Added to favourites." : "Removed from favourites."); if (/^#\/favs/.test(location.hash)) render(); } },
+        { icon: "link", label: "Copy workspace link", run: async () => { try { await navigator.clipboard.writeText(url); toast("Link copied. It only opens for people with access."); } catch { toast(url); } } }]); }
     if (a === "view") { try { localStorage.setItem("sw.view", el.dataset.v); } catch {} return render(); }
     if (a === "fav") { e.preventDefault(); const on = el.getAttribute("aria-pressed") !== "true", r = await api("POST", "/fav", { id: el.dataset.id, on }); if (!r.ok) return toast(r.data.message); el.setAttribute("aria-pressed", on); el.classList.toggle("on", on); el.style.color = on ? (viewer ? "#FFC72C" : "#E3A200") : ""; if (viewer && viewer.node) viewer.node.fav = on; return toast(on ? "Added to favourites." : "Removed from favourites."); }
     if (a === "notices") { const r = await api("GET", "/notices"), items = r.ok ? r.data.items : []; menu(el, [...items.slice(0, 8).map((x) => ({ icon: x.nodeId ? "share" : "bell", label: `${x.read ? "" : "• "}${x.body}`, run: () => x.nodeId && (location.hash = `#/file/${x.nodeId}`) })), ...(items.length ? ["-", { icon: "check", label: "Mark all as read", run: () => api("POST", "/seen").then(refreshBadges) }] : [{ icon: "bell", label: "No notifications yet", run: () => {} }])]); return; }
