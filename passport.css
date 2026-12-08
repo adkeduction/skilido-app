@@ -156,6 +156,7 @@
 .spx .spx-vids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .spx .spx-vid { margin: 0; background: #fff; border: var(--spx-b); border-radius: 18px; overflow: hidden; box-shadow: var(--spx-sh); display: grid; }
 .spx .spx-vbox { position: relative; background: #0B1220; aspect-ratio: 16 / 9; }
+.spx .spx-vid.tall .spx-vbox { aspect-ratio: 3 / 4; }
 .spx .spx-vbox video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0B1220; }
 .spx .spx-feat, .spx .spx-vs { white-space: nowrap; position: absolute; top: 10px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 9px; display: inline-flex; align-items: center; gap: 4px; pointer-events: none; }
 .spx .spx-feat { left: 10px; background: #FFC72C; color: var(--navy); }

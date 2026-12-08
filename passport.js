@@ -38,13 +38,15 @@
   }
   const meter = (n) => `<span class="spx-meter" role="img" aria-label="Level ${n || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${n && i <= n ? "on" : ""}"></i>`).join("")}</span>`;
   const TL_CAP = 12;
+  /* demo accounts only: a sample performance for the showcase. It carries no score or rating and adds nothing to the profile. */
+  const DEMO_VID = { id: "demo-pitch", url: "assets/passport/demo-pitch.mp4?v=1", poster: "assets/passport/demo-pitch.jpg?v=1", title: "Product pitch", by: "Student showcase", at: null, featured: true, score: null, areas: [], feedback: "", kind: "sample", tall: true };
   const FLY_LBL = { idea: "Ideas", pitch: "Pitches", mentorship: "Mentorship", funding: "Funding", achievement: "Achievements" };
   const sec = (id, title, sub, body, extra = "") => `<section class="spx-sec rv" id="${id}" aria-labelledby="${id}-h"><div class="spx-sh"><div><h2 id="${id}-h">${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${extra}</div>${body}</section>`;
   const empty = (icon, t, d) => `<div class="spx-empty">${ic(icon)}<b>${t}</b><small>${d}</small></div>`;
 
   /* ---------- the page ---------- */
   function html(P, S) {
-    P = { ...P, timeline: P.timeline.filter((t) => t.type !== "goal"), insights: P.insights.filter((n) => n.kind !== "goal" && (!n.action || n.action.type !== "goal")) };
+    P = { ...P, showcase: P.student.demo ? [DEMO_VID, ...P.showcase] : P.showcase, timeline: P.timeline.filter((t) => t.type !== "goal"), insights: P.insights.filter((n) => n.kind !== "goal" && (!n.action || n.action.type !== "goal")) };
     const st = P.student, ov = P.overall, areas = P.areas, A = Object.fromEntries(areas.map((a) => [a.id, a])), V = P.viewer, you = V.role === "student";
     const assessed = areas.filter((a) => a.score != null).sort((a, b) => b.score - a.score), missing = areas.filter((a) => a.score == null);
     const win = P.timeline.find((t) => ["video", "fly", "certificate", "assessment"].includes(t.type));
@@ -85,8 +87,8 @@
         ${P.learning.courses.map((c) => `<div class="spx-course" style="--c:${esc(c.colour)}"><div><b>${esc(c.title)}</b><span>${c.done} of ${c.total}</span></div><div class="bar"><i style="--w:${c.pct}%"></i></div></div>`).join("")}
         <div class="spx-cons"><div><b>${P.consistency.weeks}<i>/12</i></b><small>Active weeks</small></div><div><b>${P.consistency.streak}</b><small>Week streak</small></div><div><b>${P.learning.certificates.length}</b><small>Certificates</small></div><div><b>${P.learning.sessionsAttended}</b><small>Live sessions</small></div></div></div></div>`)}
 
-    ${sec("pp-videos", "Video showcase", "The best assessed performances, scored by a teacher on the five-level rubric.", P.showcase.length ? `<div class="spx-vids">${P.showcase.map((v, i) => `<figure class="spx-vid" style="--i:${i}"><div class="spx-vbox"><video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture src="${esc(v.url)}" aria-label="${esc(v.title)}"></video>${v.featured ? `<span class="spx-feat">${ic("star")}Featured</span>` : ""}${v.score != null ? `<span class="spx-vs">${v.score}</span>` : ""}</div>
-        <figcaption><b>${esc(v.title)}</b><small>${day(v.at)} · ${esc(v.by)}</small><div class="spx-vareas">${v.areas.map((a) => `<span style="--c:${A[a.id]?.colour || "#64748B"}">${esc(A[a.id]?.short || a.id)} · L${a.level}</span>`).join("")}</div>${v.feedback ? `<q>${esc(v.feedback)}</q>` : ""}
+    ${sec("pp-videos", "Video showcase", "The best assessed performances, scored by a teacher on the five-level rubric.", P.showcase.length ? `<div class="spx-vids">${P.showcase.map((v, i) => `<figure class="spx-vid${v.tall ? " tall" : ""}" style="--i:${i}"><div class="spx-vbox"><video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture${v.poster ? ` poster="${esc(v.poster)}"` : ""} src="${esc(v.url)}" aria-label="${esc(v.title)}"></video>${v.featured ? `<span class="spx-feat">${ic("star")}Featured</span>` : ""}${v.score != null ? `<span class="spx-vs">${v.score}</span>` : ""}</div>
+        <figcaption><b>${esc(v.title)}</b><small>${v.at ? `${day(v.at)} · ` : ""}${esc(v.by)}</small><div class="spx-vareas">${v.areas.map((a) => `<span style="--c:${A[a.id]?.colour || "#64748B"}">${esc(A[a.id]?.short || a.id)} · L${a.level}</span>`).join("")}</div>${v.feedback ? `<q>${esc(v.feedback)}</q>` : ""}
         ${V.canAssess && v.kind === "review" ? `<button type="button" class="spx-link" data-pp-feature="${v.id}" data-on="${v.featured ? "" : "1"}">${v.featured ? "Remove from featured" : "Feature this video"}</button>` : ""}</figcaption></figure>`).join("")}</div>` : empty("video", "No assessed videos yet", V.canAssess ? "Record an assessment below to add the first one." : "Assessed performance videos appear here."))}
 
     ${sec("pp-fly", "Entrepreneurial journey", "FLY milestones verified by a teacher or the Skilido team.", `<div class="spx-fly">${Object.entries(P.framework.milestoneKinds).map(([k, t]) => `<div class="${P.fly.counts[k] ? "on" : ""}"><b>${P.fly.counts[k]}</b><small>${FLY_LBL[k] || t}</small></div>`).join("")}</div>

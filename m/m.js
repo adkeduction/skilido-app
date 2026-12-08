@@ -195,7 +195,7 @@
   /* the Skill Passport (passport.js) opens the same way, in a full-screen layer, on the account's real data */
   let ppP = null;
   window.SkilidoPassportOpen = (student, title) => {
-    ppP ||= new Promise((res, rej) => { if (window.SkilidoPassport) return res(); if (!document.querySelector("link[data-pp]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "passport.css?v=6"; l.dataset.pp = "1"; document.head.appendChild(l); } const s = document.createElement("script"); s.src = "passport.js?v=5"; s.onload = res; s.onerror = () => { ppP = null; rej(new Error("passport")); }; document.head.appendChild(s); });
+    ppP ||= new Promise((res, rej) => { if (window.SkilidoPassport) return res(); if (!document.querySelector("link[data-pp]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "passport.css?v=7"; l.dataset.pp = "1"; document.head.appendChild(l); } const s = document.createElement("script"); s.src = "passport.js?v=6"; s.onload = res; s.onerror = () => { ppP = null; rej(new Error("passport")); }; document.head.appendChild(s); });
     return Promise.all([ppP, window.SkilidoSchoolOpen(null)]).then(() => {
       const X = window.SkilidoSchool; if (!X) return;
       X._.LAYERS._pp = async (L) => { L.title(title || "Skill Passport"); L.body.innerHTML = `<div class="sx-ws wide"><div class="spx" data-spx-student="${String(L.arg || "").replace(/[^\w-]/g, "")}"></div></div>`; window.SkilidoPassport.mount(L.body.querySelector(".spx"), { api, student: L.arg || "", toast: X._.toast }); };
