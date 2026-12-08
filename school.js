@@ -333,7 +333,7 @@
 
   /* teacher screens live in their own file, fetched the first time a teacher view mounts */
   let teachP = null;
-  const teach = () => (teachP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "school-teach.js?v=6"; s.onload = res; s.onerror = () => { teachP = null; rej(); }; document.head.appendChild(s); }));
+  const teach = () => (teachP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "school-teach.js?v=8"; s.onload = res; s.onerror = () => { teachP = null; rej(); }; document.head.appendChild(s); }));
   for (const v of ["teach", "classwork", "review", "adminschool"]) VIEWS[v] = async (host) => { try { await teach(); } catch { return (host.innerHTML = fail("Please check your connection.")); } return VIEWS[v](host); };
 
   window.SkilidoSchool = {

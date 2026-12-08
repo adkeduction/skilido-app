@@ -245,3 +245,9 @@
 .dz-kid-art { width: 130px; height: 94px; right: 64px; top: 58px; } .dz-kid-art img { object-fit: contain; }
 .dz-kid-s img { width: 34px; height: 34px; object-fit: contain; }
 .dz-ct-i img { width: 46px; height: 46px; object-fit: contain; }
+/* the way from a child's card into their Skill Passport */
+.dz-kid-pp { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--c, #2563EB) 8%, #fff); color: var(--c, #2563EB); font-weight: 700; font-size: 13.5px; text-decoration: none; transition: background-color .18s, transform .18s cubic-bezier(.23, 1, .32, 1); }
+.dz-kid-pp:hover { background: color-mix(in srgb, var(--c, #2563EB) 14%, #fff); }
+.dz-kid-pp:active { transform: scale(.98); }
+.dz-kid-pp span { flex: 1; }
+.dz-kid-pp svg { width: 16px; height: 16px; flex: none; }

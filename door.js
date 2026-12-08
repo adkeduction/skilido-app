@@ -43,7 +43,7 @@
   /* welcome art: four app icons around a student, as in the Skilido One sign-in design */
   const WAPPS = [["learn", 9, 8, 82], ["grow", 71, 1, 78], ["kid", 33, 23, 120], ["fly", 12, 60, 76], ["club", 70, 56, 74]];
   /* laptop welcome (sales design): labelled tiles around the student, as in the approved mock-up */
-  const WAPPS_LT = [["learn", 6, 7, 24, "Learn"], ["grow", 71, 0, 24, "Skill Passport"], ["kid", 35, 25, 30, ""], ["fly", 9, 55, 23, "Fly"], ["club", 67, 51, 23, "Life Lab"]];
+  const WAPPS_LT = [["learn", 6, 7, 24, "Learn"], ["grow", 71, 0, 24, "Skill Passport"], ["kid", 35, 25, 30, ""], ["fly", 9, 55, 23, "Fly"], ["club", 67, 51, 23, "Club"]];
   const GLYPH = {
     learn: '<svg viewBox="0 0 64 64"><path d="M8 18c8-3 16-3 24 3v30c-8-6-16-6-24-3z" fill="#fff"/><path d="M56 18c-8-3-16-3-24 3v30c8-6 16-6 24-3z" fill="#EAF3FF"/><path d="M13 26h13M13 32h13M13 38h11M38 26h10M38 32h12M38 38h10" stroke="#7BB4FF" stroke-width="2.6" stroke-linecap="round"/><path d="M43 14h8v14l-4-3-4 3z" fill="#FFC72C"/></svg>',
     grow: '<svg viewBox="0 0 64 64"><rect x="12" y="36" width="10" height="14" rx="3" fill="#fff"/><rect x="27" y="28" width="10" height="22" rx="3" fill="#fff" opacity=".92"/><rect x="42" y="20" width="10" height="30" rx="3" fill="#fff"/><path d="M10 30C22 26 34 20 46 10" stroke="#FFD43B" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M38 9l9-1-2 9" stroke="#FFD43B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
