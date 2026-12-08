@@ -463,3 +463,45 @@
 .dr-sales + .dr-ft .dr-btn.sun { height: 58px; border-radius: 18px; font-size: 18px; color: #0B1043; }
 .dr-sales + .dr-ft .dr-btn.sun svg { width: 20px; height: 20px; margin-left: 8px; }
 .dr-sales + .dr-ft .dr-btn.line { height: 58px; border-radius: 18px; font-size: 17px; background: #fff; color: #0B1043; box-shadow: inset 0 0 0 2px #0B1043; }
+
+/* 8 Dec · laptop welcome in the mobile look: dark card, Leapy and the app tiles, family headline; buttons stay "Log in as student" / "Create an account" */
+.login .lcard.dr-host:has(.dr-lt) { background: radial-gradient(120% 60% at 50% 30%, #2A34B8 0%, transparent 62%), radial-gradient(90% 40% at 110% 60%, rgba(90, 80, 230, .45), transparent 60%), radial-gradient(80% 35% at -10% 95%, rgba(80, 70, 220, .45), transparent 60%), linear-gradient(180deg, #0E1365 0%, #151B78 55%, #0D1260 100%); box-shadow: 0 30px 60px -30px rgba(10, 14, 90, .55); }
+.dr-lt { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: flex-start !important; padding-top: 4px; }
+.dr-ltlogo { width: 128px; height: auto; display: block; margin: 2px auto 0; }
+.dr-ltart { position: relative; width: calc(100% + 24px); margin: 10px -12px 0; flex: 1 1 auto; min-height: 200px; max-height: 360px; container-type: size; display: grid; place-items: center; }
+.dr-ltart .wl-box { position: relative; width: min(100cqw, 100cqh * 375 / 352); aspect-ratio: 375 / 352; }
+.dr-lt .wl-glow { position: absolute; left: 50%; top: 52%; width: 66%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(120, 140, 255, .35), rgba(90, 100, 240, .12) 60%, transparent); box-shadow: 0 0 0 1px rgba(160, 170, 255, .12); }
+.dr-lt .wl-t { position: absolute; display: block; filter: drop-shadow(0 16px 22px rgba(5, 8, 60, .45)); animation: drFloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * -1.2s); --r: 0deg; }
+.dr-lt .wl-t img { display: block; width: 100%; height: auto; }
+.dr-lt .wl-leo { z-index: 2; }
+.dr-lt .wl-spk { position: absolute; width: 20px; height: 20px; background: #FFC93C; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+.dr-lt .wl-spk.s1 { left: 63%; top: 4%; } .dr-lt .wl-spk.s2 { left: 4%; top: 55%; width: 15px; height: 15px; }
+.dr-lt .wl-rays { position: absolute; left: 33%; top: 5%; width: 10%; height: 11%; }
+.dr-lt .wl-rays i { position: absolute; bottom: 0; width: 4px; height: 55%; border-radius: 4px; background: #FFC93C; transform-origin: bottom; }
+.dr-lt .wl-rays i:nth-child(1) { left: 0; transform: rotate(-55deg); } .dr-lt .wl-rays i:nth-child(2) { left: 40%; height: 70%; transform: rotate(-20deg); } .dr-lt .wl-rays i:nth-child(3) { left: 82%; transform: rotate(8deg); }
+.dr-scr.dark .dr-lt .dr-h { font-size: clamp(28px, 2.4vw, 34px) !important; line-height: 1.12; letter-spacing: -.02em; color: #fff; max-width: 15ch; margin: 14px auto 0 !important; text-wrap: balance; }
+.dr-scr.dark .dr-lt .dr-p.keep { display: block; font-size: 15.5px; line-height: 1.5; color: rgba(225, 228, 255, .8); max-width: 34ch; margin: 10px auto 0; }
+.dr-ltft { gap: 12px; padding-top: 22px; }
+.dr-scr.dark .dr-ltft .dr-btn + .dr-btn { margin-top: 0; }
+.dr-scr.dark .dr-ltft .dr-btn.sun { height: 56px; border-radius: 999px; font-size: 18px; color: #0B1043; background: linear-gradient(180deg, #FFDB4D, #F9C51F); box-shadow: 0 12px 30px -10px rgba(255, 200, 40, .55), 0 0 0 1px rgba(255, 255, 255, .25) inset; }
+.dr-ltft .dr-btn.sun svg { width: 20px; height: 20px; margin-left: 8px; }
+.dr-scr.dark .dr-ltft .dr-btn.line { height: 56px; border-radius: 999px; font-size: 17px; background: #F4F3FF; color: #0B1043; box-shadow: 0 10px 24px -14px rgba(0, 0, 30, .6); }
+.dr-scr.dark .dr-ltft .dr-btn.line:hover { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .dr-lt .wl-t { animation: none; } }
+.login .lcard.dr-host:has(.dr-lt) { min-height: min(740px, calc(100svh - 90px)); }
+.dr-ltart { min-height: 250px; max-height: 400px; margin-top: 6px; }
+/* white card version: no logo, dark text, tight rhythm */
+.login .lcard.dr-host:has(.dr-lt) { background: #fff; min-height: 0; box-shadow: 0 30px 60px -30px rgba(40, 30, 120, .35); }
+.dr-scr:has(.dr-lt) { justify-content: center; }
+.dr-lt { flex: none !important; padding-top: 0; }
+.dr-ltart { flex: none; height: 300px; min-height: 0; max-height: none; margin: 0 -12px; }
+.dr-lt .wl-glow { background: radial-gradient(closest-side, rgba(120, 110, 255, .18), rgba(120, 110, 255, .06) 60%, transparent); box-shadow: 0 0 0 1px rgba(80, 70, 200, .08); }
+.dr-lt .wl-t { filter: drop-shadow(0 14px 18px rgba(30, 30, 110, .22)); }
+.dr-scr .dr-lt .dr-h { font-size: clamp(28px, 2.4vw, 34px) !important; line-height: 1.12; letter-spacing: -.02em; color: #0B1043 !important; max-width: 15ch; margin: 18px auto 0 !important; text-wrap: balance; }
+.dr-scr .dr-lt .dr-p.keep { display: block; font-size: 15.5px; line-height: 1.5; color: #5A5F7D; max-width: 34ch; margin: 8px auto 0; }
+.dr-lt + .dr-ltft { gap: 12px; padding-top: 24px; margin-top: 0; }
+.dr-lt + .dr-ltft .dr-btn + .dr-btn { margin-top: 0; }
+.dr-lt + .dr-ltft .dr-btn.sun { height: 56px; border-radius: 999px; font-size: 18px; color: #0B1043; background: linear-gradient(180deg, #FFDB4D, #F9C51F); box-shadow: 0 12px 26px -12px rgba(230, 170, 20, .6); }
+.dr-lt + .dr-ltft .dr-btn.line { height: 56px; border-radius: 999px; font-size: 17px; background: #fff; color: #0B1043; box-shadow: inset 0 0 0 2px #0B1043; }
+.dr-lt + .dr-ltft .dr-btn.line:hover { background: #F4F3FF; }
+.dr-ltart { height: 290px; margin-bottom: -18px; } .dr-scr .dr-lt .dr-h { margin-top: 4px !important; }
