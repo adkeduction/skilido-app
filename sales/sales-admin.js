@@ -8,7 +8,7 @@
   const LEVEL = { standard: ["ok", "check", "Standard"], restricted: ["ok", "eye", "Standard · view only"], confidential: ["bad", "lock", "Confidential"] };
   const STATUS = { published: ["ok", "Published"], draft: ["", "Draft"], archived: ["warn", "Archived"] };
   const ACCESS = { standard: "Standard", confidential: "Confidential" };
-  const OFFICE = ["pptx", "ppt", "docx", "doc", "xlsx", "xls", "csv"], ALLOWED = ["pdf", ...OFFICE, "png", "jpg", "jpeg", "webp", "gif", "mp4", "mov", "webm"];
+  const OFFICE = ["pptx", "ppt", "docx", "doc", "xlsx", "xls", "csv"], ALLOWED = ["pdf", ...OFFICE, "png", "jpg", "jpeg", "webp", "gif", "mp4", "mov", "webm"], BLOCKED = ["exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jar", "app", "sh", "command", "html", "htm", "svg", "hta", "dll"];
   const MIME = { pdf: "application/pdf", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", csv: "text/csv", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
   let TREE = null, USERS = null;
   const loadTree = async () => { const r = await api("GET", "/admin/tree"); if (r.ok) TREE = new Map(r.data.nodes.map((n) => [n.id, n])); return r; };
@@ -43,7 +43,7 @@
       const it = Q.items.find((x) => x.state === "wait"); if (!it) break; Q.running++; it.state = "run";
       (async () => {
         try {
-          const ext = it.file.name.split(".").pop().toLowerCase(); if (!ALLOWED.includes(ext)) throw new Error("This file type isn't allowed.");
+          const ext = it.file.name.split(".").pop().toLowerCase(); if (BLOCKED.includes(ext) || !/^[a-z0-9]{1,10}$/.test(ext)) throw new Error("Programs and scripts (like .exe, .bat, .js, .html) can't be uploaded.");
           if (ext !== "pdf" && it.file.size > MAXB) throw new Error(`Files must be under ${Math.round(MAXB / 1048576)} MB.`);
           it.msg = ext === "pdf" ? "Preparing pages…" : "Starting…"; queuePanel();
           const sp = ext === "pdf" ? await splitPdf(it.file) : null, pv = it.preview ? await splitPdf(it.preview) : null;
@@ -290,7 +290,7 @@
       if (a === "b-clear") { F.sel.clear(); return drawFiles(el); }
       if (a.startsWith("b-")) return act(el, a, [...F.sel]);
       if (a === "newfolder") { const m = modal(`<div class="head"><h2>New folder in ${esc(TREE.get(F.folder)?.name || "Resources")}</h2></div><label class="field"><span>Name</span><input type="text" id="nf" maxlength="120"></label><label class="field"><span>Description (optional)</span><input type="text" id="nf-d" maxlength="500"></label><div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="nf-go">Create</button></div>`); const go = async () => { const r = await api("POST", "/admin/folder", { parentId: F.filter === "bin" ? F.folder : F.folder, name: $("#nf", m).value, description: $("#nf-d", m).value }); if (!r.ok) return toast(r.data.message); m.close(); await loadTree(); drawFiles(el); toast("Created. It uses its parent's security settings until you change them."); }; $("#nf-go", m).addEventListener("click", go); $("#nf", m).addEventListener("keydown", (x) => x.key === "Enter" && go()); return; }
-      if (a === "upfiles" || a === "upfolder") { const i = document.createElement("input"); i.type = "file"; i.multiple = true; if (a === "upfolder") i.webkitdirectory = true; else i.accept = ALLOWED.map((x) => "." + x).join(","); i.onchange = () => askPublish([...i.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name })), F.filter === "bin" ? F.folder : F.folder); i.click(); return; }
+      if (a === "upfiles" || a === "upfolder") { const i = document.createElement("input"); i.type = "file"; i.multiple = true; if (a === "upfolder") i.webkitdirectory = true;  i.onchange = () => askPublish([...i.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name })), F.filter === "bin" ? F.folder : F.folder); i.click(); return; }
     };
     /* drag rows onto folders or the path to move them; drop files from the computer to upload */
     list.addEventListener("dragstart", (e) => { const r = e.target.closest(".arow[data-id]"); if (!r) return; if (!F.sel.has(r.dataset.id)) { F.sel.clear(); F.sel.add(r.dataset.id); } e.dataTransfer.setData("text/x-sw", JSON.stringify([...F.sel])); e.dataTransfer.effectAllowed = "move"; });
