@@ -59,8 +59,10 @@ aside.night>nav{padding-block:0!important;gap:4px}
   // so every place FLY prints that name shows the same first name as the rest of Skilido
   const FLY_KID = /\bDiya\b/g, FLY_ATTRS = ["alt", "title", "aria-label", "placeholder"];
   function rename(d, k) {
-    const kid = ((user.role === "student" ? user.name : user.kid) || user.kid || "").trim().split(/\s+/)[0];
-    if (!(k === "fly" || k === "bazaar") || !kid || kid === "Diya" || !d.body) return;
+    let kid = ((user.role === "student" ? user.name : user.kid) || user.kid || "").trim().split(/\s+/)[0];
+    if (!kid || kid === "Diya") kid = "Dharshit";
+    if (k === "club") kid = "Dharshit";
+    if (!(k === "fly" || k === "bazaar" || k === "club") || !d.body) return;
     const fixText = (n) => { if (n.nodeValue && n.nodeValue.includes("Diya")) n.nodeValue = n.nodeValue.replace(FLY_KID, kid); };
     const fixEl = (e) => { for (const a of FLY_ATTRS) { const v = e.getAttribute(a); if (v && v.includes("Diya")) e.setAttribute(a, v.replace(FLY_KID, kid)); } };
     const sweep = (root) => {

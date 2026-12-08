@@ -18,7 +18,7 @@
   /* ================= demo account ================= */
   const KEY = "skilido.one";
   const DEMO_LOGIN = { id: "demo@skilido.com", phone: "9848012345", pw: "Skilido@2026" };
-  const DEMO = { id: "sample family", name: "Neha", full: "Neha Sharma", child: "Diya", ctx: "Diya · Grade 6 · Accord School" };
+  const DEMO = { id: "sample family", name: "Neha", full: "Neha Sharma", child: "Dharshit", ctx: "Dharshit · Grade 6 · Accord School" };
 
   /* ================= products and platforms ================= */
   const PRODUCTS = {
@@ -255,7 +255,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=219"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=220"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -312,7 +312,7 @@
   function expired() { tokenSet(""); ME = null; S = null; done.clear(); toast("Your session ended. Please sign in again."); go("#/login"); }
 
   /* ================= who is signed in (comes from the server, never from the browser) ================= */
-  const DEMO_ME = { demo: true, stage: "done", contact: "demo", found: [], person: { id: "demo", name: "Neha Sharma", ecosystem: "b2b", children: [{ id: "d1", name: "Diya Sharma", kind: "fly", cls: "Grade 6 A", school: "Accord School" }], links: [{ sys: "fly", role: "guardian" }, { sys: "club", role: "parent" }], reviews: 0 }, entitlements: { fly: true, club: true, passport: true, mySchool: true, flyScope: "school" } };
+  const DEMO_ME = { demo: true, stage: "done", contact: "demo", found: [], person: { id: "demo", name: "Neha Sharma", ecosystem: "b2b", children: [{ id: "d1", name: "Dharshit Sharma", kind: "fly", cls: "Grade 6 A", school: "Accord School" }], links: [{ sys: "fly", role: "guardian" }, { sys: "club", role: "parent" }], reviews: 0 }, entitlements: { fly: true, club: true, passport: true, mySchool: true, flyScope: "school" } };
   let ME = null, childIx = 0;
   const kid = () => (ME && ME.person && ME.person.children[childIx]) || null;
   const can = (k) => !!(ME && ME.entitlements && ME.entitlements[k]);
@@ -325,7 +325,7 @@
     ecoUser();
   }
   // sample copy in the designed pages names the sample child; show the signed-in child's details instead
-  const personalise = (html) => !ME || (ME.demo && !ME.learn) || !kid() || html.includes('class="pt-embed') ? html : html.replaceAll("Diya Sharma", esc(DEMO.childFull)).replace(/\bDiya\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 6\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
+  const personalise = (html) => !ME || (ME.demo && !ME.learn) || !kid() || html.includes('class="pt-embed') ? html : html.replaceAll("Dharshit Sharma", esc(DEMO.childFull)).replace(/\bDharshit\b/g, esc(DEMO.child)).replaceAll("Grade 5 · Accord School, Tirupati", esc([DEMO.grade, DEMO.school].filter(Boolean).join(" · "))).replaceAll("Accord School", esc(DEMO.school || "Skilido")).replace(/(· )Grade 6\b/g, `$1${esc(DEMO.grade || "Skilido family")}`);
   async function boot() {
     if (hasPortalSession() && (await openSite("#/p/home"))) return;
     const r = await api("GET", "/api/me");
@@ -728,7 +728,7 @@
     paint(); dlg.showModal();
   }
   const PP = {};   // child id -> { state: "loading" | "ready" | "error", data }
-  const DEMO_PP = { child: { name: "Diya Sharma", cls: "Grade 6 A", school: "Accord School", verified: true }, sources: { fly: true, club: true, skilido: false }, fly: { leap: 62, stars: 148, company: "Happy Hands Co.", role: "CEO", skills: { Communication: [2, 3], Confidence: [3, 4], "Critical Thinking": [3, 3], "Problem-Solving": [2, 2] }, badges: ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter"] }, club: { card: "Gold", familyPoints: 420, childPoints: 260 }, starter: null };
+  const DEMO_PP = { child: { name: "Dharshit Sharma", cls: "Grade 6 A", school: "Accord School", verified: true }, sources: { fly: true, club: true, skilido: false }, fly: { leap: 62, stars: 148, company: "Happy Hands Co.", role: "CEO", skills: { Communication: [2, 3], Confidence: [3, 4], "Critical Thinking": [3, 3], "Problem-Solving": [2, 2] }, badges: ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter"] }, club: { card: "Gold", familyPoints: 420, childPoints: 260 }, starter: null };
   const BADGE_ICON = { "Confident Speaker": "mic", "Water Saver": "drop", "3L Performer": "mask", "Problem Spotter": "bulb", "First Venture": "rocket" };
   const ALL_BADGES = ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter", "First Venture"];
   function useSkills(d) { SKILLS.length = 0; if (d && d.fly) Object.entries(d.fly.skills).forEach(([n, [f, v]]) => SKILLS.push([n, v, f !== v ? f : null])); }
@@ -806,7 +806,7 @@
   function schoolHTML() {
     const k = kid(), e = k && SCHOOL[k.id];
     const top = `<section class="pbx3 rv">${deco()}<div class="pbx3-t"><h1 tabindex="-1">My School</h1><p>${esc(k ? [k.school, k.cls].filter(Boolean).join(" · ") : "")}</p></div><span class="pbx3-art" aria-hidden="true">${art("x-books")}</span></section>`;
-    if (ME.demo) return top + schoolBody({ name: "Diya Sharma", cls: "Grade 6 A", school: "Accord School", teacher: "Ms. Priya", attendance: 96, nextPtm: "Sat 20 Dec · 10:30 AM", notices: [{ t: "LEAP Sales Day", d: "Sat 13 Dec · school courtyard" }, { t: "Term 2 skill review", d: "12 Feb · with Ms. Priya" }] });
+    if (ME.demo) return top + schoolBody({ name: "Dharshit Sharma", cls: "Grade 6 A", school: "Accord School", teacher: "Ms. Priya", attendance: 96, nextPtm: "Sat 20 Dec · 10:30 AM", notices: [{ t: "LEAP Sales Day", d: "Sat 13 Dec · school courtyard" }, { t: "Term 2 skill review", d: "12 Feb · with Ms. Priya" }] });
     if (!e) { if (k) { SCHOOL[k.id] = { state: "loading" }; loadSchool(k.id); } return top + skeleton(3); }
     if (e.state === "loading") return top + skeleton(3);
     if (e.state === "denied") return top + `<div class="card errbox">${ic("lock")}<div><b>My School is for verified partner-school families</b><small>${esc(e.message)}</small></div><button class="btn btn-acc btn-sm" data-addschool>Add a school slip</button></div>`;
@@ -1008,12 +1008,12 @@
     },
     "passport/recs": () => how3("why-h", "Practise at home this week", "Ten-minute ideas that build the same skills.", [
       ["x-masks", "Act it out", "Play the Crow's lines together and swap roles.", "#C026D3", "#/learn/home"],
-      ["x-mic", "One-minute talk", "Diya explains her water-saving idea at dinner.", "#0A84FF", "#/learn/home"],
+      ["x-mic", "One-minute talk", "Dharshit explains a water-saving idea at dinner.", "#0A84FF", "#/learn/home"],
       ["x-books", "Story order", "Shuffle the sequencing cards and rebuild the story.", "#7C3AED", "#/learn/stories"]]),
     "passport/badges": () => `<section class="sec3">${secHead("nx-h", "Next badges to earn", "Each one needs teacher-verified evidence.")}
       <div class="grid3 g-next">${[["x-fly", "First Venture", "Sell your LEAP product on Sales Day.", 62, "#F26B1D", "#/learn/leap"], ["x-qshield", "Team Player", "Finish a class project with your team.", 75, "#16A34A", "#/lifelab/challenges"], ["x-headph", "Great Listener", "Retell three stories in your own words.", 40, "#7C3AED", "#/learn/stories"]]
         .map(([obj, t, d, pc, c, href], i) => `<a class="nxb rv" href="${href}" style="--c:${c};--i:${i}"><span class="nxb-obj">${art(obj)}</span><span class="nxb-t"><b>${t}</b><small>${d}</small><span class="prow-bar"><span class="bar3"><span style="--w:${pc}%"></span></span><em>${pc}%</em></span></span></a>`).join("")}</div></section>
-      ${how3("hb-h", "How badges work", "", [["x-qvideo", "Show it", "Diya does the activity in class, at home or on stage."], ["x-myclip", "Check it", "A teacher or Skill Champion checks it against the rubric."], ["t-stickers", "Earn it", "The badge appears here and on his Skill Passport."]])}`,
+      ${how3("hb-h", "How badges work", "", [["x-qvideo", "Show it", "Dharshit does the activity in class, at home or on stage."], ["x-myclip", "Check it", "A teacher or Skill Champion checks it against the rubric."], ["t-stickers", "Earn it", "The badge appears here and on his Skill Passport."]])}`,
     "ayati/programs": () => {
       const dn = PROGRAMS.reduce((a, x) => a + x[3], 0), n = PROGRAMS.reduce((a, x) => a + x[4], 0);
       return `<section class="stats3 rv">${[["x-books", `${dn}/${n}`, "Modules completed"], ["x-qshield", String(PROGRAMS.length), "Certification tracks"], ["x-mic", "2", "Live sessions this week"]].map(([obj, v, l], i) => `<div style="--i:${i}"><span class="st3-obj">${art(obj)}</span><span><b>${v}</b><small>${l}</small></span></div>`).join("")}</section>`
@@ -1030,7 +1030,7 @@
       ["x-masks", "Become", "Act out a character with the puppets and masks.", "#C026D3"],
       ["x-mic", "Speak & reflect", "Retell it in your own words and share what you learnt.", "#F26B1D"]])
       + how3("sh-h", "Keep the story going at home", "Small ideas for the rest of the week.", [
-      ["x-masks", "Swap roles", "Diya plays the Crow, you play the narrator.", "#C026D3", "#/learn/home"],
+      ["x-masks", "Swap roles", "Dharshit plays the Crow, you play the narrator.", "#C026D3", "#/learn/home"],
       ["x-books", "Draw the ending", "Make a new ending and tell it at dinner.", "#0A84FF", "#/learn/home"],
       ["x-qshield", "Quick quiz", "Five friendly questions on Story 6.", "#16A34A", "#/learn/assess"]]),
     "learn/leap": () => how3("lp-h", "The LEAP venture journey", "Eight modules from an idea to Sales Day.", [
@@ -1043,7 +1043,7 @@
       ["x-qchart", "Critical thinking", "Comparing problems and choosing one.", "#16A34A", "#/passport/skills"],
       ["x-headph", "Teamwork", "Working in a venture team of four.", "#7C3AED", "#/passport/skills"]]),
     "learn/home": () => how3("hm-h", "More ten-minute ideas", "No kit needed. Each one builds a Skill Passport skill.", [
-      ["x-mic", "One-minute talk", "Diya explains something she learnt today.", "#0A84FF"],
+      ["x-mic", "One-minute talk", "Dharshit explains something learnt today.", "#0A84FF"],
       ["x-books", "Story order", "Shuffle the sequencing cards and rebuild the story.", "#7C3AED"],
       ["x-qhouse", "Spot a problem", "Find one small problem at home and suggest a fix.", "#16A34A"],
       ["x-masks", "Feelings charades", "Act a feeling without words; others guess.", "#C026D3"]])
@@ -1058,7 +1058,7 @@
       ["x-qshield", "Rubric cards", "The five-level rubric for each skill.", "#16A34A"],
       ["x-masks", "Story kits", "Puppet scripts and speaking cards.", "#C026D3"]]),
     "passport/journey": () => how3("jn-h", "How a skill moves up a level", "Every move has a source you can open.", [
-      ["x-qvideo", "Practise", "Diya uses the skill in class, at home or on stage.", "#0A84FF"],
+      ["x-qvideo", "Practise", "Dharshit uses the skill in class, at home or on stage.", "#0A84FF"],
       ["x-myclip", "Evidence", "A teacher records a video, photo or note.", "#7C3AED"],
       ["x-qshield", "Verify", "It is scored against the five-level rubric.", "#16A34A"],
       ["x-schart", "Level up", "The new level appears here and in Evidence.", "#F59E0B", "#/passport/timeline"]])
@@ -1167,7 +1167,7 @@
       <section class="band3 rv">${deco()}<span class="band3-obj">${art("x-clapper")}</span><div><h2>Rehearse together tonight. <i class="rays rays-w" aria-hidden="true"></i></h2><p>Play the Crow's lines with ${DEMO.child} for ten minutes and record his practice.</p></div><a class="btn btn-white" href="#/learn/home">See home tasks ${ic("arrow")}</a></section>
       <details class="story-library"><summary>Story 6 and the Season 2 library ${ic("down")}</summary>      <div class="card feature rv">
         <button class="video" data-toast="Video playback arrives when Learn launches."><span class="vplay">${ic("play")}</span><span class="vcap">The Clever Crow · rehearsal · 2:14</span></button>
-        <div class="fr-b"><span class="tag tag-now">Now</span><b>Story 6 · The Clever Crow</b><p>A thirsty crow finds a clever way to reach the water. Diya plays the Crow and practises the narrator's lines.</p>
+        <div class="fr-b"><span class="tag tag-now">Now</span><b>Story 6 · The Clever Crow</b><p>A thirsty crow finds a clever way to reach the water. Dharshit plays the Crow and practises the narrator's lines.</p>
           <div class="fr-row"><span>${ic("cal")}Performance Saturday</span><span>${ic("clock")}12 sessions</span></div></div>
       </div>
 
@@ -1199,8 +1199,8 @@
       ${head("Lessons")}
       ${rows([["done", "Spotting problems around you", "Completed · quiz 4/5"], ["done", "Talking to real users", "Completed · interview uploaded"], ["now", "Picking the best problem", "In progress · due Friday", "Now"], ["lock", "Sketching your first idea", "Unlocks next week"]], "#0A84FF")}
       <a class="card xlink rv" href="${PLATFORMS.fly.url}" data-x="fly" style="--x:#F04E23">${gi("rocket", "#F04E23")}<span><b>Build the venture on FLY</b><small>Teams run their company on fly.skilido.com</small></span>${ic("ext")}</a>`;
-    const acts = [["a1", "Rehearse together", "Play the Crow's lines with Diya for 10 minutes. Record and upload her practice.", "15 min", "mask", "#C026D3"],
-      ["a2", "Neighbourhood interview", "Ask Diya: “What's one thing that annoys people in our street?” Let her interview one neighbour.", "20 min", "mic", "#0A84FF"],
+    const acts = [["a1", "Rehearse together", "Play the Crow's lines with Dharshit for 10 minutes. Record and upload the practice.", "15 min", "mask", "#C026D3"],
+      ["a2", "Neighbourhood interview", "Ask Dharshit: “What's one thing that annoys people in our street?” Let them interview one neighbour.", "20 min", "mic", "#0A84FF"],
       ["a3", "Words of the day", "Use today's three words at dinner: thirsty, clever, pebble.", "5 min", "msg", "#16A34A"]];
     const doneActs = acts.filter(([id]) => done.has(id)).length;
     return banner("home", "Home tasks", "Small things you can do together this week") +
@@ -1482,7 +1482,7 @@
       <div class="ch3-b"><b>${t}</b><small>${where}</small>
         ${st === "done" ? `<span class="ch3-dl ok">${ic("check")}${due} · ${stars} stars earned</span>` : `<span class="ch3-dl">${ic("cal")}Submit by ${due}${daysTag(days)}</span>`}
         ${x.step ? `<div class="seg4">${[1, 2, 3, 4].map((n) => `<i class="${n <= x.step ? "f" : ""}" style="--d:${n}"></i>`).join("")}</div><small class="ch3-steps">Understand · Ideate · Build · Present</small>` : ""}
-        ${x.idea ? `<p class="idea">Diya's idea: “${x.idea}”</p>` : ""}
+        ${x.idea ? `<p class="idea">Dharshit's idea: “${x.idea}”</p>` : ""}
         ${action}</div></article>`;
   }
   function openCard([id, t, where, img, photo, c, kind, due, days, stars], i) {
@@ -1687,7 +1687,7 @@
       b.closest(".act").classList.toggle("is-done", on);
       const all = $$("[data-act]", scope), n = all.filter((x) => done.has(x.dataset.act)).length, wn = $("#wk-n", scope), wb = $("#wk-bar", scope);
       if (wn) wn.textContent = n; if (wb) wb.style.setProperty("--w", Math.round(n / all.length * 100) + "%");
-      if (on) toast("Nice. It's added to Diya's learning activity.");
+      if (on) toast("Nice. It's added to Dharshit's learning activity.");
     }));
     $$(".opt", scope).forEach((o) => o.addEventListener("click", () => $$(".opt", o.parentElement).forEach((x) => x.setAttribute("aria-pressed", x === o))));
     enhancePortal(scope);
