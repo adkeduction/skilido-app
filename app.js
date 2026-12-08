@@ -883,6 +883,31 @@
     const action = learnStep();
     button.href = action.href;
     $(".hm-lesson-label", button).textContent = action.label;
+    homeCards();
+  }
+  /* the next-activity card and My Skilido rows read the same learn state as the phone app (m/m.js), so both devices agree */
+  function homeCards() {
+    const st = homeST(); if (!st || isParent()) return;
+    const g = st.me && st.me.grade;
+    const cs = (st.courses || []).filter((c) => c.mine || c.done || c.pct > 0 || c.kind === "mandatory" || g == null || (g >= c.min_grade && g <= c.max_grade));
+    const find = (id) => { for (const c of cs) { const l = (c.lessons || []).find((x) => x.id === id); if (l) return [l, c]; } return [null, null]; };
+    const sug = (st.suggestions || []).find((x) => x.kind === "lesson");
+    const started = cs.flatMap((c) => (c.lessons || []).filter((l) => l.state === "started").map((l) => [l, c]));
+    const [nl, nc] = started[0] || (sug ? find(sug.id) : [null, null]);
+    const due = (st.assignments || []).filter((a) => ["upcoming", "draft", "overdue"].includes(a.status)).length;
+    const card = $(".hm-next");
+    if (card && nl) {
+      const pct = Math.round(nc.pct || 0);
+      card.href = `#/p/lesson/${encodeURIComponent(nl.id)}`;
+      $(".hm-next-t small", card).firstChild.nodeValue = `Your next ${String(nc.title).split(/\s+/)[0]} activity `;
+      $(".hm-next-t b", card).textContent = nl.title;
+      $(".hm-next-t > span", card).textContent = `${nl.state === "started" ? "Continue" : "Next in"} ${nc.title}`;
+      const bar = $(".hm-bar", card); bar.setAttribute("aria-label", `${pct} percent done`); $("i", bar).style.setProperty("--w", pct + "%"); $(".hm-meter em", card).textContent = pct + "%";
+    }
+    const rows = $$(".hm-mine .hm-my small");
+    if (rows[0] && nl) rows[0].textContent = `${nc.title} · ${nl.title}`;
+    if (rows[0] && nl) rows[0].closest("a").href = `#/p/lesson/${encodeURIComponent(nl.id)}`;
+    if (rows[1]) rows[1].textContent = due ? `${due} task${due > 1 ? "s" : ""} to complete` : "All done this week";
   }
   function homeHTML() {
     const left = TODOS.filter(([id]) => !done.has(id)).length, par = isParent(), R = roleOf(), hide = R ? R.hide : ROLE.parent.hide;
@@ -1092,7 +1117,7 @@
     const generated = ["teacher","expert","course-1","course-2","vid-1","vid-2","vid-3","vid-4"].includes(name) ? "educators" : name === "aarav" ? "student" : null;
     return `<img class="art ${cls}" src="${generated ? `assets/generated/${generated}-v1.webp` : `assets/art/${name}.webp?v=4`}" alt="${esc(alt)}" decoding="async" loading="lazy">`;
   };
-  const learningScene = (kind) => `<span class="scene scene-kind-${kind}" aria-hidden="true"><span class="scene-hill"></span><span class="scene-podium"></span>${kind === "teachers" ? '<img class="scene-educators" src="assets/generated/educators-v1.webp" alt="">' : `${kind === "kits" ? '<img class="scene-kits" src="assets/generated/kits-v1.webp" alt="">' : `<span class="scene-books">${art("x-books")}</span><span class="scene-rocket">${art("x-fly")}</span>`}<img class="scene-student" src="assets/generated/diya-v2.webp" alt="">`}<span class="scene-spark scene-spark-a">${ic("sparkle")}</span><span class="scene-spark scene-spark-b">${ic("sparkle")}</span><span class="scene-book">${ic("book")}</span><span class="scene-cloud scene-cloud-a"></span><span class="scene-cloud scene-cloud-b"></span></span>`;
+  const learningScene = (kind) => `<span class="scene scene-kind-${kind}" aria-hidden="true"><span class="scene-hill"></span><span class="scene-podium"></span>${kind === "teachers" ? '<img class="scene-educators" src="assets/generated/educators-v1.webp" alt="">' : `${kind === "kits" ? '<img class="scene-kits" src="assets/generated/kits-v1.webp" alt="">' : `<span class="scene-books">${art("x-books")}</span><span class="scene-rocket">${art("x-fly")}</span>`}<img class="scene-student" src="assets/generated/student-v1.webp" alt="">`}<span class="scene-spark scene-spark-a">${ic("sparkle")}</span><span class="scene-spark scene-spark-b">${ic("sparkle")}</span><span class="scene-book">${ic("book")}</span><span class="scene-cloud scene-cloud-a"></span><span class="scene-cloud scene-cloud-b"></span></span>`;
   const deco = () => `<span class="deco" aria-hidden="true"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i><i class="d5"></i><i class="st s-a">${ic("sparkle")}</i><i class="st s-b">${ic("star")}</i></span>`;
   const dzi = (n, cls = "") => `<img class="dzi ${cls}" src="assets/dz/${n}.webp?v=1" alt="" decoding="async" loading="lazy">`;
   const DZ_SK = { "Communication": "pp-sk1", "Confidence": "pp-sk2", "Critical Thinking": "pp-sk3", "Problem-Solving": "pp-sk4" };
