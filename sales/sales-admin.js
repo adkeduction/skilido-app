@@ -4,16 +4,16 @@
   "use strict";
   const SW = window.SW, { api, bytes, esc, ic, toast, size, when, stamp, badge, skel, empty, fail, modal, confirmBox, menu } = SW;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const ROOT = "00000000-0000-4000-8000-000000000001", BOOKS = "00000000-0000-4000-8000-000000000002", PART = 10, MAXB = 50 * 1048576;
-  const LEVEL = { standard: ["ok", "check", "Standard"], restricted: ["warn", "eye", "View only"], confidential: ["bad", "lock", "Confidential"] };
+  const ROOT = "00000000-0000-4000-8000-000000000001", BOOKS = "00000000-0000-4000-8000-000000000002", PART = 10; let MAXB = 50 * 1048576;
+  const LEVEL = { standard: ["ok", "check", "Standard"], restricted: ["ok", "eye", "Standard · view only"], confidential: ["bad", "lock", "Confidential"] };
   const STATUS = { published: ["ok", "Published"], draft: ["", "Draft"], archived: ["warn", "Archived"] };
-  const ACCESS = { standard: "Standard", restricted: "View only", confidential: "Confidential" };
+  const ACCESS = { standard: "Standard", confidential: "Confidential" };
   const OFFICE = ["pptx", "ppt", "docx", "doc", "xlsx", "xls", "csv"], ALLOWED = ["pdf", ...OFFICE, "png", "jpg", "jpeg", "webp", "gif", "mp4", "mov", "webm"];
   const MIME = { pdf: "application/pdf", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", csv: "text/csv", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
   let TREE = null, USERS = null;
   const loadTree = async () => { const r = await api("GET", "/admin/tree"); if (r.ok) TREE = new Map(r.data.nodes.map((n) => [n.id, n])); return r; };
   let MAIL = null;
-  const loadUsers = async () => { const r = await api("GET", "/admin/users"); if (r.ok) { USERS = r.data.items; MAIL = r.data.mail || null; } return USERS || []; };
+  const loadUsers = async () => { const r = await api("GET", "/admin/users"); if (r.ok) { USERS = r.data.items; MAIL = r.data.mail || null; if (r.data.maxUpload) MAXB = r.data.maxUpload; } return USERS || []; };
   const kids = (id) => [...TREE.values()].filter((n) => n.parentId === id);
   const chain = (id) => { const out = []; let n = TREE.get(id), g = 0; while (n && g++ < 64) { out.unshift(n); n = n.parentId ? TREE.get(n.parentId) : null; } return out; };
   const inBooks = (id) => chain(id).some((n) => n.system === "books");
@@ -44,7 +44,7 @@
       (async () => {
         try {
           const ext = it.file.name.split(".").pop().toLowerCase(); if (!ALLOWED.includes(ext)) throw new Error("This file type isn't allowed.");
-          if (ext !== "pdf" && it.file.size > MAXB) throw new Error("Files other than PDFs must be under 50 MB.");
+          if (ext !== "pdf" && it.file.size > MAXB) throw new Error(`Files must be under ${Math.round(MAXB / 1048576)} MB.`);
           it.msg = ext === "pdf" ? "Preparing pages…" : "Starting…"; queuePanel();
           const sp = ext === "pdf" ? await splitPdf(it.file) : null, pv = it.preview ? await splitPdf(it.preview) : null;
           const s = await api("POST", "/upload/start", { parentId: it.parentId, replaceId: it.replaceId, name: it.file.name, ext, mime: it.file.type || MIME[ext], size: it.file.size, pages: sp?.pages, chunks: sp?.parts.length, preview: pv ? { pages: pv.pages, chunks: pv.parts.length } : null, publish: it.publish, description: it.description || "", category: it.category || "" });
@@ -90,14 +90,13 @@
      One decision first (the access level), the result shown live, the details folded away. */
   const LEVELS = [
     ["inherit", "layers", "Same as folder", ""],
-    ["standard", "check", "Standard", "Open, download and print"],
-    ["restricted", "eye", "View only", "No download, print or copying"],
-    ["confidential", "lock", "Confidential", "Chosen people, watermarked, every page logged"],
+    ["standard", "check", "Standard", "Open, download and print; fine-tune below"],
+    ["confidential", "lock", "Confidential", "View only: no download, print or copying, watermarked"],
   ];
   const CAPS = [["view", "eye", "Open"], ["download", "download", "Download"], ["print", "print", "Print"], ["copy", "copy", "Copy text"], ["share", "share", "Share"], ["watermark", "shield", "Watermark"]];
   const FINE = [["download", "Download", "Save the original file"], ["print", "Print", "Print from the viewer"], ["copy", "Copy text", "Select and copy text"], ["share", "Share", "Send to colleagues in the workspace"], ["edit", "Edit", "Upload new versions, edit the description"], ["watermark", "Watermark", "Name, email and time on every page"]];
-  const PRESET_P = { standard: { download: true, print: true, copy: true, share: true, edit: false, watermark: false, confidential: false, audience: "all" }, restricted: { download: false, print: false, copy: false, share: false, edit: false, watermark: false, confidential: false, audience: "all" }, confidential: { download: false, print: false, copy: false, share: false, edit: false, watermark: true, confidential: true, audience: "selected" } };
-  const levelOf = (p) => (p.confidential ? "confidential" : Object.entries(PRESET_P.standard).every(([k, v]) => k === "audience" || p[k] === v) ? "standard" : Object.entries(PRESET_P.restricted).every(([k, v]) => k === "audience" || p[k] === v) ? "restricted" : "custom");
+  const PRESET_P = { standard: { download: true, print: true, copy: true, share: true, edit: false, watermark: false, confidential: false, audience: "all" }, restricted: { download: false, print: false, copy: false, share: false, edit: false, watermark: false, confidential: false, audience: "all" }, confidential: { download: false, print: false, copy: false, share: false, edit: false, watermark: true, confidential: true, audience: "all" } };
+  const levelOf = (p) => (p.confidential ? "confidential" : "standard");
   const fmtEnd = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
   async function permEditor(ids, onSaved) {
@@ -156,7 +155,7 @@
     d.addEventListener("click", (e) => {
       if (e.target === d || e.target.closest("[data-x]")) return close();
       const lv = e.target.closest("[data-lv]"); if (lv) { setLevel(lv.dataset.lv); return draw(); }
-      const au = e.target.closest("[data-aud]"); if (au) { st.p.audience = au.dataset.aud; if (au.dataset.aud === "all" && st.p.confidential) { st.p.confidential = false; Object.assign(st.p, PRESET_P.restricted); } relevel(); return draw(); }
+      const au = e.target.closest("[data-aud]"); if (au) { st.p.audience = au.dataset.aud; relevel(); return draw(); }
       const u = e.target.closest("[data-u]"); if (u) { const id = u.dataset.u; st.p.users = st.p.users.includes(id) ? st.p.users.filter((x) => x !== id) : [...st.p.users, id]; return draw(); }
       const un = e.target.closest("[data-un]"); if (un) { st.p.users = st.p.users.filter((x) => x !== un.dataset.un); return draw(); }
       if (e.target.closest("[data-all]")) { st.p.users = st.p.users.length === team.length ? [] : team.map((x) => x.id); return draw(); }
@@ -178,8 +177,7 @@
   function quickAccess(btn, n, done) {
     const prev = n.perm || null, isRoot = n.system === "root";
     const set = async (level) => {
-      if (level === "confidential") return permEditor([n.id], done);
-      const body = level === "inherit" ? { ids: [n.id], inherit: true } : { ids: [n.id], preset: level, perm: {} };
+            const body = level === "inherit" ? { ids: [n.id], inherit: true } : { ids: [n.id], preset: level, perm: {} };
       const r = await api("POST", "/admin/perm", body); if (!r.ok) return toast(r.data.message);
       await loadTree(); done();
       undoToast(`${n.name}: ${level === "inherit" ? "same as folder" : (LEVEL[level] || [])[2]}.`, async () => { await api("POST", "/admin/perm", prev ? { ids: [n.id], perm: prev, preset: null, confirmEmpty: true } : { ids: [n.id], inherit: true }); await loadTree(); done(); });
@@ -198,6 +196,7 @@
   /* ================= files & folders (also used for the Books Library) ================= */
   const F = { folder: ROOT, filter: "live", sel: new Set(), books: false };
   async function filesPage(el, arg, books) {
+    if (!USERS) loadUsers();
     F.folder = arg && /^[0-9a-f-]{36}$/.test(arg) ? arg : books ? BOOKS : ROOT; F.sel.clear(); el.innerHTML = skel(5);
     const r = await loadTree(); if (!r.ok) return (el.innerHTML = fail(r.data.message)); if (!TREE.get(F.folder)) F.folder = ROOT; F.books = inBooks(F.folder); drawFiles(el);
     Q.onDone = () => { if ($("#af-list")) drawFiles(el); };
