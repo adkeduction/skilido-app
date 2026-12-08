@@ -206,10 +206,10 @@
     if (!items.length) return "";
     return `<div class="rows" role="list">${head ? `<div class="row head" role="presentation"><span>Name</span><span class="c">Access</span><span class="c">Updated</span></div>` : ""}${items.map((it) => `<div class="row" role="listitem"><a href="${href(it)}" style="display:contents;color:inherit"><span><b>${esc(it.name)}</b><small>${esc(it.path || meta(it))}${it.viewedAt ? ` · viewed ${when(it.viewedAt)}` : ""}</small></span></a><span class="c">${permChips(it.perm) || `<span class="chip ok">${ic("check")}Standard</span>`}${it.isNew ? ` <span class="chip new">New</span>` : ""}</span><span class="c">${when(it.publishedAt || it.updatedAt)}</span></div>`).join("")}</div>`;
   }
-  const viewMode = () => { try { return localStorage.getItem("sw.view") || "grid"; } catch { return "grid"; } };
+  const viewMode = () => "list";
   const CARDS = new Map();
   function itemsHTML(items) { items.forEach((x) => CARDS.set(x.id, x)); const folders = items.filter((i) => i.kind === "folder"), books = items.filter((i) => i.kind === "file" && i.book), files = items.filter((i) => i.kind === "file" && !i.book); if (viewMode() === "list") return rowsHTML(items); return !books.length ? `<div class="grid">${[...folders, ...files].map(tile).join("")}</div>` : `${folders.length ? `<div class="grid" style="margin-bottom:${files.length || books.length ? 18 : 0}px">${folders.map(tile).join("")}</div>` : ""}${books.length ? `<div class="shelf" style="margin-bottom:${files.length ? 18 : 0}px">${books.map(bookHTML).join("")}</div>` : ""}${files.length ? `<div class="grid">${files.map(tile).join("")}</div>` : ""}`; }
-  const viewToggle = () => `<div class="seg" role="group" aria-label="View"><button data-act="view" data-v="grid" aria-pressed="${viewMode() === "grid"}">${ic("grid")}<span class="sr">Grid</span></button><button data-act="view" data-v="list" aria-pressed="${viewMode() === "list"}">${ic("list")}<span class="sr">List</span></button></div>`;
+  const viewToggle = () => ""; const _oldToggle = () => `<div class="seg" role="group" aria-label="View"><button data-act="view" data-v="grid" aria-pressed="${viewMode() === "grid"}">${ic("grid")}<span class="sr">Grid</span></button><button data-act="view" data-v="list" aria-pressed="${viewMode() === "list"}">${ic("list")}<span class="sr">List</span></button></div>`;
 
   /* ================= team pages ================= */
   const P = {
