@@ -12,7 +12,8 @@
   const MIME = { pdf: "application/pdf", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", csv: "text/csv", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
   let TREE = null, USERS = null;
   const loadTree = async () => { const r = await api("GET", "/admin/tree"); if (r.ok) TREE = new Map(r.data.nodes.map((n) => [n.id, n])); return r; };
-  const loadUsers = async () => { const r = await api("GET", "/admin/users"); if (r.ok) USERS = r.data.items; return USERS || []; };
+  let MAIL = null;
+  const loadUsers = async () => { const r = await api("GET", "/admin/users"); if (r.ok) { USERS = r.data.items; MAIL = r.data.mail || null; } return USERS || []; };
   const kids = (id) => [...TREE.values()].filter((n) => n.parentId === id);
   const chain = (id) => { const out = []; let n = TREE.get(id), g = 0; while (n && g++ < 64) { out.unshift(n); n = n.parentId ? TREE.get(n.parentId) : null; } return out; };
   const inBooks = (id) => chain(id).some((n) => n.system === "books");
@@ -355,7 +356,7 @@
     const st = { active: ["ok", "Active"], invited: ["blue", "Invited"], pending: ["warn", "Awaiting approval"], disabled: ["bad", "Deactivated"] };
     el.innerHTML = `${head("Team", "Only people with an @skilido.com email can have an account. There is no public sign-up.", `<button class="btn primary" data-t="add">${ic("plus")}Add employee</button>`)}${teamTabs("people")}
       <div class="panel flush tscroll"><table class="table"><thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Sessions</th><th></th></tr></thead><tbody>${users.map((u) => `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small>${u.resetRequested ? `<span class="chip warn" style="margin-top:4px">${ic("key")}Reset requested</span>` : ""}${u.mustChange ? `<span class="chip" style="margin-top:4px">Temporary password</span>` : ""}</td><td>${u.role === "admin" ? "Administrator" : "Sales"}</td><td><span class="chip ${st[u.status][0]}">${st[u.status][1]}</span></td><td>${u.lastLogin ? when(u.lastLogin) : "—"}</td><td>${u.sessions || "—"}</td><td style="text-align:right">${u.status === "pending" ? `<button class="btn sm primary" data-t="approve" data-id="${u.id}">Approve</button> ` : ""}<button class="btn ghost sm icon" data-t="more" data-id="${u.id}" aria-label="Actions for ${esc(u.name)}">${ic("more")}</button></td></tr>`).join("")}</tbody></table></div>
-      <p class="muted small" style="margin-top:12px">${ic("info")} No email service is connected yet, so invitation and reset links are shown here for you to send. Each link works once; invitations expire after 7 days and reset links after 24 hours.</p>`;
+      <p class="muted small" style="margin-top:12px">${ic("info")} ${MAIL ? "Invitations and password resets are emailed automatically." : "No email service is connected yet, so invitation and reset links are shown here for you to send."} Each link works once; invitations expire after 7 days and reset links after 24 hours.</p>`;
     el.onclick = async (e) => {
       const t = e.target.closest("[data-t]"); if (!t) return; const u = users.find((x) => x.id === t.dataset.id), me = SW.me();
       if (t.dataset.t === "add") return addUser(el);

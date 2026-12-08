@@ -406,7 +406,7 @@
 
   /* ================= routing ================= */
   let adminP = null;
-  const loadAdmin = () => (adminP ||= new Promise((res, rej) => { if (window.SWAdmin) return res(window.SWAdmin); const s = document.createElement("script"); s.src = "/sales/sales-admin.js?v=8"; s.onload = () => res(window.SWAdmin); s.onerror = () => { adminP = null; rej(new Error("admin")); }; document.head.appendChild(s); }));
+  const loadAdmin = () => (adminP ||= new Promise((res, rej) => { if (window.SWAdmin) return res(window.SWAdmin); const s = document.createElement("script"); s.src = "/sales/sales-admin.js?v=9"; s.onload = () => res(window.SWAdmin); s.onerror = () => { adminP = null; rej(new Error("admin")); }; document.head.appendChild(s); }));
   async function render() {
     const h = location.hash.replace(/^#\/?/, ""), [r, ...rest] = h.split("/"), arg = rest.join("/");
     if (r === "welcome" || r === "reset") { if (tok.get()) { await api("POST", "/auth/logout"); tok.set(""); ME = null; } return linkView(arg, r); }
