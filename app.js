@@ -57,7 +57,7 @@
   /* What each signed-in role sees (from the Skilido One app). Pages outside the list redirect; the learning service also refuses other roles' data. */
   const ROLE = {
     parent: { home: "#/home", nav: ["home", "learn", "bazaar", "club"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["fly", "ayati"] },   // Growth (learn) holds Learn + Skill Passport + Icons Club; My School lives in the Club   // parents shop FLY Bazaar; FLY itself is the child's
-    student: { home: "#/home", nav: ["home", "learn", "fly", "lifelab"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
+    student: { home: "#/home", nav: ["home", "learn", "fly"], pages: ["home", "learn", "passport", "lifelab", "p"], hide: ["ayati", "club"] },   // Icons Family Club is the parent's membership
     teacher: { home: "#/ayati", nav: ["ayati"], pages: ["ayati", "p"], hide: ["fly", "bazaar", "club", "learn", "passport", "lifelab", "spotlight"] },
   };
   /* Learn (students, parents) and Ayati Academy (teachers) show the account's real learning, in sections chosen for each role. */
@@ -873,7 +873,7 @@
   }
   function homeHTML() {
     const left = TODOS.filter(([id]) => !done.has(id)).length, par = isParent(), R = roleOf(), hide = R ? R.hide : ROLE.parent.hide;
-    const worlds = EXPLORE.map(([k]) => k).filter((k) => !hide.includes(k) && k !== "passport" && k !== "ayati"), grid = worlds.slice(0, 4), wide = worlds[4];
+    const worlds = EXPLORE.map(([k]) => k).filter((k) => !hide.includes(k) && k !== "passport" && k !== "ayati" && k !== "lifelab"), grid = worlds.slice(0, 4), wide = worlds[4];
     const href = (k) => (PRODUCTS[k] ? `href="#/${k}"` : `href="${PLATFORMS[k].url}" data-x="${k}" aria-label="${PLATFORMS[k].name}, opens inside Skilido"`);
     const out = (k) => k === "spotlight";   // Spotlight opens its own stage: the arrow points out
     const tile = (k, i) => { const [a, b, c, obj, t, d] = HM_TILES[k]; return `<a class="hm-card hm-world" ${href(k)} style="--a:${a};--b:${b};--c:${c};--i:${i}"><span class="hm-art">${rays()}${obj ? art(obj) : `<span class="hm-club">${ic("users")}</span>`}</span><span class="hm-t"><b>${t}</b><small>${d}</small></span><span class="hm-go">${ic(out(k) ? "ext" : "arrow")}</span></a>`; };
