@@ -36,10 +36,51 @@
   const SMOOTH = `html{overscroll-behavior-y:contain!important;scroll-behavior:auto!important;touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:contain!important}*{-webkit-tap-highlight-color:transparent}
 @media (max-width:767px){.sticky[class*="backdrop-blur"]:not(header){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}`;
-  function smooth(d) { if (d.getElementById("sk-smooth")) return; const st = d.createElement("style"); st.id = "sk-smooth"; st.textContent = SMOOTH; (d.head || d.documentElement).appendChild(st); }
+  // Skilido One skin for FLY: no FLY wordmark or "Demo: pick a kid" box in the side panel (tabs spread to fill it),
+  // and the dashboard's hero + mission + stats cards 15% shorter as whole cards (contents stay full size)
+  const FLYSKIN = `aside.night>a.inline-block{display:none!important}
+aside.night>.space-y-2>.text-xs{display:none!important}
+aside.night{padding-top:18px!important;padding-bottom:16px!important}
+aside.night>nav{padding-block:0!important;gap:4px}
+@media (min-width:768px){
+[class*="_heroBody_wqska_"]{min-height:21.1cqw!important;padding-block:13px!important}
+[class*="_heroArt_wqska_"] img{object-position:right 30%!important}}
+@media (min-width:1200px){
+[class*="_mission_wqska_21"]{min-height:0!important;padding-top:12px!important;padding-bottom:10px!important}
+[class*="_missionBody_wqska_"]{margin-top:8px!important}
+[class*="_missionButton_wqska_"]{margin-top:8px!important}
+[class*="_missionCopy_wqska_"]>a.mt-2{margin-top:4px!important}
+[class*="_stats_wqska_21"]{min-height:0!important;padding:8px!important;gap:8px!important}
+[class*="_stat_wqska_21"]{min-height:0!important;padding-block:3px!important;gap:0!important}
+[class*="_statValue_wqska_"]{margin-top:0!important}
+[class*="_statLabel_wqska_"]{margin-top:2px!important}}`;
+  function smooth(d, k) { if (d.getElementById("sk-smooth")) return; const st = d.createElement("style"); st.id = "sk-smooth"; st.textContent = SMOOTH + (k === "fly" || k === "bazaar" ? FLYSKIN : ""); (d.head || d.documentElement).appendChild(st); }
+  // FLY's demo data is built around a sample kid ("Diya"); inside Skilido One the kid is the signed-in student (or the parent's child),
+  // so every place FLY prints that name shows the same first name as the rest of Skilido
+  const FLY_KID = /\bDiya\b/g, FLY_ATTRS = ["alt", "title", "aria-label", "placeholder"];
+  function rename(d, k) {
+    const kid = ((user.role === "student" ? user.name : user.kid) || user.kid || "").trim().split(/\s+/)[0];
+    if (!(k === "fly" || k === "bazaar") || !kid || kid === "Diya" || !d.body) return;
+    const fixText = (n) => { if (n.nodeValue && n.nodeValue.includes("Diya")) n.nodeValue = n.nodeValue.replace(FLY_KID, kid); };
+    const fixEl = (e) => { for (const a of FLY_ATTRS) { const v = e.getAttribute(a); if (v && v.includes("Diya")) e.setAttribute(a, v.replace(FLY_KID, kid)); } };
+    const sweep = (root) => {
+      if (root.nodeType === 3) return fixText(root);
+      if (root.nodeType !== 1) return;
+      if (/^(SCRIPT|STYLE|TEXTAREA)$/.test(root.tagName)) return;
+      fixEl(root);
+      const w = d.createTreeWalker(root, 5, { acceptNode: (n) => (n.nodeType === 1 && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.tagName) ? 2 : 1) });
+      for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? fixText(n) : fixEl(n);
+    };
+    sweep(d.body); if (d.title.includes("Diya")) d.title = d.title.replace(FLY_KID, kid);
+    new MutationObserver((list) => { for (const m of list) {
+      if (m.type === "characterData") fixText(m.target);
+      else if (m.type === "attributes") fixEl(m.target);
+      else m.addedNodes.forEach(sweep);
+    } }).observe(d.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: FLY_ATTRS });
+  }
   function watchScroll(k, frame) {
     let d; try { d = frame.contentDocument; } catch { return; } if (!d) return;
-    smooth(d);
+    smooth(d, k); rename(d, k);
     const last = new WeakMap(); let acc = 0, raf = 0, tgt = null;
     const seen = () => {
       raf = 0;
@@ -135,7 +176,7 @@ body{overscroll-behavior-y:contain!important}*{-webkit-tap-highlight-color:trans
 
   window.SkilidoEco = {
     init(h) { hooks = h || {}; },
-    setUser(u, allow) { const changed = u.role !== user.role || u.name !== user.name; user = { role: u.role || "parent", name: u.name || "" }; allowed = allow && allow.length ? ORDER.filter((k) => allow.includes(k)) : ORDER.slice();
+    setUser(u, allow) { const changed = u.role !== user.role || u.name !== user.name || (u.kid || "") !== (user.kid || ""); user = { role: u.role || "parent", name: u.name || "", kid: u.kid || "" }; allowed = allow && allow.length ? ORDER.filter((k) => allow.includes(k)) : ORDER.slice();
       if (changed) { Object.values(frames).forEach((f) => f.box.remove()); frames = {}; } },
     open, close, route, isOpen: () => !!cur, current: () => cur, url: src,
   };

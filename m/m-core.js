@@ -3,7 +3,7 @@
  * D the data the app shows (see m.js). Do not load this file on its own. */
 window.__skilidoMobileCore = function (SR, K, D, LOGIN, HOST) {
 "use strict";
-const RAS={student:"m/art/student-a7838ccedf.webp",kits:"m/art/kits-524ccbde92.webp",educators:"m/art/educators-e265317d0b.webp",aarav:"m/art/aarav-1c792b0dc4.webp"};
+const RAS={student:"m/art/diya-group-v2.webp",kits:"m/art/kits-524ccbde92.webp",educators:"m/art/educators-e265317d0b.webp",aarav:"m/art/diya-v2.webp"};
 const U=t=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(t);
 const lg=(id,a,b,x2=0,y2=1)=>`<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
 const STAR="M32 7l7.3 15.6 17 2.2-12.5 11.8 3.2 16.9L32 45.3 17 53.5l3.2-16.9L7.7 24.8l17-2.2z";
