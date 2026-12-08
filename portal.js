@@ -540,6 +540,9 @@
     /* the site's Learn / Ayati Academy pages render these views in their own layout */
     embed(o) { EMBED = o; root = o.root; onExit = o.exit; if (!$("#pt-sheet")) { const d = document.createElement("div"); d.className = "pt-sheet"; d.id = "pt-sheet"; d.hidden = true; document.body.appendChild(d); } bind(); },
     ready: () => !!ST,
+    /* read-only progress for the home page's next-step buttons */
+    snapshot: () => ST,
+    async get(path) { const r = await api("GET", path); return r.ok ? r.data : null; },
     dashboard: () => ({ resume: ST && kid() ? allLessons().find((lesson) => lesson.state === "started") : null }),
     notificationButton: () => `<button class="ibtn" type="button" data-act="bell" aria-label="Notifications">${ic("bell")}${ST?.notifications?.some((note) => !note.read) ? '<i class="dot"></i>' : ""}</button>`,
     role: () => (ST ? ST.me.role : null),

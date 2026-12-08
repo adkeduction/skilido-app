@@ -221,7 +221,7 @@
       const screen = $("#screen");
       screen.innerHTML = next.view === "lesson" ? "" : personalise(next.view === "home" ? homeHTML() : next.view === "school" ? schoolHTML() : productHTML(next.p, next.tab, next.study, next.id));
       if (next.view === "lesson") window.SkilidoPortal.lesson(next.id); else if (next.view === "product") postPane($("#pane"), next.p);
-      if (ME.learn && ME.role !== "teacher" && next.view === "home" && !$(".hm-acct", screen)) { const t = ME.role === "teacher", first = screen.firstElementChild;
+      if (false) {   // the blue "your account" strip is removed; the hero button now opens the right lesson const t = ME.role === "teacher", first = screen.firstElementChild;
         const strip = `<a class="x-hero sk-live rv" href="${t ? "#/ayati" : "#/learn"}" style="--c:${t ? "#4C1D95" : "#1D4ED8"}"><span class="x-hero-art">${ic(t ? "cap" : "book")}</span><span class="x-t"><small>${t ? "Ayati Academy · your account" : "Skilido Learn · your account"}</small><b>${ME.role === "parent" ? "Your children's lessons and progress" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="x-cta">${ic("play")}Open</span></a>`;
         if (first) first.insertAdjacentHTML("afterend", strip); }
       { const R = roleOf(); if (R) $$("a[href]", screen).forEach((el) => { const h = el.getAttribute("href"), m = /^#\/([a-z]+)/.exec(h); if ((m && m[1] !== "p" && !R.pages.includes(m[1])) || (R.hide.includes("fly") && /fly\.skilido\.com(?!\/bazaar)/.test(h)) || (R.hide.includes("bazaar") && /fly\.skilido\.com\/bazaar/.test(h)) || (R.hide.includes("club") && /club\.skilido\.com/.test(h))) el.style.display = "none"; }); }
@@ -248,7 +248,7 @@
   const TESTING = !!BACKEND || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   /* learning portal (students, teachers, administrators): its own script, loaded only when needed */
   let portalP = null, inPortal = false;
-  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=208"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
+  const loadPortal = () => (portalP ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "portal.js?v=210"; s.onload = () => res(window.SkilidoPortal); s.onerror = () => { portalP = null; rej(new Error("portal")); }; document.head.appendChild(s); }));
   async function enterPortal(start) {
     try { const P = await loadPortal(); inPortal = true; if (start) history.replaceState(null, "", start);
       const leave = ME && ME.learn ? () => { inPortal = false; cur = { view: null }; root.innerHTML = ""; render(true); } : null;
@@ -854,6 +854,23 @@
   const HM_TILES = { learn: ["#DCEBFF", "#EEF5FF", "#2563EB", "x-learn", "Learn", "3L & LEAP programmes with stories, activities and practice."], fly: ["#FFE3D3", "#FFF2EA", "#EA580C", "x-rocket", "FLY", "A Venture Lab for curious young founders."],
     bazaar: ["#FFE7D2", "#FFF5EC", "#EA580C", "x-bazaar", "FLY Bazaar", "Kids' own creations and products."], lifelab: ["#FFF1C9", "#FFF9E8", "#D97706", "x-lifelab", "Life Lab", "Build life skills like confidence, empathy and teamwork."],
     spotlight: ["#F6DDF7", "#FDF1FD", "#A21CAF", "x-mic", "Spotlight", "The national stage for young talent and achievers."], club: ["#ECE8FF", "#F7F5FF", "#5B4BDB", null, "Family Club", "Icons Family Club: activities, perks and parent circles."] };
+  /* the hero's learning button follows the student step by step (learn service state):
+     nothing done → Start Learning · a lesson open → Continue Learning · some done → Start Next Lesson · all done → Review Learning */
+  const homeST = () => (ME && ME.learn && window.SkilidoPortal && window.SkilidoPortal.ready() ? window.SkilidoPortal.snapshot() : null);
+  function learnStep() {
+    const st = homeST(), mine = st ? st.courses.filter((c) => c.mine) : [];
+    if (!st || isParent() || !mine.length) return { label: "Start learning", href: "#/learn" };
+    const L = mine.flatMap((c) => c.lessons), done = L.filter((l) => l.state === "done").length, open = L.find((l) => l.state === "started"), next = L.find((l) => l.state === "new");
+    if (open) return { label: "Continue Learning", href: `#/p/lesson/${encodeURIComponent(open.id)}` };
+    if (next) return { label: done ? "Start Next Lesson" : "Start Learning", href: `#/p/lesson/${encodeURIComponent(next.id)}` };
+    return { label: "Review Learning", href: "#/learn" };
+  }
+  let HOME_SYNC = 0;
+  async function syncHome() {   // fresh progress each time Home opens; only the button changes
+    const P = window.SkilidoPortal, run = ++HOME_SYNC; if (!ME || !ME.learn || !P || !P.ready() || isParent()) return;
+    await P.refresh().catch(() => {}); if (run !== HOME_SYNC) return;
+    const b = $(".hm-hero .hm-btn.sun"), s = learnStep(); if (b && b.getAttribute("href") !== s.href) { b.setAttribute("href", s.href); b.innerHTML = `${ic("play", "ic ic-solid")}${s.label} ${ic("arrow")}`; }
+  }
   function homeHTML() {
     const left = TODOS.filter(([id]) => !done.has(id)).length, par = isParent(), R = roleOf(), hide = R ? R.hide : ROLE.parent.hide;
     const worlds = EXPLORE.map(([k]) => k).filter((k) => !hide.includes(k) && k !== "passport" && k !== "ayati"), grid = worlds.slice(0, 4), wide = worlds[4];
@@ -868,7 +885,7 @@
           <p class="hm-hello">Hi ${DEMO.child}!<br>Ready to learn today?</p>
           <h1 id="hm-h1" tabindex="-1"><span class="hm-w" style="--i:0">Learn.</span> <span class="hm-w" style="--i:1">Build.</span> <span class="hm-w hm-grow" style="--i:2">Grow.<svg class="hm-swoosh" viewBox="0 0 220 26" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18 C 60 5, 150 3, 216 13"/></svg>${rays("hm-rays-h1")}</span></h1>
           <p class="hm-sub">Real-world learning for confident, future-ready kids.</p>
-          <div class="hm-ctas"><a class="hm-btn sun" href="#/learn">${ic("play", "ic ic-solid")}Start learning ${ic("arrow")}</a><a class="hm-btn glass" href="#/learn${par ? "/learning" : "/home"}">${ic("cal")}View my plan</a></div>
+          <div class="hm-ctas">${(() => { const s = learnStep(); return `<a class="hm-btn sun" href="${s.href}">${ic("play", "ic ic-solid")}${s.label} ${ic("arrow")}</a>`; })()}<a class="hm-btn glass" href="#/learn${par ? "/learning" : "/home"}">${ic("cal")}View my plan</a></div>
           <ul class="hm-trust">${[["shield", "#7C3AED", "Age-appropriate", "learning"], ["chart", "#16A34A", "Skill-based", "growth"], ["star", "#E11D74", "Trusted by", "parents & educators"]].map(([i, c, a, b], n) => `<li style="--c:${c};--i:${n}"><span>${ic(i)}</span>${a}<br>${b}</li>`).join("")}</ul>
         </div>
         <div class="hm-scene" aria-hidden="true">${learningScene("kits")}</div>
@@ -904,10 +921,10 @@
       <footer class="hm-foot"><p>© 2026 ADK Education Park Private Limited · <a href="https://skilido.com/privacy">Privacy</a> · <a href="https://skilido.com/terms">Terms</a> · <a href="mailto:support@skilido.com">Help</a></p><i aria-hidden="true"></i>
         <nav aria-label="More Skilido platforms"><a href="${PLATFORMS.spotlight.url}" data-x="spotlight">${ic("mic")}Spotlight ${ic("ext")}</a>${hide.includes("club") ? "" : `<a href="${PLATFORMS.club.url}" data-x="club">${ic("users")}Icons Family Club ${ic("ext")}</a>`}</nav></footer>
 
-      <a class="hm-acct" href="#/learn"><span class="hm-acct-ic">${ic("book")}</span><span class="hm-acct-t"><small>Skilido Learn · your account</small><b>${par ? "Your children's lessons and progress" : "Your lessons, saved as you go"}</b><em>Interactive lessons with quizzes, videos and activities. Progress is saved to this account.</em></span><span class="hm-btn sun sm">${ic("play", "ic ic-solid")}Open</span></a>
     </div>`;
   }
   function bindHome() {
+    syncHome();
     $$(".hm-card, .hm-hero").forEach((t) => t.addEventListener("pointermove", (e) => { const r = t.getBoundingClientRect(); t.style.setProperty("--mx", `${e.clientX - r.left}px`); t.style.setProperty("--my", `${e.clientY - r.top}px`); }));
     if (reduce.matches || !("IntersectionObserver" in window)) return;
     $(".hm")?.classList.add("hm-anim");

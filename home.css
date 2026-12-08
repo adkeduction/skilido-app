@@ -234,3 +234,14 @@
 .hm-hello { display: block; gap: 0; line-height: 1.1; } .hm-hello br { display: block; }
 .hm-copy { display: grid; justify-items: start; align-content: center; gap: 0; }
 .hm-hero h1 { margin-top: 16px; } .hm-ctas { margin-top: 26px; }
+
+/* 8 Dec · the welcome card itself is about 25% shorter; everything inside keeps its original size; the blue account bar is gone */
+.hm-hero { min-height: 248px; padding-top: 16px; }
+.hm-copy { padding-bottom: 18px; }
+.hm-scene { min-height: 232px; }
+.hm-acct { display: none !important; }
+/* the kits and the child keep their original size inside the shorter card; they sit a little lower so they fit */
+@media (min-width: 761px) {
+  .hm-scene .scene-kits { height: 226px; width: auto; max-height: none; bottom: 7%; }
+  .hm-scene .scene-student { height: 290px; width: auto; max-height: none; max-width: none; bottom: -12%; }
+}
