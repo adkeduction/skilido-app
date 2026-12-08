@@ -16,6 +16,9 @@
     spotlight: { name: "Spotlight", c: "#C026D3", d: "#6B0F78", origin: () => O.spotlight, path: () => "/" },
   };
   const ORDER = ["fly", "bazaar", "club", "spotlight"];
+  /* FLY inside Skilido One: Skilido already signs the student in, so FLY's "away for a while" PIN cover is switched off here only.
+     The built-in copy is FLY's demo build, which reads its idle wait from this session value; the FLY website itself is untouched. */
+  try { sessionStorage.setItem("fly-idle-test-ms", String(10 * 365 * 24 * 3600 * 1000)); } catch {}
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 767px)");
   let user = { role: "parent", name: "" }, allowed = ORDER.slice(), cur = null, el = null, frames = {}, hooks = {}, hhH = 0, mini = false;
   /* phone: scrolling down inside a world tucks Skilido's slim header away so the world fills the screen; scrolling up brings it back.
