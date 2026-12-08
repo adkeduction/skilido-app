@@ -332,6 +332,7 @@
     const pageAt = async (i) => { const d = await part(Math.floor((i - 1) / PP)); return d.getPage(((i - 1) % PP) + 1); };
     async function draw(box, i) {
       if (box.dataset.done === String(S.zoom)) return; box.dataset.done = String(S.zoom); box.classList.add("wait");
+      const k = Math.floor((i - 1) / PP); if ((i - 1) % PP >= 4 && (k + 1) * PP < S.total) part(k + 1);   // read ahead: the next 10 pages are on their way before they're needed
       try { const pg = await pageAt(i), w = box.clientWidth, vp = pg.getViewport({ scale: (w / pg.getViewport({ scale: 1 }).width) * dpr }), c = document.createElement("canvas"); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; box.querySelector("canvas")?.remove(); box.prepend(c); S.rendered.set(i, box); }
       catch (e) { if (e.message !== "signed_out") box.dataset.done = ""; } finally { box.classList.remove("wait"); }
       if (S.rendered.size > 24) for (const [k, b] of S.rendered) if (Math.abs(k - S.cur) > 10) { b.querySelector("canvas")?.remove(); b.dataset.done = ""; S.rendered.delete(k); }
@@ -375,7 +376,8 @@
     const r = await api("POST", "/download", { id: n.id }); if (!r.ok) return toast(r.data.message || "Downloading isn't allowed for this file.");
     if (r.data.mode === "url") { const a = document.createElement("a"); a.href = r.data.url; a.download = r.data.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); return toast("Download started."); }
     toast("Preparing your personalised copy…");
-    try { const L = await pdfLib(), out = await L.PDFDocument.create(); for (let k = 0; k < r.data.parts; k++) { const { buf } = await bytes(`/pdf?id=${n.id}&part=${k}&dl=1`), src = await L.PDFDocument.load(buf, { updateMetadata: false }); (await out.copyPages(src, src.getPageIndices())).forEach((pg) => out.addPage(pg)); }
+    try { const L = await pdfLib(), out = await L.PDFDocument.create(); const got = []; for (let k = 0; k < r.data.parts; k += 4) got.push(...(await Promise.all([...Array(Math.min(4, r.data.parts - k))].map((_, j) => bytes(`/pdf?id=${n.id}&part=${k + j}&dl=1`)))));   // 4 parts at a time
+      for (let k = 0; k < r.data.parts; k++) { const { buf } = got[k], src = await L.PDFDocument.load(buf, { updateMetadata: false }); (await out.copyPages(src, src.getPageIndices())).forEach((pg) => out.addPage(pg)); }
       const url = URL.createObjectURL(new Blob([await out.save()], { type: "application/pdf" })), a = document.createElement("a"); a.href = url; a.download = r.data.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); toast("Downloaded. This copy carries your name."); }
     catch { toast("The download couldn't be prepared. Please try again."); }
   }
