@@ -899,7 +899,7 @@
         <div class="hx-scene" aria-hidden="true">
           <svg class="hx-wave" viewBox="0 0 1000 300" preserveAspectRatio="none"><defs><linearGradient id="hx-hill" x2="0" y2="1"><stop stop-color="#b494f2"/><stop offset="1" stop-color="#d9cdfa"/></linearGradient><linearGradient id="hx-line"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".32" stop-color="#fffbdb"/><stop offset=".72" stop-color="#ffe483"/><stop offset="1" stop-color="#fce4ff" stop-opacity="0"/></linearGradient></defs><path class="w1" d="M0 300 C 160 295 290 300 410 257 S 650 151 755 112 S 914 81 1000 134 L1000 300 Z"/><path class="gl" d="M360 270 C 520 204 650 152 755 112 S 914 81 1000 134"/></svg>
           <span class="hx-pod"></span><img class="hx-kits" src="assets/generated/kits-v1.webp" alt=""><span class="hx-rays"><i></i><i></i><i></i></span>
-          <span class="hx-book">${ic("book")}</span><img class="hx-kid" src="assets/generated/diya-solo-v2.webp" alt="">
+          <span class="hx-book">${ic("book")}</span><img class="hx-kid" src="assets/generated/student-v1.webp" alt="">
           <svg class="hx-cloud" viewBox="0 0 1000 72" preserveAspectRatio="none"><defs><linearGradient id="hx-foreground" x2="0" y2="1"><stop stop-color="#f3edff"/><stop offset="1" stop-color="#c7b7f1"/></linearGradient></defs><path d="M0 72 C 115 70 156 27 233 23 S 353 63 436 65 S 556 38 628 45 S 751 59 824 38 S 931 6 1000 13 L1000 72 Z"/></svg>
         </div>
       </section>

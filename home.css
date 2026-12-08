@@ -309,7 +309,3 @@
   .hx-student :is(.hx-kits, .hx-book, .hx-rays i) { animation: none; }
 }
 
-/* Diya from FLY's own dashboard art (leopard removed, soft edges) — right of the banner, as in the reference */
-@media (min-width: 761px) {
-  .hm-hero .hx-scene .hx-kid { left: auto; right: 4.2%; top: auto; bottom: 0; height: 97%; width: auto; max-width: none; }
-}
