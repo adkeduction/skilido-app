@@ -312,7 +312,7 @@
   function expired() { tokenSet(""); ME = null; S = null; done.clear(); toast("Your session ended. Please sign in again."); go("#/login"); }
 
   /* ================= who is signed in (comes from the server, never from the browser) ================= */
-  const DEMO_ME = { demo: true, stage: "done", contact: "demo", found: [], person: { id: "demo", name: "Neha Sharma", ecosystem: "b2b", children: [{ id: "d1", name: "Dharshit Sharma", kind: "fly", cls: "Grade 6 A", school: "Accord School" }], links: [{ sys: "fly", role: "guardian" }, { sys: "club", role: "parent" }], reviews: 0 }, entitlements: { fly: true, club: true, passport: true, mySchool: true, flyScope: "school" } };
+  const DEMO_ME = { demo: true, stage: "done", contact: "demo", found: [], person: { id: "demo", name: "Neha Sharma", ecosystem: "b2b", children: [{ id: "d1", name: "Dharshit", kind: "fly", cls: "Grade 6 A", school: "Accord School" }], links: [{ sys: "fly", role: "guardian" }, { sys: "club", role: "parent" }], reviews: 0 }, entitlements: { fly: true, club: true, passport: true, mySchool: true, flyScope: "school" } };
   let ME = null, childIx = 0;
   const kid = () => (ME && ME.person && ME.person.children[childIx]) || null;
   const can = (k) => !!(ME && ME.entitlements && ME.entitlements[k]);
@@ -728,7 +728,7 @@
     paint(); dlg.showModal();
   }
   const PP = {};   // child id -> { state: "loading" | "ready" | "error", data }
-  const DEMO_PP = { child: { name: "Dharshit Sharma", cls: "Grade 6 A", school: "Accord School", verified: true }, sources: { fly: true, club: true, skilido: false }, fly: { leap: 62, stars: 148, company: "Happy Hands Co.", role: "CEO", skills: { Communication: [2, 3], Confidence: [3, 4], "Critical Thinking": [3, 3], "Problem-Solving": [2, 2] }, badges: ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter"] }, club: { card: "Gold", familyPoints: 420, childPoints: 260 }, starter: null };
+  const DEMO_PP = { child: { name: "Dharshit", cls: "Grade 6 A", school: "Accord School", verified: true }, sources: { fly: true, club: true, skilido: false }, fly: { leap: 62, stars: 148, company: "Happy Hands Co.", role: "CEO", skills: { Communication: [2, 3], Confidence: [3, 4], "Critical Thinking": [3, 3], "Problem-Solving": [2, 2] }, badges: ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter"] }, club: { card: "Gold", familyPoints: 420, childPoints: 260 }, starter: null };
   const BADGE_ICON = { "Confident Speaker": "mic", "Water Saver": "drop", "3L Performer": "mask", "Problem Spotter": "bulb", "First Venture": "rocket" };
   const ALL_BADGES = ["Confident Speaker", "Water Saver", "3L Performer", "Problem Spotter", "First Venture"];
   function useSkills(d) { SKILLS.length = 0; if (d && d.fly) Object.entries(d.fly.skills).forEach(([n, [f, v]]) => SKILLS.push([n, v, f !== v ? f : null])); }
@@ -806,7 +806,7 @@
   function schoolHTML() {
     const k = kid(), e = k && SCHOOL[k.id];
     const top = `<section class="pbx3 rv">${deco()}<div class="pbx3-t"><h1 tabindex="-1">My School</h1><p>${esc(k ? [k.school, k.cls].filter(Boolean).join(" · ") : "")}</p></div><span class="pbx3-art" aria-hidden="true">${art("x-books")}</span></section>`;
-    if (ME.demo) return top + schoolBody({ name: "Dharshit Sharma", cls: "Grade 6 A", school: "Accord School", teacher: "Ms. Priya", attendance: 96, nextPtm: "Sat 20 Dec · 10:30 AM", notices: [{ t: "LEAP Sales Day", d: "Sat 13 Dec · school courtyard" }, { t: "Term 2 skill review", d: "12 Feb · with Ms. Priya" }] });
+    if (ME.demo) return top + schoolBody({ name: "Dharshit", cls: "Grade 6 A", school: "Accord School", teacher: "Ms. Priya", attendance: 96, nextPtm: "Sat 20 Dec · 10:30 AM", notices: [{ t: "LEAP Sales Day", d: "Sat 13 Dec · school courtyard" }, { t: "Term 2 skill review", d: "12 Feb · with Ms. Priya" }] });
     if (!e) { if (k) { SCHOOL[k.id] = { state: "loading" }; loadSchool(k.id); } return top + skeleton(3); }
     if (e.state === "loading") return top + skeleton(3);
     if (e.state === "denied") return top + `<div class="card errbox">${ic("lock")}<div><b>My School is for verified partner-school families</b><small>${esc(e.message)}</small></div><button class="btn btn-acc btn-sm" data-addschool>Add a school slip</button></div>`;
