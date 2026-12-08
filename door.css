@@ -454,3 +454,12 @@
 .dr-sales .dr-h { margin-top: auto !important; padding-top: 10px; }
 .dr-sales .dr-tiles { aspect-ratio: 100 / 92; margin-top: 10px; }
 .dr-tw b { font-size: clamp(13px, 4.6cqw, 19px); top: calc(100% + 10px); }
+/* Laptop welcome on a white card (sales design) */
+.login .lcard.dr-host:has(.dr-sales) { background: #fff; box-shadow: 0 30px 60px -30px rgba(40, 30, 120, .35); }
+.dr-sales .dr-tw b { color: #0B1043; text-shadow: none; }
+.dr-div { border: 0; height: 1px; background: #E3E1F0; margin: 18px 4% 0; }
+.dr-sales .dr-signh { position: relative; align-self: center; text-align: center; color: #0B1043 !important; font-size: clamp(32px, 3vw, 42px) !important; margin-top: 18px !important; padding-top: 0; }
+.dr-signh i { position: absolute; right: -26px; top: -6px; width: 22px; height: 22px; background: linear-gradient(#FFC93C,#FFC93C) 4px 0/3px 10px no-repeat, linear-gradient(#FFC93C,#FFC93C) 12px 6px/9px 3px no-repeat; }
+.dr-sales + .dr-ft .dr-btn.sun { height: 58px; border-radius: 18px; font-size: 18px; color: #0B1043; }
+.dr-sales + .dr-ft .dr-btn.sun svg { width: 20px; height: 20px; margin-left: 8px; }
+.dr-sales + .dr-ft .dr-btn.line { height: 58px; border-radius: 18px; font-size: 17px; background: #fff; color: #0B1043; box-shadow: inset 0 0 0 2px #0B1043; }
