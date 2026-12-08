@@ -42,6 +42,8 @@
   /* ---------- screens ---------- */
   /* welcome art: four app icons around a student, as in the Skilido One sign-in design */
   const WAPPS = [["learn", 9, 8, 82], ["grow", 71, 1, 78], ["kid", 33, 23, 120], ["fly", 12, 60, 76], ["club", 70, 56, 74]];
+  /* laptop welcome (sales design): labelled tiles around the student, as in the approved mock-up */
+  const WAPPS_LT = [["learn", 6, 7, 24, "Learn"], ["grow", 71, 0, 24, "Skill Passport"], ["kid", 35, 25, 30, ""], ["fly", 9, 55, 23, "Fly"], ["club", 67, 51, 23, "Life Lab"]];
   const GLYPH = {
     learn: '<svg viewBox="0 0 64 64"><path d="M8 18c8-3 16-3 24 3v30c-8-6-16-6-24-3z" fill="#fff"/><path d="M56 18c-8-3-16-3-24 3v30c8-6 16-6 24-3z" fill="#EAF3FF"/><path d="M13 26h13M13 32h13M13 38h11M38 26h10M38 32h12M38 38h10" stroke="#7BB4FF" stroke-width="2.6" stroke-linecap="round"/><path d="M43 14h8v14l-4-3-4 3z" fill="#FFC72C"/></svg>',
     grow: '<svg viewBox="0 0 64 64"><rect x="12" y="36" width="10" height="14" rx="3" fill="#fff"/><rect x="27" y="28" width="10" height="22" rx="3" fill="#fff" opacity=".92"/><rect x="42" y="20" width="10" height="30" rx="3" fill="#fff"/><path d="M10 30C22 26 34 20 46 10" stroke="#FFD43B" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M38 9l9-1-2 9" stroke="#FFD43B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -53,7 +55,10 @@
   const HEAD = { contact: ["Create your account", "user", "learn"], code: ["Verify it's you", "lock", "fly"], looking: ["Account check", "user", "pass"], found: ["Account found", "check", "pass"], existpin: ["Sign in", "lock", "leo"],
     child: ["Your child", "school", "pass"], childfound: ["Your child", "heart", "pass"], direct: ["Your child", "heart", "pass"], other: ["Your child", "heart", "pass"], consent: ["Consent", "check", "club"], setpin: ["Security", "lock", "leo"], bio: ["This device", "device", ""], treg: ["Teacher account", "cap", "learn"] };
   const SCR = {
-    welcome: () => ({ dark: true, html: `<div class="dr-bd"><img class="dr-logo${R(0)}" src="assets/brand/skilido-light.webp" alt="Skilido" width="128" height="38">
+    welcome: () => !matchMedia("(max-width: 767px)").matches ? ({ dark: true, html: `<div class="dr-bd dr-sales"><img class="dr-logo${R(0)}" src="assets/brand/skilido-light.webp" alt="Skilido" width="128" height="38">
+      <div class="dr-orbit dr-tiles" aria-hidden="true">${WAPPS_LT.map(([k, x, y, z, t], i) => `<span class="dr-tw" style="--i:${i};left:${x}%;top:${y}cqw;--s:${z}cqw"><span class="dr-app dr-app-${k}">${k === "kid" ? `<img src="assets/art/aarav.webp" alt="">` : GLYPH[k]}</span>${t ? `<b>${t}</b>` : ""}</span>`).join("")}</div>
+      <h2 class="dr-h${R(1)}">One sign-in for your whole family</h2></div>
+      <div class="dr-ft"><button class="dr-btn sun${R(2)}" data-a="lookAround" id="dr-stu">Log in as student</button><button class="dr-btn line${R(3)}" data-a="start">Create an account</button></div>` }) : ({ dark: true, html: `<div class="dr-bd"><img class="dr-logo${R(0)}" src="assets/brand/skilido-light.webp" alt="Skilido" width="128" height="38">
       <div class="dr-orbit dr-apps" aria-hidden="true">${WAPPS.map(([k, x, y, z], i) => `<span class="dr-app dr-app-${k}" style="--i:${i};left:${x}%;top:${y}%;--s:${z}px">${k === "kid" ? `<img src="assets/art/aarav.webp" alt="">` : GLYPH[k]}</span>`).join("")}</div>
       <h2 class="dr-h${R(1)}">One sign-in for your whole family</h2><p class="dr-p${R(2)}">Learning, the Skill Passport, FLY and the Club, in one place.</p></div>
       <div class="dr-ft"><button class="dr-btn sun${R(3)}" data-a="signin">Sign in</button><button class="dr-btn line${R(4)}" data-a="start">New here? Create an account</button><button class="dr-link${R(5)}" data-a="demos">${ic("spark")}Try a demo account</button></div>` }),
@@ -213,7 +218,9 @@
     directGo: () => { S.direct = { name: $("#dr-dn", host).value.trim(), grade: +$("#dr-dg", host).value, pin: $("#dr-dp", host).value }; if (/^(\d)\1+$/.test(S.direct.pin)) { const m = $("#dr-dmsg", host); m.textContent = "Choose a PIN that isn't all the same number."; m.classList.add("on"); return; } S.child = null; S.link = null; S.mode = "family"; go("consent"); },
     teacherReg: () => go("treg"),
     teacherGo: () => { S.teacher = { school: $("#dr-ts", host).value.trim(), goal: $("#dr-tg", host).value }; S.mode = "teacher"; S.child = null; S.direct = null; go("setpin"); },
-    lookAround: async () => { const r = await api("/class/names", { code: "SKLDEM" }); const a = r.ok && r.b.students.find((k) => k.first === "Aarav"); if (!a) return toast("The sample isn't available right now."); const s = await api("/student/pin", { classCode: "SKLDEM", ref: a.ref, pin: a.hint }); if (!s.ok) return toast(s.b.message || "Please try again."); saveToken(s.b.token, false); H.enter("#/p/home"); },
+    lookAround: async (b) => { const btn = b && b.closest ? b.closest(".dr-btn") : null; if (btn) { if (btn.disabled) return; btn.disabled = true; btn.classList.add("busy"); btn.dataset.t = btn.textContent; btn.textContent = "Opening the student portal…"; }
+      const undo = () => { if (btn) { btn.disabled = false; btn.classList.remove("busy"); btn.textContent = btn.dataset.t; } };
+      const r = await api("/class/names", { code: "SKLDEM" }); const a = r.ok && r.b.students.find((k) => k.first === "Aarav"); if (!a) { undo(); return toast("The sample student isn't available right now."); } const s = await api("/student/pin", { classCode: "SKLDEM", ref: a.ref, pin: a.hint }); if (!s.ok) { undo(); return toast(s.b.message || "Please try again."); } saveToken(s.b.token, false); H.enter("#/p/home"); },
     keep: async (b) => { const keep = b.dataset.v === "1", bio = $("#dr-bio", host); $$(".dr-ft .dr-btn", host).forEach((x) => (x.disabled = true)); bio.classList.add("run"); $("#dr-bst", host).textContent = keep ? (bio.classList.contains("ph") ? "Remembering this phone…" : "Remembering this laptop…") : "Finishing…";
       S.hold = (async () => { await wait(RM ? 300 : 1600); bio.classList.remove("run"); bio.classList.add("yes"); const st = $("#dr-bst", host); if (st) st.textContent = keep ? "Done. This device is remembered." : "Done."; await wait(RM ? 200 : 1300); })();
       await (S.mode ? finishRegister(keep) : finishAuth(keep)); S.hold = null; },

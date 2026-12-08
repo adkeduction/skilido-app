@@ -429,3 +429,28 @@
 
 .dr-fld[hidden] { display: none !important; }
 .dr-scr.dark .dr-ft .dr-btn + .dr-btn { margin-top: 2px; }
+
+/* Laptop welcome, sales design: labelled app tiles around the student; "Log in as student" opens the sample student's portal in one tap */
+.dr-sales .dr-tiles { position: relative; flex: 1; min-height: 300px; margin: 14px 0 4px; }
+.dr-tw { position: absolute; display: grid; justify-items: center; gap: 10px; animation: drFloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * -1.3s); }
+.dr-tw .dr-app { position: relative; width: var(--s); height: var(--s); animation: none; border-radius: 28%; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 18px 30px -14px rgba(0, 0, 20, .65); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.dr-tw .dr-app svg { width: 58%; height: 58%; }
+.dr-tw:hover .dr-app { transform: translateY(-3px) scale(1.04); }
+.dr-tw b { font: 700 15px/1 var(--display); color: #fff; letter-spacing: -.005em; white-space: nowrap; text-shadow: 0 2px 8px rgba(0, 0, 30, .4); }
+.dr-tw .dr-app-kid { padding: 8px; border-radius: 26%; background: linear-gradient(160deg, #fff, #E7ECFA); box-shadow: 0 22px 40px -16px rgba(0, 0, 20, .7); }
+.dr-tw .dr-app-kid img { border-radius: 50%; background: radial-gradient(circle at 50% 35%, #E3F1FF, #BFDDF8); }
+.dr-tw:nth-child(3) { z-index: 1; }
+.dr-sales .dr-h { font-size: clamp(30px, 2.6vw, 38px) !important; line-height: 1.1; margin-top: 8px; }
+.dr-scr.dark .dr-ft .dr-btn.sun { height: 58px; border-radius: 18px; font-size: 18px; }
+.dr-scr.dark .dr-ft .dr-btn.line { height: 58px; border-radius: 18px; font-size: 17px; background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85); }
+.dr-scr.dark .dr-ft .dr-btn.line:hover { background: rgba(255, 255, 255, .08); }
+.dr-btn.busy { opacity: .85; cursor: progress; }
+.dr-btn.busy::before { content: ""; width: 16px; height: 16px; margin-right: 8px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: drSpin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dr-tw { animation: none; } }
+.dr-sales .dr-tiles { container-type: inline-size; flex: none; min-height: 0; height: auto; aspect-ratio: 100 / 66; margin: 6px 0 0; }
+.dr-tw { width: var(--s); }
+.dr-tw b { font-size: clamp(12.5px, 4cqw, 17px); position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%); }
+.dr-sales { justify-content: flex-start !important; }
+.dr-sales .dr-h { margin-top: auto !important; padding-top: 10px; }
+.dr-sales .dr-tiles { aspect-ratio: 100 / 92; margin-top: 10px; }
+.dr-tw b { font-size: clamp(13px, 4.6cqw, 19px); top: calc(100% + 10px); }
