@@ -240,9 +240,9 @@
   function itemMenu(el, btn, n) {
     const items = [{ icon: "eye", label: n.kind === "folder" ? "Open folder" : "Open", run: () => openItem(el, n) }, { icon: "info", label: "Details", run: () => details(el, n) }, { icon: "shield", label: "Access settings", run: () => permEditor([n.id], () => drawFiles(el)) }];
     if (n.deleted) return menu(btn, [{ icon: "restore", label: "Restore", run: () => act(el, "b-restore", [n.id]) }, { icon: "trash", label: "Delete permanently", danger: true, run: () => act(el, "b-purge", [n.id]) }]);
-    if (!n.system) items.push({ icon: "edit", label: "Rename", run: () => rename(el, n) });
+    if (n.system !== "root") items.push({ icon: "edit", label: "Rename", run: () => rename(el, n) });
     if (n.kind === "file") items.push({ icon: "upload", label: "Replace with a new version", run: () => replaceDialog(el, n) });
-    if (!n.system) items.push({ icon: "move", label: "Move", run: () => act(el, "b-move", [n.id]) }, "-", n.status === "published" ? { icon: "eye", label: "Unpublish", run: () => act(el, "b-draft", [n.id]) } : { icon: "check", label: "Publish", run: () => act(el, "b-pub", [n.id]) }, { icon: "archive", label: "Archive", run: () => act(el, "b-arch", [n.id]) }, { icon: "trash", label: "Delete", danger: true, run: () => act(el, "b-del", [n.id]) });
+    if (n.system !== "root") items.push({ icon: "move", label: "Move", run: () => act(el, "b-move", [n.id]) }, "-", n.status === "published" ? { icon: "eye", label: "Unpublish", run: () => act(el, "b-draft", [n.id]) } : { icon: "check", label: "Publish", run: () => act(el, "b-pub", [n.id]) }, { icon: "archive", label: "Archive", run: () => act(el, "b-arch", [n.id]) }, { icon: "trash", label: "Delete", danger: true, run: () => act(el, "b-del", [n.id]) });
     menu(btn, items);
   }
   function openItem(el, n) { if (n.kind === "folder") location.hash = `#/admin/files/${n.id}`; else location.hash = `#/file/${n.id}`; }
