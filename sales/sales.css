@@ -504,3 +504,10 @@ a.tile, a.tile b, a.book b { color: var(--ink); text-decoration: none; }
   .solo .top { height: 60px; } .solo .top .brand img { width: 86px; } .av-btn, .av-btn .av { width: 38px; height: 38px; font-size: 15px; }
   .rail { top: auto; height: auto; }
 }
+
+/* 2026-12-08 v3 · list without icon/size, aligned brand header */
+.row { grid-template-columns: minmax(0, 1fr) 180px 140px; padding: 12px 24px; }
+@media (max-width: 760px) { .row { grid-template-columns: minmax(0, 1fr); } }
+.auth-top { align-items: center; }
+.auth-top img { margin: 0; }
+.auth-top span { display: flex; align-items: center; height: 1.9em; line-height: 1; margin-top: .45em; }

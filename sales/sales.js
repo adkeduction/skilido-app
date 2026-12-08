@@ -204,7 +204,7 @@
   }
   function rowsHTML(items, { head = true } = {}) {
     if (!items.length) return "";
-    return `<div class="rows" role="list">${head ? `<div class="row head" role="presentation"><span></span><span>Name</span><span class="c">Access</span><span class="c">Size</span><span class="c">Updated</span><span></span></div>` : ""}${items.map((it) => `<div class="row" role="listitem"><a href="${href(it)}" style="display:contents;color:inherit">${badge(it)}<span><b>${esc(it.name)}</b><small>${esc(it.path || meta(it))}${it.viewedAt ? ` · viewed ${when(it.viewedAt)}` : ""}</small></span></a><span class="c">${permChips(it.perm) || `<span class="chip ok">${ic("check")}Standard</span>`}${it.isNew ? ` <span class="chip new">New</span>` : ""}</span><span class="c">${it.kind === "folder" ? "—" : size(it.size)}</span><span class="c">${when(it.publishedAt || it.updatedAt)}</span><span></span></div>`).join("")}</div>`;
+    return `<div class="rows" role="list">${head ? `<div class="row head" role="presentation"><span>Name</span><span class="c">Access</span><span class="c">Updated</span></div>` : ""}${items.map((it) => `<div class="row" role="listitem"><a href="${href(it)}" style="display:contents;color:inherit"><span><b>${esc(it.name)}</b><small>${esc(it.path || meta(it))}${it.viewedAt ? ` · viewed ${when(it.viewedAt)}` : ""}</small></span></a><span class="c">${permChips(it.perm) || `<span class="chip ok">${ic("check")}Standard</span>`}${it.isNew ? ` <span class="chip new">New</span>` : ""}</span><span class="c">${when(it.publishedAt || it.updatedAt)}</span></div>`).join("")}</div>`;
   }
   const viewMode = () => { try { return localStorage.getItem("sw.view") || "grid"; } catch { return "grid"; } };
   const CARDS = new Map();
