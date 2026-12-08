@@ -530,3 +530,7 @@
 @keyframes ltTw { 50% { transform: scale(.55) rotate(20deg); opacity: .55; } }
 @keyframes ltWink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .dr-lt .wl-t, .dr-lt .wl-glow, .dr-lt .wl-spk, .dr-lt .wl-rays i { animation: none !important; opacity: 1; } }
+/* clean tile edges; no ring behind the tiles */
+.dr-lt .wl-glow { display: none; }
+.dr-lt .wl-t { filter: drop-shadow(0 10px 14px rgba(40, 36, 120, .18)) drop-shadow(0 2px 3px rgba(40, 36, 120, .10)); }
+.dr-lt .wl-t img { image-rendering: auto; backface-visibility: hidden; }
