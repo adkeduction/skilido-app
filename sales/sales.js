@@ -96,22 +96,22 @@
     <rect x="130" y="22" width="210" height="160" rx="14" fill="url(#fa-sheet)" transform="rotate(5 235 102)" opacity=".9"/>
     <g filter="url(#fa-sh)">
       <g class="doc d1" transform="rotate(-13 120 112)"><rect x="80" y="56" width="82" height="108" rx="11" fill="#fff"/><rect x="92" y="76" width="46" height="30" rx="7" fill="#E5484D"/><text x="115" y="96" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="14" font-weight="800" fill="#fff">PDF</text><rect x="92" y="118" width="56" height="5" rx="2.5" fill="#E3E8F5"/><rect x="92" y="130" width="40" height="5" rx="2.5" fill="#E3E8F5"/></g>
-      <g class="doc d2" transform="rotate(-4 192 100)"><rect x="150" y="46" width="82" height="108" rx="11" fill="#fff"/><rect x="164" y="66" width="38" height="38" rx="9" fill="#F07A1A"/><text x="183" y="92" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="20" font-weight="800" fill="#fff">P</text><rect x="164" y="116" width="54" height="5" rx="2.5" fill="#E3E8F5"/><rect x="164" y="128" width="38" height="5" rx="2.5" fill="#E3E8F5"/></g>
-      <g class="doc d3" transform="rotate(5 262 104)"><rect x="220" y="50" width="82" height="108" rx="11" fill="#fff"/><rect x="234" y="70" width="38" height="38" rx="9" fill="#1F9D55"/><text x="253" y="96" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="20" font-weight="800" fill="#fff">X</text><rect x="234" y="120" width="54" height="5" rx="2.5" fill="#E3E8F5"/><rect x="234" y="132" width="38" height="5" rx="2.5" fill="#E3E8F5"/></g>
+      <g class="doc d2" transform="rotate(-4 192 100)"><rect x="150" y="46" width="82" height="108" rx="11" fill="#fff"/><rect x="164" y="66" width="38" height="38" rx="9" fill="#F07A1A"/><text x="183" y="92" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="13" font-weight="800" fill="#fff">PPT</text><rect x="164" y="116" width="54" height="5" rx="2.5" fill="#E3E8F5"/><rect x="164" y="128" width="38" height="5" rx="2.5" fill="#E3E8F5"/></g>
+      <g class="doc d3" transform="rotate(5 262 104)"><rect x="220" y="50" width="82" height="108" rx="11" fill="#fff"/><rect x="234" y="70" width="38" height="38" rx="9" fill="#1F9D55"/><text x="253" y="96" text-anchor="middle" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="13" font-weight="800" fill="#fff">XLS</text><rect x="234" y="120" width="54" height="5" rx="2.5" fill="#E3E8F5"/><rect x="234" y="132" width="38" height="5" rx="2.5" fill="#E3E8F5"/></g>
       <g class="doc d4" transform="rotate(13 330 118)"><rect x="290" y="66" width="80" height="104" rx="11" fill="#fff"/><rect x="304" y="86" width="38" height="38" rx="9" fill="#6D4AE8"/><path d="M318 96v18l14-9z" fill="#fff"/><rect x="304" y="134" width="50" height="5" rx="2.5" fill="#E3E8F5"/></g>
     </g>
     <path d="M44 150q-2-16 14-16h324q16 0 14 16l-14 130q-2 16-18 16H76q-16 0-18-16z" fill="url(#fa-front)"/>
     <path d="M58 134h324q16 0 14 16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
     <image href="/assets/brand/skilido-light.webp" x="140" y="196" width="160" height="48"/>
     <g class="lock" filter="url(#fa-sh)"><rect x="326" y="236" width="70" height="70" rx="18" fill="url(#fa-lock)"/><rect x="326.5" y="236.5" width="69" height="69" rx="17.5" fill="none" stroke="#fff" stroke-opacity=".6"/><path d="M350 266v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><rect x="344" y="264" width="34" height="27" rx="6" fill="#fff"/><circle cx="361" cy="276" r="3.6" fill="#2F6FE0"/><rect x="359.5" y="277" width="3" height="7" rx="1.5" fill="#2F6FE0"/></g></svg>`;
-  const authSide = `<aside class="auth-side"><span class="auth-arc a1" aria-hidden="true"></span><span class="auth-arc a2" aria-hidden="true"></span><div class="auth-side-in"><img class="auth-logo" src="/assets/brand/skilido-light.webp" alt="Skilido" width="150" height="46"><div class="auth-copy"><h1>Sales <span>Workspace</span></h1><p>Your central space for sales resources, books, decks, pricing, and more.</p></div>${ART}</div></aside>`;
+  const authSide = `<header class="auth-top"><img src="/assets/brand/skilido-dark.webp" alt="Skilido" width="128" height="39"><span>Sales Workspace</span></header><aside class="auth-side"><div class="auth-side-in">${ART}<p>Your central space for sales resources, books, decks, pricing, and more.</p></div></aside>`;
   const inField = (id, label, icon, type, auto, ph, extra = "") => `<label class="field" for="${id}"><span>${label}</span><div class="inp">${ic(icon)}<input id="${id}" type="${type}" autocomplete="${auto}" placeholder="${ph}" required ${extra}></div></label>`;
   const pwField = (id, label, auto, hint = "", ph = "Enter your password") => `<label class="field" for="${id}"><span>${label}</span><div class="inp pw">${ic("lock")}<input id="${id}" type="password" autocomplete="${auto}" placeholder="${ph}" required minlength="${auto === "new-password" ? 10 : 1}" maxlength="128"><button type="button" data-act="peek" aria-label="Show password" aria-pressed="false">Show</button></div>${hint ? `<small>${hint}</small>` : ""}</label>`;
   const arrow = `<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
   /* the side panel stays put between sign-in screens; only the card changes, with a short fade */
   function authPage(inner) {
     const fresh = !$(".auth", app); shellOn = false;
-    if (fresh) app.innerHTML = `<div class="auth">${authSide}<main class="auth-main"><div class="auth-card"></div></main></div>`;
+    if (fresh) app.innerHTML = `<div class="auth light"><span class="auth-wave w1" aria-hidden="true"></span><span class="auth-wave w2" aria-hidden="true"></span>${authSide}<main class="auth-main"><div class="auth-card"></div></main></div>`;
     const card = $(".auth-card", app); card.innerHTML = inner; card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
     const f = $("input", card); if (f) f.focus({ preventScroll: true });
   }
@@ -162,7 +162,7 @@
 
   /* ================= the workspace shell ================= */
   /* the team has one place: Resources. Administrators get four tabs. */
-  const TEAM_NAV = [["files", "Home", "home"], ["favs", "Favourites", "star"]];
+  const TEAM_NAV = [["files", "Files", "folder"]];
   const ADMIN_NAV = [["admin/files", "Files", "folder"], ["admin/team", "Team", "users"], ["admin/activity", "Activity", "activity"], ["admin/settings", "Settings", "settings"]];
   function shell() {
     const isAdmin = ME.role === "admin", nav = (list) => list.map(([k, l, i]) => `<a href="#/${k}" data-nav="${k}">${ic(i)}<span>${l}</span></a>`).join("");
@@ -170,7 +170,7 @@
         <button class="btn ghost icon bell" data-act="notices" aria-label="Notifications">${ic("bell")}<i id="bell-dot" hidden></i></button>`;
     if (!isAdmin) {
       /* the sales team: a slim two-tab rail (Home, Favourites), the top bar, and the page */
-      app.innerHTML = `<div class="shell solo" id="shell"><header class="top" id="top"><a class="brand" href="#/files"><img src="/assets/brand/skilido-dark.webp" alt="Skilido" width="96" height="29"><span>Sales<br>Workspace</span></a>${top}
+      app.innerHTML = `<div class="shell solo" id="shell"><header class="top" id="top"><a class="brand" href="#/files"><img src="/assets/brand/skilido-dark.webp" alt="Skilido" width="96" height="29"><span>Sales Workspace</span></a>${top}
           <button class="av-btn" data-act="account" aria-label="Your account" aria-haspopup="menu"><span class="av">${esc(ME.name.trim()[0] || "S")}</span></button></header>
         <nav class="rail" aria-label="Workspace">${TEAM_NAV.map(([k, l, i]) => `<a href="#/${k}" data-nav="${k}" title="${l}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
         <main class="page" id="page" tabindex="-1"></main></div>`;
@@ -200,7 +200,7 @@
     const tags = `${it.kind === "file" && it.isNew ? `<span class="chip new">New</span>` : ""}${permChips(it.perm)}`;
     const sub = [meta(it), it.kind === "file" ? it.path : ""].filter(Boolean).map(esc).join(" · ").replace(/ · /g, '<span class="dot">·</span>');
     /* one card for folders and files: icon, name and details in a row, access chips under the name, a menu at the top right */
-    return `<article class="tile ${it.kind}" data-id="${it.id}"><a class="tile-link" href="${href(it)}" aria-label="Open ${esc(it.name)}"></a>${badge(it)}<div class="tile-t"><b>${esc(it.name)}</b><small>${sub}</small>${tags ? `<div class="tags">${tags}</div>` : ""}</div><button class="tile-more" data-act="more" data-id="${it.id}" aria-label="More options for ${esc(it.name)}" aria-haspopup="menu">${ic("dots")}</button></article>`;
+    return `<article class="tile ${it.kind}" data-id="${it.id}"><a class="tile-link" href="${href(it)}" aria-label="Open ${esc(it.name)}"></a>${badge(it)}<div class="tile-t" title="${esc([meta(it), it.kind === "file" ? it.path : ""].filter(Boolean).join(" · "))}"><b>${esc(it.name)}</b></div><button class="tile-more" data-act="more" data-id="${it.id}" aria-label="More options for ${esc(it.name)}" aria-haspopup="menu">${ic("dots")}</button></article>`;
   }
   function rowsHTML(items, { head = true } = {}) {
     if (!items.length) return "";
@@ -216,12 +216,11 @@
     async files(el, id) {
       el.innerHTML = skel(4); const atTop = !id || id === ROOT;
       const [r, an] = await Promise.all([api("GET", `/folder${id ? `?id=${encodeURIComponent(id)}` : ""}`), atTop ? api("GET", "/announcements") : null]); if (!r.ok) return (el.innerHTML = fail(r.data.message)); const d = r.data;
-      const crumbs = d.crumbs[0] && d.crumbs[0].id !== ROOT ? [{ id: ROOT, name: "Resources" }, ...d.crumbs] : d.crumbs.map((c) => (c.id === ROOT ? { ...c, name: "Resources" } : c));
+      const crumbs = d.crumbs[0] && d.crumbs[0].id !== ROOT ? [{ id: ROOT, name: "Files" }, ...d.crumbs] : d.crumbs.map((c) => (c.id === ROOT ? { ...c, name: "Files" } : c));
       const news = an && an.ok ? an.data.items.filter((x) => x.isNew || x.pinned).slice(0, 2) : [];
       const first = ME.name.split(" ")[0], n = d.items.length;
-      el.innerHTML = `${atTop ? `<section class="hello"><h1>Hi ${esc(first)}</h1><p>Everything the Skilido team has shared <em>with you</em>. Open a folder to find sales decks, brochures, pricing, and books.</p></section>` : `<nav class="crumbs" aria-label="Folder path">${crumbs.map((c, i) => (i === crumbs.length - 1 ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="#/files${c.id === ROOT ? "" : "/" + c.id}">${i === 0 ? ic("back") : ""}${esc(c.name)}</a>${ic("chev")}`)).join("")}</nav>`}
-        ${news.length ? `<div class="ann">${news.map(annHTML).join("")}</div>` : ""}
-        <section class="res"><div class="res-h"><span class="res-ic">${ic(atTop ? "layers" : "folder")}</span><div class="res-t"><h2>${atTop ? "Resources" : esc(d.folder.name)}</h2><p>${atTop ? "Shared sales files and folders for your day-to-day work." : esc(d.folder.description || `${n} item${n === 1 ? "" : "s"}`)}</p></div>${atTop ? "" : `<div class="tags">${permChips(d.folder.perm)}</div>`}${viewToggle()}</div>
+      el.innerHTML = `${atTop ? "" : `<nav class="crumbs" aria-label="Folder path">${crumbs.map((c, i) => (i === crumbs.length - 1 ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="#/files${c.id === ROOT ? "" : "/" + c.id}">${i === 0 ? ic("back") : ""}${esc(c.name)}</a>${ic("chev")}`)).join("")}</nav>`}
+        <section class="res"><div class="res-h"><div class="res-t"><h2>${atTop ? "Files" : esc(d.folder.name)}</h2>${atTop ? "" : `<p>${esc(d.folder.description || `${n} item${n === 1 ? "" : "s"}`)}</p>`}</div>${atTop ? "" : `<div class="tags">${permChips(d.folder.perm)}</div>`}${viewToggle()}</div>
         ${n ? itemsHTML(d.items) : `<div class="panel">${empty("folder", "This folder is empty", "Files appear here when an administrator publishes them.")}</div>`}</section>`;
       paintCovers(el);
       if (news.some((x) => x.isNew)) setTimeout(() => api("POST", "/seen").then(refreshBadges), 5000);
@@ -421,9 +420,9 @@
   async function go(r, arg) {
     const page = $("#page"); scrollTo(0, 0);
     if (r === "admin") { if (ME.role !== "admin") { location.hash = "#/files"; return; } const k = { "": "activity", dashboard: "activity", logs: "activity", books: "files", announcements: "team", security: "settings" }[arg.split("/")[0]] ?? arg.split("/")[0]; setNav(`admin/${k}`); page.innerHTML = skel(4); try { const A = await loadAdmin(); await A.route(arg || "dashboard", page); } catch (e) { console.error(e); page.innerHTML = fail("The admin tools didn't load."); } return; }
-    if (!["files", "search", "profile", "favs"].includes(r)) r = "files";   // older links (home, books, recent…) all land in Resources
+    if (!["files", "search", "profile"].includes(r)) r = "files";   // older links (home, books, recent…) all land in Resources
     if (r !== "search" && $("#q")) $("#q").value = "";
-    const fn = P[r]; setNav(r === "files" || r === "favs" ? r : ""); document.title = `${{ files: "Resources", search: "Search", profile: "Your account", favs: "Favourites" }[r]} · Skilido Sales Workspace`;
+    const fn = P[r]; setNav(r === "files" || r === "search" ? "files" : ""); document.title = `${{ files: "Files", search: "Search", profile: "Your account", favs: "Favourites" }[r]} · Skilido Sales Workspace`;
     await fn(page, arg); enter(page); page.focus({ preventScroll: true });
   }
   addEventListener("hashchange", render);
@@ -438,7 +437,6 @@
     if (a === "reload") return render();
     if (a === "more") { e.preventDefault(); const it = CARDS.get(el.dataset.id); if (!it) return; const url = `${location.origin}${location.pathname}${href(it)}`;
       return menu(el, [{ icon: it.kind === "folder" ? "folder" : "eye", label: it.kind === "folder" ? "Open folder" : "Open", run: () => (location.hash = href(it)) },
-        { icon: "star", label: it.fav ? "Remove from favourites" : "Add to favourites", run: async () => { const r = await api("POST", "/fav", { id: it.id, on: !it.fav }); if (!r.ok) return toast(r.data.message); it.fav = !it.fav; toast(it.fav ? "Added to favourites." : "Removed from favourites."); if (/^#\/favs/.test(location.hash)) render(); } },
         { icon: "link", label: "Copy workspace link", run: async () => { try { await navigator.clipboard.writeText(url); toast("Link copied. It only opens for people with access."); } catch { toast(url); } } }]); }
     if (a === "view") { try { localStorage.setItem("sw.view", el.dataset.v); } catch {} return render(); }
     if (a === "fav") { e.preventDefault(); const on = el.getAttribute("aria-pressed") !== "true", r = await api("POST", "/fav", { id: el.dataset.id, on }); if (!r.ok) return toast(r.data.message); el.setAttribute("aria-pressed", on); el.classList.toggle("on", on); el.style.color = on ? (viewer ? "#FFC72C" : "#E3A200") : ""; if (viewer && viewer.node) viewer.node.fav = on; return toast(on ? "Added to favourites." : "Removed from favourites."); }
