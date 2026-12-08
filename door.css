@@ -505,3 +505,28 @@
 .dr-lt + .dr-ltft .dr-btn.line { height: 56px; border-radius: 999px; font-size: 17px; background: #fff; color: #0B1043; box-shadow: inset 0 0 0 2px #0B1043; }
 .dr-lt + .dr-ltft .dr-btn.line:hover { background: #F4F3FF; }
 .dr-ltart { height: 290px; margin-bottom: -18px; } .dr-scr .dr-lt .dr-h { margin-top: 4px !important; }
+/* 8 Dec · laptop art: tiles spread clear of Leapy, pop-in then a gentle float */
+.dr-ltart { height: 300px; margin-bottom: -6px; }
+.dr-ltart .wl-box { width: min(100cqw, 100cqh * 1.25); aspect-ratio: 1.25; }
+.dr-lt .wl-leo { left: 32% !important; top: 22% !important; width: 36% !important; }
+.dr-lt .wl-learn { left: 2% !important; top: 4% !important; width: 25% !important; }
+.dr-lt .wl-pass { right: 2% !important; top: 4% !important; width: 25% !important; }
+.dr-lt .wl-fly { left: 6% !important; top: 58% !important; width: 21% !important; }
+.dr-lt .wl-club { right: 6% !important; top: 57% !important; width: 22% !important; }
+.dr-lt .wl-glow { top: 50%; width: 62%; }
+.dr-lt .wl-spk.s1 { left: 70%; top: 2%; } .dr-lt .wl-spk.s2 { left: 2%; top: 56%; }
+.dr-lt .wl-rays { left: 34%; top: 9%; width: 8%; height: 10%; }
+.dr-lt .wl-t { opacity: 0; animation: ltIn .7s cubic-bezier(.34, 1.56, .64, 1) forwards, ltFloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * 90ms + 100ms), calc(var(--i) * -1.3s + .9s); transition: filter .3s; }
+.dr-lt .wl-leo { animation-delay: 0ms, .9s; animation-name: ltIn, ltFloatC; }
+.dr-lt .wl-t img { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.dr-lt .wl-t:hover img { transform: scale(1.06) rotate(-2deg); }
+.dr-lt .wl-glow { animation: ltGlow 5s ease-in-out infinite; }
+.dr-lt .wl-spk { animation: ltTw 2.6s ease-in-out infinite; } .dr-lt .wl-spk.s2 { animation-delay: -1.3s; }
+.dr-lt .wl-rays i { animation: ltWink 2.2s ease-in-out infinite; } .dr-lt .wl-rays i:nth-child(2) { animation-delay: .3s; } .dr-lt .wl-rays i:nth-child(3) { animation-delay: .6s; }
+@keyframes ltIn { from { opacity: 0; transform: translateY(14px) scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes ltFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@keyframes ltFloatC { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -6px; rotate: 1.2deg; } }
+@keyframes ltGlow { 50% { transform: translate(-50%, -50%) scale(1.06); opacity: .75; } }
+@keyframes ltTw { 50% { transform: scale(.55) rotate(20deg); opacity: .55; } }
+@keyframes ltWink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dr-lt .wl-t, .dr-lt .wl-glow, .dr-lt .wl-spk, .dr-lt .wl-rays i { animation: none !important; opacity: 1; } }
