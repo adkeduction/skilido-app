@@ -1,7 +1,7 @@
 # Skilido Sales Workspace: strict headers for the internal portal (Hostinger / LiteSpeed)
 <IfModule mod_headers.c>
   Header always set X-Frame-Options "DENY"
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://skilido.com; media-src 'self' blob: https://qpcdaelthbydyldpetrx.supabase.co; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://skilido.com; media-src 'self' blob: https://qpcdaelthbydyldpetrx.supabase.co https://skilido-sales-files.icons-family-club-web.workers.dev; connect-src 'self' https://qpcdaelthbydyldpetrx.supabase.co https://skilido-sales-files.icons-family-club-web.workers.dev; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
   Header always set Referrer-Policy "no-referrer"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Robots-Tag "noindex, nofollow"
