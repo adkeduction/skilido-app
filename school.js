@@ -229,7 +229,7 @@
   const SHELF = [{ id: "site:leap-l2", title: "LEAP Student Handbook", subtitle: "Level 2", colour: "#F26B1D", programme: "LEAP", pdf: "assets/books/leap-level-2.pdf?v=1", cover: "assets/books/leap-level-2-cover.webp?v=2" }];
   VIEWS.books = async (host) => {
     const teacher = host.dataset.teacher === "1", r = await api("GET", teacher ? "/teach/library" : "/books"); if (!r.ok) return (host.innerHTML = fail(r.data.message));
-    const books = [...SHELF, ...(teacher ? [...r.data.courses, ...(r.data.pdfBooks || [])] : r.data.books).filter((x) => !/^LEAP Level 2$/i.test(String(x.title || "").trim()))];   // the handbook replaces the generated LEAP Level 2 book
+    const books = [...SHELF, ...(teacher ? [...r.data.courses, ...(r.data.pdfBooks || [])] : r.data.books).filter((x) => !/^(LEAP Level 2|3L Level 3)$/i.test(String(x.title || "").trim()))];   // the handbook replaces the generated LEAP Level 2 book
     host.innerHTML = `${teacher ? "" : `<section class="sx-hero books"><div class="sx-hero-t"><span class="sx-eyebrow">My books</span><h1 tabindex="-1">Read your Skilido books</h1><p>Turn the pages of your 3L and LEAP books, and any book your teacher adds, just like in class.</p></div></section>`}
       <div class="sx-shelf">${books.map((b) => shelfBook(b, teacher)).join("") || empty("book", "No books yet", "Books for your class appear here.")}</div>`;
   };

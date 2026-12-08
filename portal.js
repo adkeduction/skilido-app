@@ -167,10 +167,6 @@
           <div class="lq-powers">${ST.skills.slice(0, 6).map((s, i) => `<div class="lq-pow" style="--c:${SKC[i % SKC.length]};--i:${i}"><span class="lq-pow-i">${ic(SKI[s.name] || "star")}</span><b>${esc(s.name)}</b><span class="lq-pips" role="img" aria-label="Level ${s.level} of 5">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span><small>Level ${s.level} · ${esc(s.label)}</small></div>`).join("") || `<p class="lq-none">Finish a lesson to unlock your first power-up.</p>`}</div></section>
       </div>
 
-      <section class="lq-sec" aria-labelledby="lq-w-h"><header class="lq-h"><div><span class="lq-kick">Worlds</span><h2 id="lq-w-h">Every level, one adventure</h2></div></header>
-        <div class="lq-worlds">${worlds.map((c, i) => `<a class="lq-world ${c.pct === 100 ? "won" : c.mine ? "mine" : "far"}" href="#/p/course/${c.id}" style="--c:${c.colour};--i:${i}">
-          <span class="lq-world-art">${art3(c)}</span><span class="lq-tag">${c.pct === 100 ? `${ic("check")}Completed` : c.mine ? `${ic("play")}Your level` : c.min_grade > (ST.me.grade ?? 0) ? "Coming next" : "Look back"}</span>
-          <b>${esc(c.title)}</b><small>${esc(c.subtitle)}</small><span class="lq-world-f"><span class="lq-bar"><i style="--w:${c.pct}%"></i></span><em>${c.done}/${c.total}</em></span></a>`).join("")}</div></section>
       </div>`;
     },
     academy() {
@@ -217,7 +213,7 @@
   const SX_VIEWS = { student: ["assess", "books"], teacher: ["teach", "classwork", "review"] };
   let sxP = null;
   const sxPulse = () => { if (!ST) return; const u = ST.notifications.filter((x) => !x.read).length; if (!EMBED && $(".x-top")) { const b = $(".x-pill[data-act=bell]"); if (b) b.innerHTML = `${ic("bell")}${u ? `<span class="x-cnt">${u}</span>` : ""}`; } else { const b = $(".ibtn[data-act=bell]"); if (b && u && !b.querySelector(".dot")) b.insertAdjacentHTML("beforeend", '<i class="dot"></i>'); } };
-  const sxLoad = () => (sxP ||= new Promise((res, rej) => { if (!document.querySelector("link[data-sx]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "school.css?v=9"; l.dataset.sx = "1"; document.head.appendChild(l); } const sc = document.createElement("script"); sc.src = "school.js?v=9"; sc.onload = () => { window.SkilidoSchool.use({ state: () => ST, refresh, pulse: sxPulse }); res(window.SkilidoSchool); }; sc.onerror = () => { sxP = null; rej(new Error("school")); }; document.head.appendChild(sc); }));
+  const sxLoad = () => (sxP ||= new Promise((res, rej) => { if (!document.querySelector("link[data-sx]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "school.css?v=9"; l.dataset.sx = "1"; document.head.appendChild(l); } const sc = document.createElement("script"); sc.src = "school.js?v=10"; sc.onload = () => { window.SkilidoSchool.use({ state: () => ST, refresh, pulse: sxPulse }); res(window.SkilidoSchool); }; sc.onerror = () => { sxP = null; rej(new Error("school")); }; document.head.appendChild(sc); }));
   const sxFill = (el) => { if (el && el.querySelector("[data-sx-view]")) sxLoad().then((X) => X.fill(el)).catch(() => toast("We couldn't load this page. Please check your connection.")); };
   /* Skill Passport (passport.js): loaded on first use, rendered into any [data-spx-student] host */
   let ppP = null;
