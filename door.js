@@ -32,7 +32,11 @@
   const R = (i) => ` dr-rise" style="--i:${i}`;
 
   /* ---------- PIN pad ---------- */
-  const pad = (len, mode, hint) => { S.buf = ""; S.pad = mode; S.plen = len; return `<div class="dr-dots${len === 6 ? " pinbox" : ""}" id="dr-dots" style="--mid:${(len - 1) / 2}" aria-live="polite" aria-label="${len}-digit PIN">${"<i></i>".repeat(len)}</div><div class="dr-hint" id="dr-hint">${esc(hint || "")}</div><div class="dr-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "del"].map((k) => k === "" ? "<span></span>" : k === "del" ? `<button type="button" class="dr-key x" data-a="key" data-v="del" aria-label="Delete">${ic("del")}</button>` : `<button type="button" class="dr-key" data-a="key" data-v="${k}">${k}</button>`).join("")}</div>`; };
+  /* Open entry (for now): no PINs. The pad is skipped and a placeholder is sent; the server accepts it while OPEN_ENTRY is on. */
+  const OPEN = true;
+  const rndPin = (n) => { for (;;) { const v = [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x % 10).join(""); if (!/^(\d)\1+$/.test(v) && !"01234567890".includes(v) && !"9876543210".includes(v)) return v; } };
+  const autoPin = () => { if (S.pad === "set1") { S.pin = rndPin(6); return go("bio", { replace: true }); } S.buf = "0".repeat(S.plen); padDone(); };
+  const pad = (len, mode, hint) => { if (OPEN) { S.buf = ""; S.pad = mode; S.plen = len; setTimeout(autoPin, 60); return `<div class="dr-dots" id="dr-dots" hidden>${"<i></i>".repeat(len)}</div><div class="dr-hint" id="dr-hint">Opening your portal…</div>`; } S.buf = ""; S.pad = mode; S.plen = len; return `<div class="dr-dots${len === 6 ? " pinbox" : ""}" id="dr-dots" style="--mid:${(len - 1) / 2}" aria-live="polite" aria-label="${len}-digit PIN">${"<i></i>".repeat(len)}</div><div class="dr-hint" id="dr-hint">${esc(hint || "")}</div><div class="dr-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "del"].map((k) => k === "" ? "<span></span>" : k === "del" ? `<button type="button" class="dr-key x" data-a="key" data-v="del" aria-label="Delete">${ic("del")}</button>` : `<button type="button" class="dr-key" data-a="key" data-v="${k}">${k}</button>`).join("")}</div>`; };
   const dots = () => paint($$("#dr-dots i", host), S.buf);
   const paint = (ds, b) => ds.forEach((d, i) => { const was = d.classList.contains("f"), f = i < b.length; d.classList.toggle("f", f); if (f && !was && i === b.length - 1 && d.parentNode.classList.contains("pinbox")) { d.dataset.d = b[i]; d.classList.add("rev"); clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove("rev"), 450); } if (!f) d.classList.remove("rev"); });
   const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
@@ -123,7 +127,7 @@
     direct: () => ({ step: 3, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Tell us about your child</h2><p class="dr-p${R(1)}">Just the first name, class and a 4-digit PIN they'll remember.</p>
       <label class="dr-fld${R(2)}"><span>Child's first name</span><div class="dr-inp">${ic("user")}<input id="dr-dn" maxlength="40" autocomplete="off" placeholder="Ira"></div></label>
       <label class="dr-fld${R(3)}"><span>Class</span><div class="dr-inp">${ic("school")}<select id="dr-dg"><option value="">Choose a class</option>${GRADES.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></label>
-      <label class="dr-fld${R(4)}"><span>Your child's 4-digit PIN</span><div class="dr-inp">${ic("lock")}<input id="dr-dp" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 numbers" class="code"></div></label><div class="dr-msg" id="dr-dmsg" role="alert"></div></div>
+      <label class="dr-fld${R(4)}"${OPEN ? " hidden" : ""}><span>Your child's 4-digit PIN</span><div class="dr-inp">${ic("lock")}<input id="dr-dp" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 numbers" class="code"></div></label><div class="dr-msg" id="dr-dmsg" role="alert"></div></div>
       <div class="dr-ft"><button class="dr-btn" id="dr-dgo" data-a="directGo" disabled>Continue</button></div>`,
       init(el) { const n = $("#dr-dn", el), g = $("#dr-dg", el), p = $("#dr-dp", el), chk = () => { p.value = p.value.replace(/\D/g, ""); $("#dr-dgo", el).disabled = !(n.value.trim().length > 1 && g.value !== "" && /^\d{4}$/.test(p.value)); }; [n, g, p].forEach((x) => x.addEventListener("input", chk)); g.addEventListener("change", chk); } }),
     treg: () => ({ step: 3, html: `<div class="dr-bd"><h2 class="dr-h${R(0)}">Your teacher account</h2><p class="dr-p${R(1)}">For Ayati Academy training, workshops and certificates.</p>
@@ -215,7 +219,7 @@
     tickAll: () => $$(".dr-ci", host).forEach((b, i) => setTimeout(() => { b.setAttribute("aria-checked", "true"); const cc = $("#dr-ccount b", host); if (cc) cc.textContent = i + 1; if (i === 4) { $("#dr-ccount", host)?.classList.add("all"); $("#dr-cok", host).disabled = false; $("#dr-tall", host).style.display = "none"; } }, RM ? 0 : i * 110)),
     consentOk: () => go("setpin"),
     directChild: () => go("direct"),
-    directGo: () => { S.direct = { name: $("#dr-dn", host).value.trim(), grade: +$("#dr-dg", host).value, pin: $("#dr-dp", host).value }; if (/^(\d)\1+$/.test(S.direct.pin)) { const m = $("#dr-dmsg", host); m.textContent = "Choose a PIN that isn't all the same number."; m.classList.add("on"); return; } S.child = null; S.link = null; S.mode = "family"; go("consent"); },
+    directGo: () => { S.direct = { name: $("#dr-dn", host).value.trim(), grade: +$("#dr-dg", host).value, pin: OPEN ? rndPin(4) : $("#dr-dp", host).value }; if (/^(\d)\1+$/.test(S.direct.pin)) { const m = $("#dr-dmsg", host); m.textContent = "Choose a PIN that isn't all the same number."; m.classList.add("on"); return; } S.child = null; S.link = null; S.mode = "family"; go("consent"); },
     teacherReg: () => go("treg"),
     teacherGo: () => { S.teacher = { school: $("#dr-ts", host).value.trim(), goal: $("#dr-tg", host).value }; S.mode = "teacher"; S.child = null; S.direct = null; go("setpin"); },
     lookAround: async (b) => { const btn = b && b.closest ? b.closest(".dr-btn") : null; if (btn) { if (btn.disabled) return; btn.disabled = true; btn.classList.add("busy"); btn.dataset.t = btn.textContent; btn.textContent = "Opening the student portal…"; }
@@ -244,6 +248,7 @@
 
   /* ---------- PIN sheet used inside the portal (Student mode) ---------- */
   function pinSheet({ title, sub, len = 4, hint = "", submit }) {
+    if (OPEN) return submit("0".repeat(len)).then((r) => (r && r.ok ? r : (toast(r?.message || "Please try again."), null)));
     return new Promise((resolve) => {
       const d = document.createElement("div"); d.className = "dr-pinsheet"; d.innerHTML = `<div class="dr-pinsheet-in" role="dialog" aria-modal="true" aria-label="${esc(title)}"><button class="dr-x" aria-label="Close">${ic("x")}</button><h2 class="dr-h">${esc(title)}</h2>${sub ? `<p class="dr-p">${esc(sub)}</p>` : ""}<div class="dr-dots${len === 6 ? " pinbox" : ""}" style="--mid:${(len - 1) / 2}">${"<i></i>".repeat(len)}</div><div class="dr-hint">${esc(hint)}</div><div class="dr-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "del"].map((k) => k === "" ? "<span></span>" : `<button type="button" class="dr-key${k === "del" ? " x" : ""}" data-v="${k}" ${k === "del" ? 'aria-label="Delete"' : ""}>${k === "del" ? ic("del") : k}</button>`).join("")}</div></div>`;
       const opener = document.activeElement;
