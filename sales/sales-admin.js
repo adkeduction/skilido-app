@@ -30,20 +30,30 @@
     $("[data-act=upclose]", Q.el).addEventListener("click", () => { if (Q.running) return toast("Uploads are still running."); Q.el.remove(); Q.el = null; Q.items = []; });
     Q.el.onclick = async (e) => { const b = e.target.closest("[data-upsec]"); if (!b) return; await loadTree(); permEditor([b.dataset.upsec], () => Q.onDone && Q.onDone()); };
   }
+  const put = (u, body, onp) => retry(() => put1(u, body, onp));
   /* big files (videos) go up in parts of u.multipart.partSize, three at a time, each retried; R2 joins them */
-  const mpPut = async (u, file, onp) => {
-    const { url, partSize, parts } = u.multipart, call = (q, method, body) => fetch(`${url}?${q}`, { method, body });
-    const st = await call("a=start", "POST"); if (!st.ok) throw new Error(`Storage refused the upload (${st.status}).`);
-    const { id } = await st.json(), etags = new Array(parts), sent = new Array(parts).fill(0), report = () => onp(sent.reduce((a, b) => a + b, 0));
-    const sendPart = (i) => new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open("PUT", `${url}?a=part&id=${encodeURIComponent(id)}&n=${i + 1}`); x.upload.onprogress = (e) => { sent[i] = e.loaded; report(); }; x.onload = () => { if (x.status >= 300) return rej(new Error(`Storage refused part ${i + 1} (${x.status}).`)); try { etags[i] = JSON.parse(x.responseText).etag; res(); } catch { rej(new Error("Storage sent an unexpected answer.")); } }; x.onerror = () => rej(new Error("The connection dropped.")); x.send(file.slice(i * partSize, (i + 1) * partSize)); });
+  const mpPut = async (u, file, onp, note) => {
+    const { url, partSize, parts } = u.multipart, post = (q, body) => fetch(`${url}?${q}`, { method: "POST", body });
+    const start = await retry(async () => { const r = await post("a=start"); if (r.status === 403) throw fatal("This upload link expired. Start the upload again."); if (!r.ok) throw new Error(`Storage refused the upload (${r.status}).`); return r.json(); }), id = start.id, q = encodeURIComponent(id);
+    const etags = new Array(parts), sent = new Array(parts).fill(0), report = () => onp(sent.reduce((a, b) => a + b, 0)); let done = 0;
+    const sendPart = (i) => new Promise((res, rej) => {
+      const x = new XMLHttpRequest(); let stall; const arm = () => { clearTimeout(stall); stall = setTimeout(() => { x.abort(); rej(new Error("The connection stalled.")); }, 45000); };
+      x.open("PUT", `${url}?a=part&id=${q}&n=${i + 1}`); arm();
+      x.upload.onprogress = (e) => { arm(); sent[i] = e.loaded; report(); };
+      x.onload = () => { clearTimeout(stall); if (x.status === 403 || x.status === 413 || x.status === 400) return rej(fatal(`Storage refused part ${i + 1} (${x.status}).`)); if (x.status >= 300) return rej(new Error(`Storage refused part ${i + 1} (${x.status}).`)); try { etags[i] = JSON.parse(x.responseText).etag; res(); } catch { rej(new Error("Storage sent an unexpected answer.")); } };
+      x.onerror = () => { clearTimeout(stall); rej(new Error("The connection dropped.")); };
+      x.send(file.slice(i * partSize, (i + 1) * partSize));
+    });
     let next = 0, failed = null;
-    const lane = async () => { while (next < parts && !failed) { const i = next++; for (let t = 0; ; t++) { try { await sendPart(i); sent[i] = Math.min(partSize, file.size - i * partSize); report(); break; } catch (e) { sent[i] = 0; if (t >= 2) { failed = e; return; } await new Promise((r) => setTimeout(r, 800 * (t + 1))); } } } };
+    const lane = async () => { while (next < parts && !failed) { const i = next++; try { await retry(async () => { sent[i] = 0; return sendPart(i); }, 6); sent[i] = Math.min(partSize, file.size - i * partSize); done++; if (note) note(`Uploading part ${done} of ${parts}`); report(); } catch (e) { failed = e; } } };
     await Promise.all([lane(), lane(), lane()]);
-    if (failed) { call(`a=abort&id=${encodeURIComponent(id)}`, "POST").catch(() => {}); throw failed; }
-    const dn = await fetch(`${url}?a=done&id=${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ parts: etags.map((etag, i) => ({ partNumber: i + 1, etag })) }) });
-    if (!dn.ok) throw new Error(`Storage couldn't finish the file (${dn.status}).`);
+    if (failed) { post(`a=abort&id=${q}`).catch(() => {}); throw failed; }
+    await retry(async () => { const r = await post(`a=done&id=${q}`, JSON.stringify({ parts: etags.map((etag, i) => ({ partNumber: i + 1, etag })) })); if (!r.ok) throw (r.status === 400 || r.status === 403 || r.status === 413 ? fatal(`Storage couldn't join the file (${r.status}).`) : new Error(`Storage couldn't finish the file (${r.status}).`)); });
   };
-  const put = (u, body, onp) => new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open(u.method || "PUT", u.url); for (const [k, v] of Object.entries(u.headers || {})) x.setRequestHeader(k, v); x.upload.onprogress = (e) => e.lengthComputable && onp(e.loaded); x.onload = () => (x.status < 300 ? res() : rej(new Error(`Storage refused the upload (${x.status}).`))); x.onerror = () => rej(new Error("The connection dropped.")); x.send(body); });
+  const online = () => (navigator.onLine === false ? new Promise((r) => { const f = () => { removeEventListener("online", f); r(); }; addEventListener("online", f); setTimeout(f, 60000); }) : Promise.resolve());
+  const retry = async (fn, tries = 5) => { for (let t = 0; ; t++) { try { return await fn(t); } catch (e) { if (t >= tries - 1 || e.fatal) throw e; await online(); await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** t) + Math.random() * 400)); } } };
+  const fatal = (m) => Object.assign(new Error(m), { fatal: true });
+  const put1 = (u, body, onp) => new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open(u.method || "PUT", u.url); for (const [k, v] of Object.entries(u.headers || {})) x.setRequestHeader(k, v); x.upload.onprogress = (e) => e.lengthComputable && onp(e.loaded); x.onload = () => (x.status < 300 ? res() : rej(x.status === 403 || x.status === 413 || x.status === 415 ? fatal(`Storage refused the upload (${x.status}).`) : new Error(`Storage refused the upload (${x.status}).`))); x.onerror = () => rej(new Error("The connection dropped.")); x.send(body); });
   async function splitPdf(file) {
     const L = await SW.pdfLib(), src = await L.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false }), n = src.getPageCount(), parts = [];
     if (src.isEncrypted) throw new Error("This PDF is password-protected. Remove the password and upload it again.");
@@ -64,7 +74,7 @@
           if (!s.ok) throw new Error(s.data.message || "The upload couldn't start.");
           const bodies = s.data.uploads.map((u) => (u.key === "original" ? it.file : u.key[0] === "c" ? sp.parts[+u.key.slice(1)] : pv.parts[+u.key.slice(1)])), total = bodies.reduce((a, b) => a + (b.size ?? b.length), 0), sent = new Array(bodies.length).fill(0);
           it.msg = `Uploading ${size(total)}…`; queuePanel();
-          for (let i = 0; i < bodies.length; i += 3) await Promise.all(s.data.uploads.slice(i, i + 3).map((u, k) => { const prog = (n) => { sent[i + k] = n; it.pct = Math.round(sent.reduce((a, b) => a + b, 0) / total * 95); queuePanel(); }; return u.multipart ? mpPut(u, bodies[i + k], prog) : put(u, bodies[i + k], prog); }));
+          for (let i = 0; i < bodies.length; i += 3) await Promise.all(s.data.uploads.slice(i, i + 3).map((u, k) => { const prog = (n) => { sent[i + k] = n; it.pct = Math.round(sent.reduce((a, b) => a + b, 0) / total * 95); queuePanel(); }; return u.multipart ? mpPut(u, bodies[i + k], prog, (m) => { it.msg = m; queuePanel(); }) : put(u, bodies[i + k], prog); }));
           it.msg = "Checking the file…"; queuePanel();
           const f = await api("POST", "/upload/finish", { id: s.data.id, version: s.data.version, publish: it.access ? false : it.publish }); if (!f.ok) throw new Error(f.data.message || "The file was refused.");
           let status = f.data.status;
