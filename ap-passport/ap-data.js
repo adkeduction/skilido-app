@@ -22,16 +22,16 @@
   };
   const levelOf = (s) => { if (s == null) return null; const l = LEVELS.find((x) => s >= x[0]); return { n: l[1], name: l[2] }; };
   const DAY = 864e5, now = Date.now();
-  const ago = (d) => new Date(now - d * DAY).toISOString();
+  const agoNow = (d) => new Date(now - d * DAY).toISOString();
   const mkey = (back) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
   /* what each learner is: scores per area (null = not assessed), the month the evidence began, and the story around it */
   const SPEC = [
-    { id: "vanda", name: "N. Vanda Sree", first: "Vanda", grade: "Grade 9", cls: null, school: "Bapatla", district: "Bapatla", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
-      fly: [["idea", "Idea: a pen stand", 33, "Mr. Rao"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
-      win: ["video", "Before & After", "Video assessed by Mr. Rao: Communication and Enterprise", 6], vid: "Mr. Rao", video: ["../assets/passport/vanda-sree.mp4?v=1", "../assets/passport/vanda-sree.jpg?v=1", "Before & After"], latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mr. Rao", 4],
-      notes: [["Finds a second method for every problem and checks her own answers.", "Mr. Rao", "Maths reasoning task", 4, 91]],
-      home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 2]] },
+    { id: "vanda", window: [Date.UTC(2026, 11, 21, 5), Date.UTC(2026, 11, 31, 5)], name: "N. Vanda Sree", first: "Vanda", grade: "Grade 9", cls: null, school: "Bapatla", district: "Bapatla", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
+      fly: [["idea", "Idea: a pen stand", 33, "Mrs. Neha"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
+      win: ["video", "Before & After", "Video assessed by Mrs. Neha: Communication and Enterprise", 6], vid: "Mrs. Neha", video: ["../assets/passport/vanda-sree.mp4?v=1", "../assets/passport/vanda-sree.jpg?v=1", "Before & After"], latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mrs. Neha", 4],
+      notes: [["Finds a second method for every problem and checks her own answers.", "Mrs. Neha", "Maths reasoning task", 4, 91]],
+      home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 0]] },
     { id: "keerthi", name: "Sai Keerthi", grade: "Grade 9", cls: "9 A", school: "ZP High School, Tirupati", district: "Tirupati", start: 10, scores: { communication: 86, creativity: 78, thinking: 72, leadership: 81, enterprise: 69 }, lessons: [41, 48], acc: 84, work: [88, 14], tasks: [86, 9], weeks: 11, streak: 9, certs: 4, live: 12,
       fly: [["pitch", "Pitched a rainwater-harvest kit to the district panel", 20, "Ms. Radhika"], ["idea", "Idea: low-cost seed-sprouting kit for school gardens", 74, "Skilido mentor"], ["achievement", "Won the Tirupati district Young Innovators round", 40, "Skilido team"]],
       win: null, vid: false,
@@ -59,6 +59,8 @@
   ];
 
   function build(s) {
+    /* a student can carry a fixed date window: every record is placed inside it, newest last, order kept */
+    const ago = (d) => (s.window ? new Date(s.window[1] - Math.min(d, 60) / 60 * (s.window[1] - s.window[0])).toISOString() : agoNow(d));
     const ids = AREAS.map((a) => a.id), assessed = ids.filter((i) => s.scores[i] != null);
     const areas = AREAS.map((a) => {
       const sc = s.scores[a.id];
@@ -107,7 +109,7 @@
       parentNotes: s.home.map(([by, ratings, note, back]) => ({ by, ratings, note, period: mkey(back) })),
       latestWin: s.latest ? { title: s.latest[0], sub: s.latest[1], at: ago(s.latest[2]) } : null,
       goals: { items: [], active: 0 }, timeline: tl, insights: insights.slice(0, 6), framework: FRAMEWORK,
-      evidenceCount: areas.reduce((x, a) => x + a.evidence, 0) + s.fly.length + s.notes.length, generatedAt: new Date().toISOString(),
+      evidenceCount: areas.reduce((x, a) => x + a.evidence, 0) + s.fly.length + s.notes.length, generatedAt: s.window ? new Date(s.window[1]).toISOString() : new Date().toISOString(),
     };
   }
 
