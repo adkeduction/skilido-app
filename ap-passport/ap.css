@@ -3,7 +3,7 @@ body { background: var(--bg); }
 .ap-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px clamp(16px, 4vw, 40px); background: rgba(245, 245, 247, .82); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid var(--line); }
 .ap-brand { display: flex; align-items: center; gap: 10px; font: 800 17px/1 var(--display); letter-spacing: -.02em; color: var(--navy); }
 .ap-brand i { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(145deg, #FFE08A, #FFC72C); color: var(--navy); font-style: normal; font-size: 15px; }
-.ap-main { max-width: 1160px; margin: 0 auto; padding: clamp(16px, 3vw, 28px) clamp(16px, 4vw, 40px) 80px; display: grid; gap: 28px; }
+.ap-main { max-width: 1320px; margin: 0 auto; padding: clamp(16px, 3vw, 28px) clamp(16px, 4vw, 40px) 80px; display: grid; gap: 28px; }
 .ap-pick { display: grid; gap: 12px; }
 .ap-pick > h2 { font: 700 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .ap-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(232px, 1fr); gap: 12px; overflow-x: auto; padding: 4px 2px 12px; margin: 0 -2px; scroll-snap-type: x proximity; scrollbar-width: thin; }

@@ -6,8 +6,8 @@
 (() => {
   const AREAS = [
     { id: "communication", name: "Communication & Presentation", short: "Communication", colour: "#2563EB", about: "Explains ideas clearly, speaks with confidence and presents to an audience." },
-    { id: "creativity", name: "Creativity & Innovation", short: "Creativity", colour: "#DB2777", about: "Comes up with original ideas and builds on them in new ways." },
-    { id: "thinking", name: "Critical Thinking & Problem-Solving", short: "Thinking", colour: "#D97706", about: "Asks good questions, weighs evidence and works through problems step by step." },
+    { id: "creativity", name: "Creativity & Innovation", short: "Creativity", colour: "#E11D74", about: "Comes up with original ideas and builds on them in new ways." },
+    { id: "thinking", name: "Critical Thinking & Problem-Solving", short: "Thinking", colour: "#F59E0B", about: "Asks good questions, weighs evidence and works through problems step by step." },
     { id: "leadership", name: "Leadership & Collaboration", short: "Leadership", colour: "#16A34A", about: "Works well with others, takes responsibility and manages feelings." },
     { id: "enterprise", name: "Entrepreneurship", short: "Enterprise", colour: "#EA580C", about: "Spots problems worth solving, plans a venture and understands money." },
   ];
@@ -29,7 +29,7 @@
   const SPEC = [
     { id: "arfan", name: "Mohammed Arfan", grade: "Grade 8", cls: "8 B", school: "Govt. High School, Vijayawada", district: "NTR", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
       fly: [["idea", "Idea: bicycle repair stall for the colony", 33, "Mr. Rao"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
-      win: ["video", "Product pitch", "Video assessed by Mr. Rao: Communication and Enterprise", 6], vid: "Mr. Rao",
+      win: ["video", "Product pitch", "Video assessed by Mr. Rao: Communication and Enterprise", 6], vid: "Mr. Rao", latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mr. Rao", 4],
       notes: [["Finds a second method for every problem and checks his own answers.", "Mr. Rao", "Maths reasoning task", 4, 91]],
       home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 2]] },
     { id: "keerthi", name: "Sai Keerthi", grade: "Grade 9", cls: "9 A", school: "ZP High School, Tirupati", district: "Tirupati", start: 10, scores: { communication: 86, creativity: 78, thinking: 72, leadership: 81, enterprise: 69 }, lessons: [41, 48], acc: 84, work: [88, 14], tasks: [86, 9], weeks: 11, streak: 9, certs: 4, live: 12,
@@ -105,6 +105,7 @@
       learning: { lessonsDone: s.lessons[0], lessonsTotal: s.lessons[1], accuracy: s.acc, assignments: { avg: s.tasks[0], marked: s.tasks[1], due: 0 }, classwork: { avg: s.work[0], marked: s.work[1] }, courses: courses.map(([title, colour, done], i) => ({ title, colour, done, total: totals[i], pct: Math.round(done / totals[i] * 100) })), certificates: Array.from({ length: s.certs }, (_, i) => ({ id: i })), sessionsAttended: s.live },
       teacherNotes: s.notes.map(([text, by, title, d, score]) => ({ text, by, title, at: ago(d), score })),
       parentNotes: s.home.map(([by, ratings, note, back]) => ({ by, ratings, note, period: mkey(back) })),
+      latestWin: s.latest ? { title: s.latest[0], sub: s.latest[1], at: ago(s.latest[2]) } : null,
       goals: { items: [], active: 0 }, timeline: tl, insights: insights.slice(0, 6), framework: FRAMEWORK,
       evidenceCount: areas.reduce((x, a) => x + a.evidence, 0) + s.fly.length + s.notes.length, generatedAt: new Date().toISOString(),
     };
