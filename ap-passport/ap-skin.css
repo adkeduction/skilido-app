@@ -308,8 +308,21 @@
 .spx .spx-up { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: #E0E7FF; color: #3730A3; font: 700 11px/1.6 var(--font); font-style: normal; letter-spacing: .02em; }
 
 /* compact pass: hero card 30% smaller, tighter gaps between sections and cards */
-@media (min-width: 861px) {
-  .spx .spx-hero { zoom: .7; }
+/* hero to the approved compact mockup: eyebrow on top, three tight columns, no dead space */
+.spx .spx-id .spx-eye { grid-column: 1 / -1; margin: 0; }
+@media (min-width: 1101px) {
+.spx .spx-hero { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) auto; gap: 20px 28px; padding: 26px 30px 24px; align-items: center; }
+.spx .spx-id { grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; row-gap: 18px; padding-top: 0; align-self: center; }
+  .spx .spx-id .spx-eye { font-size: 14px !important; letter-spacing: .2em !important; }
+.spx .spx-av { width: 92px; height: 92px; font-size: 42px; border-radius: 24px; }
+.spx .spx-id h1 { font-size: clamp(28px, 3vw, 40px); margin: 0 0 6px; }
+.spx .spx-id p { font-size: 16px; }
+.spx .spx-snap { padding: 16px 24px 18px; gap: 9px; }
+.spx .spx-snap .r { grid-template-columns: 120px 1fr 32px; }
+.spx .spx-score { padding: 0 0 0 28px; }
+.spx .spx-band { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); padding-top: 18px; }
+.spx .spx-win { margin-right: 26px; padding: 12px 16px; }
+.spx .spx-sum { padding-left: 26px; font-size: 16px; }
 }
 .ap-main { gap: 16px; padding-bottom: 48px; }
 .spx .spx-in { gap: 24px; }
@@ -320,3 +333,4 @@
 .spx .spx-insc { padding: 18px 18px; }
 .spx .spx-cb { gap: 12px; }
 @media (max-width: 640px) { .spx .spx-in { gap: 20px; } }
+@media (max-width: 640px) { .spx .spx-snap { grid-template-columns: minmax(0, 1fr); } }

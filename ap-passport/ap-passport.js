@@ -73,7 +73,7 @@
     return `<div class="spx-in">
     <section class="spx-hero rv" aria-label="Profile">
       <span class="spx-glow" aria-hidden="true"></span><span class="spx-waves" aria-hidden="true"></span>
-      <div class="spx-id"><span class="spx-av" aria-hidden="true">${esc(st.first[0] || "S")}</span><div><small class="spx-eye">AP Student Passport</small><h1 tabindex="-1">${esc(st.name)}</h1><p>${esc([st.grade, st.cls, st.school].filter(Boolean).join(" · "))}</p></div>
+      <div class="spx-id"><small class="spx-eye">AP Student Passport</small><span class="spx-av" aria-hidden="true">${esc(st.first[0] || "S")}</span><div><h1 tabindex="-1">${esc(st.name)}</h1><p>${esc([st.grade, st.cls, st.school].filter(Boolean).join(" · "))}</p></div>
         <div class="spx-chips"><span>${ic("shield")}${P.evidenceCount} evidence records</span><span>${ic("cal")}Active ${P.consistency.weeks} of 12 weeks</span></div></div>
       <div class="spx-snap" aria-label="Skill snapshot"><small>${ic("bars")}Skill snapshot</small>${areas.map((a, i) => `<div class="r" style="--g:linear-gradient(90deg,${am(a.id)[2]});--i:${i}"><span>${esc(a.short)}</span><i><b style="--w:${a.score ?? 0}%"></b></i><em>${a.score ?? "–"}</em></div>`).join("")}</div>
       <div class="spx-score">${ring(ov.score, 172)}<span class="spx-lvl">${ov.level ? esc(ov.level.name) : "Not assessed yet"}</span><small>${ov.level ? `Level ${ov.level.n} of 5 · ` : ""}${ov.assessed} of ${ov.of} areas assessed</small></div>
