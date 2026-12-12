@@ -29,7 +29,7 @@
   const SPEC = [
     { id: "vanda", name: "N. Vanda Sree", first: "Vanda", grade: "Grade 9", cls: null, school: "Bapatla", district: "Bapatla", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
       fly: [["idea", "Idea: a pen stand", 33, "Mrs. Neha"], ["mentorship", "Mentoring call on pricing and costs", 0, "Skilido mentor", Date.UTC(2026, 11, 22, 5, 0)]],
-      win: ["video", "Before & After", "Video assessed by Mrs. Neha: Communication and Enterprise", 6], vid: "Mrs. Neha", video: ["../assets/passport/vanda-sree.mp4?v=2", "../assets/passport/vanda-sree.jpg?v=2", "Before & After"], latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mrs. Neha", 4],
+      win: ["video", "Video assessment", "Video assessed by Mrs. Neha: Communication and Enterprise", 6], vid: "Mrs. Neha", video: ["../assets/passport/vanda-sree.mp4?v=2", "../assets/passport/vanda-sree.jpg?v=2", "Video assessment"], latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mrs. Neha", 4],
       notes: [["Finds a second method for every problem and checks her own answers.", "Mrs. Neha", "Maths reasoning task", 4, 91]],
       home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 0]] },
     { id: "keerthi", name: "Sai Keerthi", grade: "Grade 9", cls: "9 A", school: "ZP High School, Tirupati", district: "Tirupati", start: 10, scores: { communication: 86, creativity: 78, thinking: 72, leadership: 81, enterprise: 69 }, lessons: [41, 48], acc: 84, work: [88, 14], tasks: [86, 9], weeks: 11, streak: 9, certs: 4, live: 12,
