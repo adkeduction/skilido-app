@@ -27,10 +27,10 @@
 
   /* what each learner is: scores per area (null = not assessed), the month the evidence began, and the story around it */
   const SPEC = [
-    { id: "arfan", name: "Mohammed Arfan", grade: "Grade 8", cls: "8 B", school: "Govt. High School, Vijayawada", district: "NTR", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
-      fly: [["idea", "Idea: bicycle repair stall for the colony", 33, "Mr. Rao"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
-      win: ["video", "Product pitch", "Video assessed by Mr. Rao: Communication and Enterprise", 6], vid: "Mr. Rao", latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mr. Rao", 4],
-      notes: [["Finds a second method for every problem and checks his own answers.", "Mr. Rao", "Maths reasoning task", 4, 91]],
+    { id: "vanda", name: "N. Vanda Sree", first: "Vanda", grade: "Grade 9", cls: null, school: "Bapatla", district: "Bapatla", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
+      fly: [["idea", "Idea: a pen stand", 33, "Mr. Rao"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
+      win: ["video", "Before & After", "Video assessed by Mr. Rao: Communication and Enterprise", 6], vid: "Mr. Rao", video: ["../assets/passport/vanda-sree.mp4?v=1", "../assets/passport/vanda-sree.jpg?v=1", "Before & After"], latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mr. Rao", 4],
+      notes: [["Finds a second method for every problem and checks her own answers.", "Mr. Rao", "Maths reasoning task", 4, 91]],
       home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 2]] },
     { id: "keerthi", name: "Sai Keerthi", grade: "Grade 9", cls: "9 A", school: "ZP High School, Tirupati", district: "Tirupati", start: 10, scores: { communication: 86, creativity: 78, thinking: 72, leadership: 81, enterprise: 69 }, lessons: [41, 48], acc: 84, work: [88, 14], tasks: [86, 9], weeks: 11, streak: 9, certs: 4, live: 12,
       fly: [["pitch", "Pitched a rainwater-harvest kit to the district panel", 20, "Ms. Radhika"], ["idea", "Idea: low-cost seed-sprouting kit for school gardens", 74, "Skilido mentor"], ["achievement", "Won the Tirupati district Young Innovators round", 40, "Skilido team"]],
@@ -95,11 +95,11 @@
     missing.slice(0, 2).forEach((a) => insights.push({ kind: "missing", title: `${a.short}: not assessed yet`, why: "There is no record for this area yet. That is not a low score: it simply hasn't been measured.", action: { type: "assess", area: a.id, label: "Record an assessment" } }));
     const mm = months.filter((m) => m.overall != null), up = mm.length > 1 ? mm[mm.length - 1].overall - mm[Math.max(0, mm.length - 4)].overall : 0;
     if (up >= 3) insights.push({ kind: "trend", title: `Up ${up} points`, why: `Overall rose from ${mm[Math.max(0, mm.length - 4)].overall} to ${mm[mm.length - 1].overall} over the last few months.`, action: { type: "trend", label: "See the trend" } });
-    const showcase = s.vid ? [{ id: "v-" + s.id, sample: true, title: "Product pitch", by: s.vid, at: ago(6), featured: true, score: null, areas: [{ id: "communication", level: Math.round(s.scores.communication / 20) }, { id: "enterprise", level: Math.round((s.scores.enterprise ?? 60) / 20) }], feedback: "A clear opening and a confident close. He knew who would buy it and why. Next: slow down and pause after the price.", kind: "review", tall: true }] : [];
+    const showcase = s.vid ? [{ id: "v-" + s.id, sample: true, ...(s.video ? { url: s.video[0], poster: s.video[1] } : {}), title: s.video ? s.video[2] : "Product pitch", by: s.vid, at: ago(6), featured: true, score: null, areas: [{ id: "communication", level: Math.round(s.scores.communication / 20) }, { id: "enterprise", level: Math.round((s.scores.enterprise ?? 60) / 20) }], feedback: "A clear opening and a confident close. She knew who would buy it and why. Next: slow down and pause after the price.", kind: "review", tall: true }] : [];
     const courses = [["Communication Foundations", "#2563EB", Math.min(12, Math.round(s.lessons[0] / 4))], ["Money and Enterprise", "#EA580C", Math.min(10, Math.round(s.lessons[0] / 5))], ["Creative Thinking", "#DB2777", Math.min(8, Math.round(s.lessons[0] / 6))]];
     const totals = [12, 10, 8];
     return {
-      student: { id: s.id, name: s.name, first: s.name.split(" ")[0], grade: s.grade, cls: s.cls, school: s.school, stage: null, since: ago(300), demo: true },
+      student: { id: s.id, name: s.name, first: s.first || s.name.split(" ")[0], grade: s.grade, cls: s.cls, school: s.school, stage: null, since: ago(300), demo: true },
       viewer: { role: "admin", canAssess: false, canObserve: false, canGoal: false },
       overall, areas, showcase, fly, consistency: { weeks: s.weeks, streak: s.streak }, trends: { months, years },
       learning: { lessonsDone: s.lessons[0], lessonsTotal: s.lessons[1], accuracy: s.acc, assignments: { avg: s.tasks[0], marked: s.tasks[1], due: 0 }, classwork: { avg: s.work[0], marked: s.work[1] }, courses: courses.map(([title, colour, done], i) => ({ title, colour, done, total: totals[i], pct: Math.round(done / totals[i] * 100) })), certificates: Array.from({ length: s.certs }, (_, i) => ({ id: i })), sessionsAttended: s.live },
