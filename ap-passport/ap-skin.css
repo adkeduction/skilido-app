@@ -306,3 +306,17 @@
 }
 
 .spx .spx-up { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: #E0E7FF; color: #3730A3; font: 700 11px/1.6 var(--font); font-style: normal; letter-spacing: .02em; }
+
+/* compact pass: hero card 30% smaller, tighter gaps between sections and cards */
+@media (min-width: 861px) {
+  .spx .spx-hero { zoom: .7; }
+}
+.ap-main { gap: 16px; padding-bottom: 48px; }
+.spx .spx-in { gap: 24px; }
+.spx .spx-sec { gap: 10px; }
+.spx .spx-skills, .spx .spx-duo, .spx #pp-notes .spx-duo { gap: 14px; }
+.spx .spx-ins { gap: 12px; }
+.spx .spx-areas, .spx .spx-miles, .spx .spx-kpis { gap: 8px; }
+.spx .spx-insc { padding: 18px 18px; }
+.spx .spx-cb { gap: 12px; }
+@media (max-width: 640px) { .spx .spx-in { gap: 20px; } }
