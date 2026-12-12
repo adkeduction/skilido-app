@@ -334,3 +334,10 @@
 .spx .spx-cb { gap: 12px; }
 @media (max-width: 640px) { .spx .spx-in { gap: 20px; } }
 @media (max-width: 640px) { .spx .spx-snap { grid-template-columns: minmax(0, 1fr); } }
+
+/* radar card: fixed height (does not grow when an area opens), labels kept clear of the header and edges */
+.spx .spx-skills { align-items: start; }
+.spx .spx-radar-c { align-self: start; padding-bottom: 22px; }
+@media (min-width: 1101px) { .spx .spx-radar-c { position: sticky; top: 76px; } }
+.spx .spx-rwrap { --k: .86; margin-top: 30px; max-width: 440px; }
+.spx .spx-rwrap .spx-radar { inset: 9%; width: 82%; height: 82%; }
