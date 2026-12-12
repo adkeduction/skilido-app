@@ -63,14 +63,13 @@
     return `<div class="spx-in">
     <section class="spx-hero rv" aria-label="Profile">
       <span class="spx-glow" aria-hidden="true"></span>
-      <div class="spx-id"><span class="spx-av" aria-hidden="true">${esc(st.first[0] || "S")}</span><div><small>Skill Passport</small><h1 tabindex="-1">${esc(st.name)}</h1><p>${esc([st.grade, st.cls, st.school].filter(Boolean).join(" · "))}</p>
+      <div class="spx-id"><span class="spx-av" aria-hidden="true">${esc(st.first[0] || "S")}</span><div><small>AP Student Passport</small><h1 tabindex="-1">${esc(st.name)}</h1><p>${esc([st.grade, st.cls, st.school].filter(Boolean).join(" · "))}</p>
         <div class="spx-chips"><span>${ic("shield")}${P.evidenceCount} evidence records</span><span>${ic("cal")}Active ${P.consistency.weeks} of 12 weeks</span></div></div></div>
       <div class="spx-snap" aria-label="Skill snapshot"><small>Skill snapshot</small>${areas.map((a) => `<div class="r" style="--c:${a.colour}"><span>${esc(a.short)}</span><i><b style="--w:${a.score ?? 0}%"></b></i><em>${a.score ?? "–"}</em></div>`).join("")}</div>
       <div class="spx-score">${ring(ov.score)}<div><b>${ov.level ? esc(ov.level.name) : "Not assessed yet"}</b><small>${ov.level ? `Level ${ov.level.n} of 5 · ` : ""}${ov.assessed} of ${ov.of} areas assessed</small></div></div>
       <div class="spx-band${win ? "" : " solo"}">${win ? `<div class="spx-win">${ic("sparkle")}<span><small>Latest win · ${day(win.at)}</small><b>${esc(win.title)}</b><em>${esc(win.sub)}</em></span></div>` : ""}
       <p class="spx-sum">${summary}</p></div>
     </section>
-    <nav class="spx-nav" aria-label="Passport sections">${nav.map(([id, t]) => `<button type="button" data-pp-go="${id}">${t}</button>`).join("")}</nav>
 
     ${sec("pp-skills", "Skill profile", "Five areas, each on a 0 to 100 scale. Missing evidence is shown as “Not assessed”, never as a low score.", `${featured(P, A)}<div class="spx-skills">
       <div class="spx-card spx-radar-c">${radar(areas)}<div class="spx-key"><span><i class="k1"></i>Assessed score</span><span><i class="k2"></i>Not assessed yet</span></div></div>
