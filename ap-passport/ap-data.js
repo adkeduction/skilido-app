@@ -27,8 +27,8 @@
 
   /* what each learner is: scores per area (null = not assessed), the month the evidence began, and the story around it */
   const SPEC = [
-    { id: "vanda", window: [Date.UTC(2026, 11, 21, 5), Date.UTC(2026, 11, 31, 5)], name: "N. Vanda Sree", first: "Vanda", grade: "Grade 9", cls: null, school: "Bapatla", district: "Bapatla", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
-      fly: [["idea", "Idea: a pen stand", 33, "Mrs. Neha"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
+    { id: "vanda", name: "N. Vanda Sree", first: "Vanda", grade: "Grade 9", cls: null, school: "Bapatla", district: "Bapatla", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
+      fly: [["idea", "Idea: a pen stand", 33, "Mrs. Neha"], ["mentorship", "Mentoring call on pricing and costs", 0, "Skilido mentor", Date.UTC(2026, 11, 22, 5, 0)]],
       win: ["video", "Before & After", "Video assessed by Mrs. Neha: Communication and Enterprise", 6], vid: "Mrs. Neha", video: ["../assets/passport/vanda-sree.mp4?v=1", "../assets/passport/vanda-sree.jpg?v=1", "Before & After"], latest: ["Entrepreneurial thinking", "Marked 91 of 100 by Mrs. Neha", 4],
       notes: [["Finds a second method for every problem and checks her own answers.", "Mrs. Neha", "Maths reasoning task", 4, 91]],
       home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 0]] },
@@ -59,8 +59,10 @@
   ];
 
   function build(s) {
-    /* a student can carry a fixed date window: every record is placed inside it, newest last, order kept */
-    const ago = (d) => (s.window ? new Date(s.window[1] - Math.min(d, 60) / 60 * (s.window[1] - s.window[0])).toISOString() : agoNow(d));
+    const ago = agoNow;
+    /* a milestone may carry a fixed date; one still in the future is "upcoming": shown, but not counted or verified */
+    const flyAll = s.fly.map(([k, t, d, by, fixed]) => ({ k, t, by, at: fixed ? new Date(fixed).toISOString() : ago(d) })).map((f) => ({ ...f, upcoming: new Date(f.at) > now }));
+    const flyDone = flyAll.filter((f) => !f.upcoming);
     const ids = AREAS.map((a) => a.id), assessed = ids.filter((i) => s.scores[i] != null);
     const areas = AREAS.map((a) => {
       const sc = s.scores[a.id];
@@ -84,12 +86,12 @@
     const years = [{ year: y, overall: overall.score, evidence: months.reduce((x, m) => x + (m.added || 0), 0) + 9 }];
     const tl = [];
     const push = (type, d, title, sub) => tl.push({ type, at: ago(d), title, sub });
-    s.fly.forEach(([k, t, d]) => push("fly", d, t, `${FRAMEWORK.milestoneKinds[k]} verified by the Skilido team`));
+    flyDone.forEach((f) => tl.push({ type: "fly", at: f.at, title: f.t, sub: `${FRAMEWORK.milestoneKinds[f.k]} verified by ${f.by || "the Skilido team"}` }));
     s.notes.forEach(([, by, t, d, sc]) => push("assessment", d, t, `Marked ${sc} of 100 by ${by}`));
     s.win && s.win[3] != null && push(s.win[0] === "fly" ? "fly" : s.win[0] === "certificate" ? "certificate" : s.win[0] === "video" ? "video" : s.win[0] === "assessment" ? "assessment" : "lesson", s.win[3], s.win[1], s.win[2]);
     [["lesson", 2, "Finished: Telling a story in three parts", "First-try score 90"], ["lesson", 9, "Finished: Money, saving and spending", "First-try score 80"], ["lesson", 17, "Finished: Asking better questions", "First-try score 85"], ["certificate", 36, "Certificate: Communication Foundations", "Earned for finishing the course"], ["lesson", 52, "Finished: Working as a team", "First-try score 75"]].forEach(([t, d, a, b]) => push(t, d, a, b));
     tl.sort((a, b) => new Date(b.at) - new Date(a.at));
-    const fly = { counts: Object.fromEntries(Object.keys(FRAMEWORK.milestoneKinds).map((k) => [k, s.fly.filter((f) => f[0] === k).length])), items: s.fly.map(([k, t, d, by]) => ({ kind: k, kindName: FRAMEWORK.milestoneKinds[k], title: t, at: ago(d), by, detail: "" })).sort((a, b) => new Date(b.at) - new Date(a.at)) };
+    const fly = { counts: Object.fromEntries(Object.keys(FRAMEWORK.milestoneKinds).map((k) => [k, flyDone.filter((f) => f.k === k).length])), items: flyAll.map((f) => ({ kind: f.k, kindName: FRAMEWORK.milestoneKinds[f.k], title: f.t, at: f.at, by: f.by, upcoming: f.upcoming, detail: "" })).sort((a, b) => new Date(b.at) - new Date(a.at)) };
     const sorted = assessed.map((i) => areas.find((a) => a.id === i)).sort((a, b) => b.score - a.score), weak = sorted[sorted.length - 1], missing = areas.filter((a) => a.score == null);
     const insights = [];
     if (sorted[0]) insights.push({ kind: "strength", title: `${sorted[0].short} is a strength`, why: `${sorted[0].score}/100 (${sorted[0].level.name}) from ${sorted[0].evidence} records, including teacher assessments.`, action: { type: "area", id: sorted[0].id, label: "See the evidence" } });
@@ -109,7 +111,7 @@
       parentNotes: s.home.map(([by, ratings, note, back]) => ({ by, ratings, note, period: mkey(back) })),
       latestWin: s.latest ? { title: s.latest[0], sub: s.latest[1], at: ago(s.latest[2]) } : null,
       goals: { items: [], active: 0 }, timeline: tl, insights: insights.slice(0, 6), framework: FRAMEWORK,
-      evidenceCount: areas.reduce((x, a) => x + a.evidence, 0) + s.fly.length + s.notes.length, generatedAt: s.window ? new Date(s.window[1]).toISOString() : new Date().toISOString(),
+      evidenceCount: areas.reduce((x, a) => x + a.evidence, 0) + flyDone.length + s.notes.length, generatedAt: new Date().toISOString(),
     };
   }
 

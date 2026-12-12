@@ -304,3 +304,5 @@
   .spx .spx-sec:not(.in) .spx-radar .d, .spx .spx-sec:not(.in) .spx-rl, .spx .spx-hero:not(.in) .spx-lvl, .spx .spx-sec:not(.in) .spx-line .od, .spx .spx-sec:not(.in) .spx-ill rect[class^="b"], .spx .spx-sec:not(.in) .spx-ill .dart { transform: none !important; opacity: 1 !important; }
   .spx .spx-sec:not(.in) .spx-line .o, .spx .spx-sec:not(.in) .spx-ill .arw { stroke-dashoffset: 0 !important; }
 }
+
+.spx .spx-up { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: #E0E7FF; color: #3730A3; font: 700 11px/1.6 var(--font); font-style: normal; letter-spacing: .02em; }
