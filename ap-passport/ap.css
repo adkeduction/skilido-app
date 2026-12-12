@@ -1,10 +1,8 @@
-/* AP Student Passport · showcase page chrome. The passport itself is ap-passport.css (a copy of the Skill Passport design). */
+/* AP Student Passport · page chrome. The passport itself is ap-passport.css (a copy of the Skill Passport design). */
 body { background: var(--bg); }
 .ap-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px clamp(16px, 4vw, 40px); background: rgba(245, 245, 247, .82); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid var(--line); }
 .ap-brand { display: flex; align-items: center; gap: 10px; font: 800 17px/1 var(--display); letter-spacing: -.02em; color: var(--navy); }
 .ap-brand i { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(145deg, #FFE08A, #FFC72C); color: var(--navy); font-style: normal; font-size: 15px; }
-.ap-top .sp { flex: 1; }
-.ap-pill { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #92400E; background: #FEF3C7; border-radius: 999px; padding: 5px 11px; white-space: nowrap; }
 .ap-main { max-width: 1160px; margin: 0 auto; padding: clamp(20px, 4vw, 44px) clamp(16px, 4vw, 40px) 80px; display: grid; gap: 28px; }
 .ap-intro { display: grid; gap: 14px; max-width: 760px; }
 .ap-intro small { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #B45309; }
@@ -30,7 +28,5 @@ body { background: var(--bg); }
 .ap-stu .bars span { display: block; border-radius: 5px 5px 2px 2px; background: var(--c); height: var(--h); min-height: 4px; }
 .ap-stu .bars span.na { background: repeating-linear-gradient(135deg, #E5E7EB 0 3px, #F3F4F6 3px 6px); height: 100%; opacity: .7; }
 .ap-view { min-width: 0; }
-.ap-note { font-size: 13px; color: var(--muted); max-width: 70ch; border-top: 1px solid var(--line); padding-top: 18px; }
-.ap-note b { color: var(--ink-2); }
-@media (max-width: 640px) { .ap-pill { display: none; } .ap-rail { grid-auto-columns: 78%; } }
+@media (max-width: 640px) { .ap-rail { grid-auto-columns: 78%; } }
 @media (prefers-reduced-motion: reduce) { .ap-stu { transition: none; } .ap-stu:hover { transform: none; } }

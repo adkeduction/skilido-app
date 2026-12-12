@@ -1,11 +1,11 @@
-/* AP Student Passport · showcase page: the student picker, and mounting the passport for the chosen student. */
+/* AP Student Passport page: the student picker, and mounting the passport for the chosen student. */
 (() => {
   const { students, api } = window.APData, rail = document.getElementById("ap-rail"), view = document.getElementById("ap-view");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   rail.innerHTML = students.map((s) => `<button type="button" class="ap-stu" data-id="${s.id}" aria-pressed="false" aria-label="${esc(s.name)}, ${esc(s.grade)}, overall ${s.overall.score ?? "not assessed"}">
     <span class="t"><span class="av" aria-hidden="true">${esc(s.name[0])}</span><span><b>${esc(s.name)}</b><small>${esc(s.grade)} · ${esc(s.district)}</small></span><span class="sc">${s.overall.score ?? "–"}<i>overall</i></span></span>
     <span class="bars" aria-hidden="true">${s.areas.map((a) => (a.score == null ? `<span class="na"></span>` : `<span style="--c:${a.colour};--h:${a.score}%"></span>`)).join("")}</span></button>`).join("");
-  const toast = (m) => { /* showcase is read-only; nothing is saved */ };
+  const toast = (m) => { /* read-only page; nothing is saved */ };
   function show(id, push) {
     const s = students.find((x) => x.id === id) || students[0];
     rail.querySelectorAll(".ap-stu").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === s.id)));

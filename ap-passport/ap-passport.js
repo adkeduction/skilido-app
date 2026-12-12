@@ -57,7 +57,7 @@
     const summary = assessed.length
       ? `${esc(you ? "Your" : st.first + "'s")} strongest area is <b>${esc(assessed[0].short)}</b> (${assessed[0].score}, ${assessed[0].level.name}).${assessed.length > 1 ? ` <b>${esc(assessed[assessed.length - 1].short)}</b> has the most room to grow (${assessed[assessed.length - 1].score}).` : ""}${missing.length ? ` ${missing.map((a) => esc(a.short)).join(" and ")} ${missing.length > 1 ? "are" : "is"} not assessed yet.` : ""}`
       : "No skill area has been assessed yet. The first marked task, video assessment or completed lesson will start the profile.";
-    const nav = [["pp-skills", "Skills"], ["pp-insights", "Next steps"], ["pp-progress", "Progress"], ["pp-videos", "Videos"], ["pp-fly", "FLY"], ["pp-notes", "Assessments"], ["pp-journey", "Journey"]];
+    const nav = [["pp-skills", "Skills"], ["pp-insights", "Next steps"], ["pp-progress", "Progress"], ["pp-fly", "FLY"], ["pp-notes", "Assessments"], ["pp-journey", "Journey"]];
     const opt = (sel) => `<option value="">Not rated</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${sel === n ? " selected" : ""}>${n} · ${esc(P.framework.rubric[n - 1].split(":")[0])}</option>`).join("")}`;
 
     return `<div class="spx-in">
@@ -72,7 +72,7 @@
     </section>
     <nav class="spx-nav" aria-label="Passport sections">${nav.map(([id, t]) => `<button type="button" data-pp-go="${id}">${t}</button>`).join("")}</nav>
 
-    ${sec("pp-skills", "Skill profile", "Five areas, each on a 0 to 100 scale. Missing evidence is shown as “Not assessed”, never as a low score.", `<div class="spx-skills">
+    ${sec("pp-skills", "Skill profile", "Five areas, each on a 0 to 100 scale. Missing evidence is shown as “Not assessed”, never as a low score.", `${featured(P, A)}<div class="spx-skills">
       <div class="spx-card spx-radar-c">${radar(areas)}<div class="spx-key"><span><i class="k1"></i>Assessed score</span><span><i class="k2"></i>Not assessed yet</span></div></div>
       <div class="spx-areas">${areas.map((a, i) => a.score == null
         ? `<div class="spx-area na" id="pp-a-${a.id}" style="--c:${a.colour};--i:${i}"><div class="h"><b>${esc(a.name)}</b><span class="spx-tag">Not assessed yet</span></div><small>${esc(a.about)}</small></div>`
@@ -90,10 +90,6 @@
         <div class="spx-kpis"><div><b>${P.learning.lessonsDone}<i>/${P.learning.lessonsTotal}</i></b><small>Lessons done</small></div><div><b>${P.learning.accuracy == null ? "–" : P.learning.accuracy + "%"}</b><small>First-try accuracy</small></div><div><b>${P.learning.assignments.avg == null ? "–" : P.learning.assignments.avg + "%"}</b><small>${P.learning.assignments.marked} marked task${P.learning.assignments.marked === 1 ? "" : "s"}</small></div><div><b>${P.learning.classwork.avg == null ? "–" : P.learning.classwork.avg + "%"}</b><small>Classwork · ${P.learning.classwork.marked} marked</small></div></div>
         ${P.learning.courses.map((c) => `<div class="spx-course" style="--c:${esc(c.colour)}"><div><b>${esc(c.title)}</b><span>${c.done} of ${c.total}</span></div><div class="bar"><i style="--w:${c.pct}%"></i></div></div>`).join("")}
         <div class="spx-cons"><div><b>${P.consistency.weeks}<i>/12</i></b><small>Active weeks</small></div><div><b>${P.consistency.streak}</b><small>Week streak</small></div><div><b>${P.learning.certificates.length}</b><small>Certificates</small></div><div><b>${P.learning.sessionsAttended}</b><small>Live sessions</small></div></div></div></div>`)}
-
-    ${sec("pp-videos", "Video showcase", "Recorded performances. Where a teacher has assessed one, the rubric levels are shown.", P.showcase.length ? `<div class="spx-vids">${P.showcase.map((v, i) => `<figure class="spx-vid${v.tall ? " tall" : ""}" style="--i:${i}"><div class="spx-vbox"><video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture${v.poster ? ` poster="${esc(v.poster)}"` : ""} src="${esc(v.url)}" aria-label="${esc(v.title)}"></video>${v.featured ? `<span class="spx-feat">${ic("star")}Featured</span>` : ""}${v.score != null ? `<span class="spx-vs">${v.score}</span>` : ""}</div>
-        <figcaption><b>${esc(v.title)}</b><small>${v.at ? `${day(v.at)} · ` : ""}${esc(v.by)}</small><div class="spx-vareas">${v.areas.map((a) => `<span style="--c:${A[a.id]?.colour || "#64748B"}">${esc(A[a.id]?.short || a.id)} · L${a.level}</span>`).join("")}</div>${v.feedback ? `<q>${esc(v.feedback)}</q>` : ""}
-        ${V.canAssess && v.kind === "review" ? `<button type="button" class="spx-link" data-pp-feature="${v.id}" data-on="${v.featured ? "" : "1"}">${v.featured ? "Remove from featured" : "Feature this video"}</button>` : ""}</figcaption></figure>`).join("")}</div>` : empty("video", "No assessed videos yet", V.canAssess ? "Record an assessment below to add the first one." : "Assessed performance videos appear here."))}
 
     ${sec("pp-fly", "Entrepreneurial journey", "FLY milestones verified by a teacher or the Skilido team.", `<div class="spx-fly">${Object.entries(P.framework.milestoneKinds).map(([k, t]) => `<div class="${P.fly.counts[k] ? "on" : ""}"><b>${P.fly.counts[k]}</b><small>${FLY_LBL[k] || t}</small></div>`).join("")}</div>
       ${P.fly.items.length ? `<ol class="spx-miles">${P.fly.items.map((m) => `<li><span class="spx-gi">${ic(m.kind === "funding" ? "store" : m.kind === "mentorship" ? "users" : m.kind === "pitch" ? "mic" : m.kind === "achievement" ? "award" : "bulb")}</span><div><b>${esc(m.title)}</b><small>${esc(m.kindName)} · ${day(m.at)}${m.by ? ` · verified by ${esc(m.by)}` : ""}</small>${m.detail ? `<p>${esc(m.detail)}</p>` : ""}</div></li>`).join("")}</ol>` : `<p class="spx-mut spx-pad">No FLY milestones are recorded yet. Ideas, pitches, mentorship, funding and awards appear here once a teacher verifies them.</p>`}`)}
@@ -124,6 +120,15 @@
     const go = a.type === "area" ? `pp-a-${a.area || ""}` : a.type === "goal" ? "pp-goals" : a.type === "trend" ? "pp-progress" : a.type === "assess" ? (P.viewer.canAssess ? "pp-notes" : "pp-notes") : a.type === "lesson" || a.type === "tasks" || a.type === "learn" ? "pp-progress" : "pp-skills";
     const label = P.viewer.role !== "student" && ["lesson", "tasks", "learn"].includes(a.type) ? "See learning progress" : a.label;
     return `<button type="button" class="spx-act" data-pp-go="${go}"${a.type === "goal" && a.area ? ` data-area="${a.area}"` : ""}>${esc(label)}${ic("arrow")}</button>`;
+  }
+  /* the student's featured video, shown inside the skill profile with the levels it was assessed at */
+  function featured(P, A) {
+    const v = P.showcase.find((x) => x.featured) || P.showcase[0]; if (!v) return "";
+    const lvl = (n) => esc(P.framework.rubric[n - 1].split(":")[0]);
+    return `<figure class="spx-card spx-fv"><div class="spx-fv-m"><video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture${v.poster ? ` poster="${esc(v.poster)}"` : ""} src="${esc(v.url)}" aria-label="${esc(v.title)}"></video><span class="spx-feat">${ic("star")}Featured</span></div>
+      <figcaption class="spx-fv-b"><small class="spx-fv-k">${ic("video")}Video assessment</small><h3>${esc(v.title)}</h3><p class="spx-mut">${v.at ? `Recorded ${day(v.at)} · ` : ""}Assessed by ${esc(v.by)}</p>
+        ${v.areas.length ? `<div class="spx-fv-l">${v.areas.map((a) => `<button type="button" class="spx-fv-r" data-pp-go="pp-a-${esc(a.id)}" style="--c:${A[a.id]?.colour || "#64748B"}"><span>${esc(A[a.id]?.short || a.id)}</span>${meter(a.level)}<em>${lvl(a.level)}</em>${ic("arrow")}</button>`).join("")}</div>` : ""}
+        ${v.feedback ? `<blockquote class="spx-fv-q"><p>${esc(v.feedback)}</p><cite>${esc(v.by)}</cite></blockquote>` : ""}</figcaption></figure>`;
   }
   const skeleton = () => `<div class="spx-in spx-load" aria-busy="true" aria-label="Loading the Skill Passport"><div class="spx-hero sk"></div><div class="spx-skel"><i></i><i></i><i></i></div></div>`;
 

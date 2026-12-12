@@ -1,4 +1,4 @@
-/* AP Student Passport · sample students for the showcase page.
+/* AP Student Passport · student records for the page.
  * These are made-up learners (no real child's data). Each one is turned into the same payload shape the live
  * Skill Passport receives from GET /passport, so the page shows the real design with the real calculation rules:
  *   area score = weighted blend of sources, missing evidence = "Not assessed yet", never zero.
@@ -27,19 +27,19 @@
 
   /* what each learner is: scores per area (null = not assessed), the month the evidence began, and the story around it */
   const SPEC = [
-    { id: "keerthi", name: "Sai Keerthi", grade: "Grade 9", cls: "9 A", school: "ZP High School, Tirupati", district: "Tirupati", start: 10, scores: { communication: 86, creativity: 78, thinking: 72, leadership: 81, enterprise: 69 }, lessons: [41, 48], acc: 84, work: [88, 14], tasks: [86, 9], weeks: 11, streak: 9, certs: 4, live: 12,
-      fly: [["pitch", "Pitched a rainwater-harvest kit to the district panel", 20, "Ms. Radhika"], ["idea", "Idea: low-cost seed-sprouting kit for school gardens", 74, "Skilido mentor"], ["achievement", "Won the Tirupati district Young Innovators round", 40, "Skilido team"]],
-      win: ["video", "Product pitch", "Presented to a mentor panel, rated Advancing for Communication", 6], vid: true,
-      notes: [["Speaks with real confidence now and answers questions without notes.", "Ms. Radhika", "Public speaking task", 6, 90], ["Led her group's survey and shared the work fairly.", "Mr. Suresh", "Group project", 31, 84]],
-      home: [["Parent", { communication: 5, creativity: 4, leadership: 4 }, "Explains her school day in detail every evening.", 1]] },
     { id: "arfan", name: "Mohammed Arfan", grade: "Grade 8", cls: "8 B", school: "Govt. High School, Vijayawada", district: "NTR", start: 9, scores: { communication: 64, creativity: 71, thinking: 83, leadership: 66, enterprise: 58 }, lessons: [36, 48], acc: 88, work: [82, 12], tasks: [79, 8], weeks: 10, streak: 6, certs: 3, live: 9,
       fly: [["idea", "Idea: bicycle repair stall for the colony", 33, "Mr. Rao"], ["mentorship", "Two mentoring calls on pricing and costs", 18, "Skilido mentor"]],
-      win: ["assessment", "Ratio and proportion test", "Marked 91 of 100 by Mr. Rao", 4], vid: false,
+      win: ["video", "Product pitch", "Video assessed by Mr. Rao: Communication and Enterprise", 6], vid: "Mr. Rao",
       notes: [["Finds a second method for every problem and checks his own answers.", "Mr. Rao", "Maths reasoning task", 4, 91]],
       home: [["Parent", { thinking: 5, enterprise: 3 }, "Tries to fix things at home before asking for help.", 2]] },
-    { id: "prasanna", name: "Lakshmi Prasanna", grade: "Grade 10", cls: "10 A", school: "Sri Sarada High School, Visakhapatnam", district: "Visakhapatnam", start: 11, scores: { communication: 74, creativity: 92, thinking: 76, leadership: 70, enterprise: 80 }, lessons: [46, 48], acc: 90, work: [90, 16], tasks: [88, 10], weeks: 12, streak: 12, certs: 6, live: 15,
+    { id: "keerthi", name: "Sai Keerthi", grade: "Grade 9", cls: "9 A", school: "ZP High School, Tirupati", district: "Tirupati", start: 10, scores: { communication: 86, creativity: 78, thinking: 72, leadership: 81, enterprise: 69 }, lessons: [41, 48], acc: 84, work: [88, 14], tasks: [86, 9], weeks: 11, streak: 9, certs: 4, live: 12,
+      fly: [["pitch", "Pitched a rainwater-harvest kit to the district panel", 20, "Ms. Radhika"], ["idea", "Idea: low-cost seed-sprouting kit for school gardens", 74, "Skilido mentor"], ["achievement", "Won the Tirupati district Young Innovators round", 40, "Skilido team"]],
+      win: null, vid: false,
+      notes: [["Speaks with real confidence now and answers questions without notes.", "Ms. Radhika", "Public speaking task", 6, 90], ["Led her group's survey and shared the work fairly.", "Mr. Suresh", "Group project", 31, 84]],
+      home: [["Parent", { communication: 5, creativity: 4, leadership: 4 }, "Explains her school day in detail every evening.", 1]] },
+    { id: "prasanna", name: "Lakshmi Prasanna", grade: "Grade 10", cls: "10 A", school: "Govt. Girls High School, Visakhapatnam", district: "Visakhapatnam", start: 11, scores: { communication: 74, creativity: 92, thinking: 76, leadership: 70, enterprise: 80 }, lessons: [46, 48], acc: 90, work: [90, 16], tasks: [88, 10], weeks: 12, streak: 12, certs: 6, live: 15,
       fly: [["funding", "Raised ₹12,000 seed funding for a handloom tote bag line", 15, "Skilido team"], ["pitch", "Pitched the tote bag brand at the regional FLY demo day", 28, "Ms. Latha"], ["achievement", "Regional FLY demo day finalist", 26, "Skilido team"], ["idea", "Idea: upcycled fishing-net bags", 90, "Ms. Latha"]],
-      win: ["fly", "Seed funding raised", "₹12,000 for the handloom tote bag line, verified by the Skilido team", 15], vid: true,
+      win: ["fly", "Seed funding raised", "₹12,000 for the handloom tote bag line, verified by the Skilido team", 15], vid: false,
       notes: [["Original in every task. Her designs come with a plan to make and sell them.", "Ms. Latha", "Design brief", 9, 94]],
       home: [["Parent", { creativity: 5, enterprise: 4 }, "Makes something new almost every weekend.", 1]] },
     { id: "charan", name: "Venkata Charan", grade: "Grade 7", cls: "7 C", school: "ZP High School, Guntur", district: "Guntur", start: 7, scores: { communication: 58, creativity: 62, thinking: 66, leadership: 78, enterprise: null }, lessons: [28, 48], acc: 76, work: [74, 9], tasks: [72, 6], weeks: 9, streak: 4, certs: 2, live: 7,
@@ -95,7 +95,7 @@
     missing.slice(0, 2).forEach((a) => insights.push({ kind: "missing", title: `${a.short}: not assessed yet`, why: "There is no record for this area yet. That is not a low score: it simply hasn't been measured.", action: { type: "assess", area: a.id, label: "Record an assessment" } }));
     const mm = months.filter((m) => m.overall != null), up = mm.length > 1 ? mm[mm.length - 1].overall - mm[Math.max(0, mm.length - 4)].overall : 0;
     if (up >= 3) insights.push({ kind: "trend", title: `Up ${up} points`, why: `Overall rose from ${mm[Math.max(0, mm.length - 4)].overall} to ${mm[mm.length - 1].overall} over the last few months.`, action: { type: "trend", label: "See the trend" } });
-    const showcase = s.vid ? [{ id: "v-" + s.id, sample: true, title: "Product pitch", by: "Student showcase", at: ago(6), featured: true, score: null, areas: [{ id: "communication", level: Math.round(s.scores.communication / 20) }, { id: "enterprise", level: Math.round((s.scores.enterprise ?? 60) / 20) }], feedback: "Clear opening, confident delivery and a real customer in mind.", kind: "review", tall: true }] : [];
+    const showcase = s.vid ? [{ id: "v-" + s.id, sample: true, title: "Product pitch", by: s.vid, at: ago(6), featured: true, score: null, areas: [{ id: "communication", level: Math.round(s.scores.communication / 20) }, { id: "enterprise", level: Math.round((s.scores.enterprise ?? 60) / 20) }], feedback: "A clear opening and a confident close. He knew who would buy it and why. Next: slow down and pause after the price.", kind: "review", tall: true }] : [];
     const courses = [["Communication Foundations", "#2563EB", Math.min(12, Math.round(s.lessons[0] / 4))], ["Money and Enterprise", "#EA580C", Math.min(10, Math.round(s.lessons[0] / 5))], ["Creative Thinking", "#DB2777", Math.min(8, Math.round(s.lessons[0] / 6))]];
     const totals = [12, 10, 8];
     return {
