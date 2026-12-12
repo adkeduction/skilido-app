@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="ap-passport.css?v=4">
 <link rel="stylesheet" href="ap.css?v=4">
 <link rel="stylesheet" href="ap-skin.css?v=13">
+<link rel="stylesheet" href="ap-ba.css?v=1">
 </head>
 <body>
 <a class="skip" href="#ap-view">Skip to the passport</a>
@@ -87,10 +88,63 @@
   <div class="ap-brand"><i aria-hidden="true">S</i>AP Student Passport</div>
 </header>
 <main class="ap-main">
-  <div class="ap-view spx" id="ap-view" tabindex="-1" aria-live="polite"></div>
+  <nav class="ba-tabs" role="tablist" aria-label="Passport views">
+    <button type="button" role="tab" id="tab-pp" aria-controls="ap-view" aria-selected="true" data-tab="passport"><svg aria-hidden="true"><use href="#i-idcard"/></svg>Passport</button>
+    <button type="button" role="tab" id="tab-ba" aria-controls="ap-ba" aria-selected="false" tabindex="-1" data-tab="before-after"><svg aria-hidden="true"><use href="#i-video"/></svg>Before &amp; After</button>
+    <i class="ba-ind" aria-hidden="true"></i>
+  </nav>
+  <div class="ap-view spx" id="ap-view" role="tabpanel" aria-labelledby="tab-pp" tabindex="-1" aria-live="polite"></div>
+  <section class="ba" id="ap-ba" role="tabpanel" aria-labelledby="tab-ba" tabindex="-1" hidden>
+    <div class="ba-hero">
+      <p class="ba-eye">Before &amp; after LEAPs</p>
+      <h1>From a pen stand idea to the <em>Desk Buddy</em> pitch</h1>
+      <p class="ba-who"><b>N. Vanda Sree</b> · Grade 9 · Entrepreneurship · Bapatla</p>
+    </div>
+
+    <div class="ba-sh"><h2>How her pitch developed</h2><p>Watch both videos side by side.</p></div>
+    <div class="ba-cmp">
+      <article class="ba-stage">
+        <header><small>Before LEAPs</small><h3>The starting point</h3></header>
+        <div class="ba-ov">
+          <figure><video controls playsinline preload="none" poster="../assets/passport/vanda-before.jpg?v=1" src="../assets/passport/vanda-before.mp4?v=1" aria-label="Before LEAPs video"></video><figcaption>Before LEAPs · 49 sec</figcaption></figure>
+          <div class="ba-ps"><small>What to watch for</small><h4>An early idea</h4><p>She names a pen stand as the idea she wants to explore.</p>
+            <ol><li>Pen stand idea</li><li>Idea introduction</li></ol></div>
+        </div>
+      </article>
+      <article class="ba-stage is-after">
+        <header><small>After LEAPs</small><h3>Pitching Desk Buddy</h3></header>
+        <div class="ba-ov">
+          <figure><video controls playsinline preload="none" poster="../assets/passport/vanda-after.jpg?v=1" src="../assets/passport/vanda-after.mp4?v=1" aria-label="After LEAPs video"></video><figcaption>After LEAPs · 55 sec</figcaption></figure>
+          <div class="ba-ps"><small>What to watch for</small><h4>A clearer case for the idea</h4><p>She presents Desk Buddy as a solution for a specific audience.</p>
+            <ol><li>Desk problem</li><li>Desk Buddy</li><li>Customers</li><li>Price</li></ol></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="ba-sh"><h2>What changed after LEAPs</h2></div>
+    <ul class="ba-skills">
+      <li><h3>Communication</h3><div><span>Before</span><p>Names her idea in a brief introduction.</p></div><div class="a"><span>After</span><p>Builds a full pitch around the problem, solution, buyer and price.</p></div></li>
+      <li><h3>Creativity</h3><div><span>Before</span><p>Starts with the general idea of a pen stand.</p></div><div class="a"><span>After</span><p>Gives the idea a name and a clear use as Desk Buddy.</p></div></li>
+      <li><h3>Thinking</h3><div><span>Before</span><p>Starts with the object she wants to make.</p></div><div class="a"><span>After</span><p>Explains the problem first and connects it to her solution.</p></div></li>
+      <li><h3>Leadership</h3><div><span>Before</span><p>Shares a short individual introduction.</p></div><div class="a"><span>After</span><p>Takes ownership of presenting the fuller pitch.</p></div></li>
+      <li><h3>Enterprise</h3><div><span>Before</span><p>Introduces the product idea.</p></div><div class="a"><span>After</span><p>Identifies students and office staff as potential buyers and discusses price.</p></div></li>
+    </ul>
+
+    <div class="ba-dev">
+      <div class="ba-sh"><h2>How LEAPs helps students progress</h2><p>From noticing an everyday problem to pitching a solution for a customer.</p></div>
+      <ol>
+        <li><i>01</i><h3>Spot a problem</h3><small>Problem Hunt</small><p>Students look for everyday problems they could solve.</p><blockquote><b>In Vanda Sree’s pitch</b>She explains the desk problem behind her pen stand idea.</blockquote></li>
+        <li><i>02</i><h3>Shape a solution</h3><small>The Solution &amp; Differentiation</small><p>Students develop an idea around how people would use it.</p><blockquote><b>In Vanda Sree’s pitch</b>Her pen stand idea becomes Desk Buddy, a named solution for everyday desk use.</blockquote></li>
+        <li><i>03</i><h3>Think like a founder</h3><small>Business Blueprint</small><p>Students identify who might buy their product and how they could price it.</p><blockquote><b>In Vanda Sree’s pitch</b>She names students and office staff as potential buyers and discusses price.</blockquote></li>
+        <li><i>04</i><h3>Tell the venture story</h3><small>Pitching &amp; Feedback</small><p>Students learn to explain their idea in a sequence an audience can follow.</p><blockquote><b>In Vanda Sree’s pitch</b>She connects the problem, product, customer, and price in one pitch.</blockquote></li>
+      </ol>
+    </div>
+    <p class="ba-foot">Skill observations are based on the supplied comparison edit. Leadership observations cover her role in presenting.</p>
+  </section>
 </main>
 <script src="ap-data.js?v=9"></script>
 <script src="ap-passport.js?v=11"></script>
 <script src="ap-page.js?v=3"></script>
+<script src="ap-ba.js?v=1"></script>
 </body>
 </html>
