@@ -1,0 +1,36 @@
+/* AP Student Passport · showcase page chrome. The passport itself is ap-passport.css (a copy of the Skill Passport design). */
+body { background: var(--bg); }
+.ap-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px clamp(16px, 4vw, 40px); background: rgba(245, 245, 247, .82); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid var(--line); }
+.ap-brand { display: flex; align-items: center; gap: 10px; font: 800 17px/1 var(--display); letter-spacing: -.02em; color: var(--navy); }
+.ap-brand i { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(145deg, #FFE08A, #FFC72C); color: var(--navy); font-style: normal; font-size: 15px; }
+.ap-top .sp { flex: 1; }
+.ap-pill { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #92400E; background: #FEF3C7; border-radius: 999px; padding: 5px 11px; white-space: nowrap; }
+.ap-main { max-width: 1160px; margin: 0 auto; padding: clamp(20px, 4vw, 44px) clamp(16px, 4vw, 40px) 80px; display: grid; gap: 28px; }
+.ap-intro { display: grid; gap: 14px; max-width: 760px; }
+.ap-intro small { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #B45309; }
+.ap-intro h1 { font: 800 clamp(30px, 5vw, 48px)/1.04 var(--display); letter-spacing: -.03em; color: var(--navy); text-wrap: balance; }
+.ap-intro p { font-size: clamp(15px, 1.6vw, 17.5px); color: var(--ink-2); max-width: 62ch; }
+.ap-facts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.ap-facts span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--navy); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; }
+.ap-facts .ic { width: 15px; height: 15px; color: #2563EB; }
+.ap-pick { display: grid; gap: 12px; }
+.ap-pick > h2 { font: 700 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ap-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(232px, 1fr); gap: 12px; overflow-x: auto; padding: 4px 2px 12px; margin: 0 -2px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.ap-stu { scroll-snap-align: start; text-align: left; display: grid; gap: 12px; padding: 16px; border-radius: 20px; background: #fff; border: 1.5px solid transparent; box-shadow: 0 1px 2px rgba(10, 27, 77, .05), 0 10px 26px -18px rgba(10, 27, 77, .35); transition: transform .2s var(--ease), box-shadow .2s var(--ease), border-color .2s; min-height: 44px; }
+.ap-stu:hover { transform: translateY(-2px); }
+.ap-stu:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }
+.ap-stu[aria-pressed="true"] { border-color: #0A1B4D; box-shadow: 0 2px 4px rgba(10, 27, 77, .06), 0 18px 34px -20px rgba(10, 27, 77, .5); }
+.ap-stu .t { display: flex; align-items: center; gap: 12px; }
+.ap-stu .av { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; font: 800 19px/1 var(--display); color: var(--navy); background: linear-gradient(145deg, #FFE08A, #FFC72C); }
+.ap-stu b { display: block; font: 700 15px/1.2 var(--display); color: var(--navy); }
+.ap-stu small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.ap-stu .sc { margin-left: auto; text-align: right; font: 800 22px/1 var(--display); color: var(--navy); font-variant-numeric: tabular-nums; }
+.ap-stu .sc i { display: block; font: 600 11px/1.2 var(--font); color: var(--muted); margin-top: 3px; font-style: normal; }
+.ap-stu .bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; align-items: end; height: 26px; }
+.ap-stu .bars span { display: block; border-radius: 5px 5px 2px 2px; background: var(--c); height: var(--h); min-height: 4px; }
+.ap-stu .bars span.na { background: repeating-linear-gradient(135deg, #E5E7EB 0 3px, #F3F4F6 3px 6px); height: 100%; opacity: .7; }
+.ap-view { min-width: 0; }
+.ap-note { font-size: 13px; color: var(--muted); max-width: 70ch; border-top: 1px solid var(--line); padding-top: 18px; }
+.ap-note b { color: var(--ink-2); }
+@media (max-width: 640px) { .ap-pill { display: none; } .ap-rail { grid-auto-columns: 78%; } }
+@media (prefers-reduced-motion: reduce) { .ap-stu { transition: none; } .ap-stu:hover { transform: none; } }
