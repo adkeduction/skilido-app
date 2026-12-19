@@ -3,7 +3,7 @@ import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
   SALES: [["Overview", ["overview", "team", "results"]], ["My day", ["desk"]], ["Pipeline", ["deal", "quote", "visit"]], ["Resources", ["resource"]]],
   MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["Resources", ["resource"]]],
-  OPS: [["Overview", ["overview"]], ["Onboarding", ["launch", "need", "service", "opsvisit"]], ["Issues", ["issue", "commitment", "risk", "feedback"]]],
+  OPS: [["Overview", ["overview"]], ["Onboarding", ["launch", "need", "service", "opsvisit"]], ["Issues", ["issue", "commitment", "risk", "feedback"]], ["Compliance", ["compliance"]]],
   LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]]],
   LND: [["Overview", ["overview"]], ["Content", ["content", "need"]], ["Training", ["session", "feedback"]]],
   TECH: [["Overview", ["overview"]], ["Issues", ["issue", "incident", "system"]], ["Roadmap", ["feature", "sprint", "release"]], ["Products", ["product", "subscription"]]],
