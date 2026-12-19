@@ -5,7 +5,23 @@ const out = (o = {}) => ({ way: "out", amount: 1180_00, gst: 180_00, account: "6
 test("A money entry posts to the ledger with GST, and changing or removing it leaves the books right", async () => {
   const bank = await balance(w, "1000"), cost = await balance(w, "6400"), gst = await balance(w, "1300"), e = await W.shabana.post("/fin/entries", out()); assert.deepEqual([await balance(w, "1000") - bank, await balance(w, "6400") - cost, await balance(w, "1300") - gst], [-1180_00, 1000_00, 180_00]);
   assert.equal((await W.shabana.try("POST", "/fin/entries", out())).status, 400, "the same reference twice"); await W.shabana.patch(`/fin/entries/${e.id}`, { amount: 590_00, gst: 90_00, rev: e.rev }); assert.equal(await balance(w, "1000") - bank, -590_00); assert.equal((await W.shabana.try("PATCH", `/fin/entries/${e.id}`, { amount: 1_00, gst: 0, rev: e.rev })).status, 409);
-  const b = await W.shabana.get("/fin/entries?from=2026-09-01&to=2026-09-30"); assert.equal(b.closing, await balance(w, "1000")); assert.equal(b.rows.at(-1).balance, b.closing); assert.equal(b.rows.filter((r: any) => r.id).length, 1); await W.shabana.post(`/fin/entries/${e.id}/remove`); assert.equal(await balance(w, "1000"), bank); assert.equal(await balance(w, "6400"), cost); await balanced(w);
+  const b = await W.shabana.get("/fin/entries?from=2026-09-01&to=2026-09-30"); assert.equal(b.closing, await balance(w, "1000")); assert.equal(b.rows.at(-1).balance, b.closing); assert.equal(b.rows.filter((r: any) => r.id).length, 1); assert.equal((await W.shabana.try("POST", `/fin/entries/${e.id}/remove`, {})).status, 400, "removing needs a reason"); await W.shabana.post(`/fin/entries/${e.id}/remove`, { reason: "Entered twice" }); assert.equal(await balance(w, "1000"), bank); assert.equal(await balance(w, "6400"), cost); await balanced(w);
+});
+test("GST worked out from its rate and TDS in both directions: the bank moves by what was actually paid or received", async () => {
+  const [bank, cost, gstIn, owed] = [await balance(w, "1000"), await balance(w, "6400"), await balance(w, "1300"), await balance(w, "2310")];
+  // a consultant's bill of ₹11,800 (₹10,000 + 18% GST); we keep back 10% TDS (₹1,000) and pay ₹10,800
+  const e = await W.shabana.post("/fin/entries", out({ reference: "T1", amount: 11800_00, gst: 1800_00, gst_rate: 18, tds: 1000_00, tds_rate: 10 }));
+  assert.deepEqual([await balance(w, "1000") - bank, await balance(w, "6400") - cost, await balance(w, "1300") - gstIn, await balance(w, "2310") - owed], [-10800_00, 10000_00, 1800_00, -1000_00], "bank −10,800; cost 10,000; input GST 1,800; TDS owed 1,000");
+  assert.equal(e.tds, 1000_00); assert.equal(Number(e.gst_rate), 18);
+  // money in from a customer who kept back 2% TDS on ₹50,000 + 18% GST: ₹58,000 reaches the bank and ₹1,000 is ours to claim
+  const [bank2, claim, gstOut] = [await balance(w, "1000"), await balance(w, "1310"), await balance(w, "2100")];
+  await W.shabana.post("/fin/entries", { way: "in", amount: 59000_00, gst: 9000_00, gst_rate: 18, tds: 1000_00, tds_rate: 2, account: (await W.shabana.get("/boot")).accounts.find((a: any) => a.type === "income").code, party: "A customer", reference: "T2" });
+  assert.deepEqual([await balance(w, "1000") - bank2, await balance(w, "1310") - claim, await balance(w, "2100") - gstOut], [58000_00, 1000_00, -9000_00]);
+  for (const bad of [{ gst: 100_00, gst_rate: 18 }, { tds: 50_00, tds_rate: 10 }, { tds: 11800_00 }, { gst_rate: 120 }, { account: "3000" }]) assert.equal((await W.shabana.try("POST", "/fin/entries", out({ reference: "", amount: 11800_00, gst: 1800_00, ...bad }))).status, 400, JSON.stringify(bad));
+  // worked back from a payment of ₹10,000 with 18% GST and 10% TDS: the paise left over by rounding are accepted
+  assert.equal((await W.shabana.try("POST", "/fin/entries", out({ reference: "T3", amount: 10925_93, gst: 1666_67, gst_rate: 18, tds: 925_93, tds_rate: 10 }))).status, 200);
+  const help = await W.shabana.get("/fin/entry-help"); assert.ok(help.gst_rates.includes(18) && help.tds_rates.includes(10) && help.parties.includes("Cab"), JSON.stringify(help));
+  assert.equal((await W.dileep.try("GET", "/fin/entry-help")).status, 200); await balanced(w);
 });
 test("Pasted rows are all recorded or none are, and the wrong row is named", async () => {
   const bank = await balance(w, "1000"), r = await W.shabana.try("POST", "/fin/entries", { rows: [out({ reference: "A" }), out({ reference: "B", account: "6000" })] }); assert.equal(r.status, 400); assert.match(r.body.error, /^Row 2: Salaries/); assert.equal(await balance(w, "1000"), bank); assert.equal((await W.shabana.post("/fin/entries", { rows: [out({ reference: "A" }), out({ reference: "B" })] })).n, 2); assert.equal(await balance(w, "1000"), bank - 2360_00);
