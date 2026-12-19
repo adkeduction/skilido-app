@@ -4,7 +4,7 @@ import { balance, balanced, day, deal, LAKH, product, refused, win, world, type 
 let w: World, vendor = "", fin: World["who"][string], ceo: World["who"][string];
 before(async () => { w = await world("2026-09-15"); fin = w.who.shabana; ceo = w.who.dileep; vendor = (await w.who.stores.post("/r/vendor", { name: "Print House", terms_days: 20 })).id; await fin.post("/fin/ledger", { debit: "1000", credit: "3000", amount: 50 * LAKH, memo: "Opening balance", on_date: "2026-04-01" }); });
 after(async () => { setClock(null); await w.db.close(); });
-const line = (rate: number, o = {}) => ({ description: "Programme", qty: 1, rate, gst_pct: 18, ...o }), draft = (rate: number, o: any = {}) => fin.post("/fin/invoices", { bill_to: "Test School", lines: [line(rate)], ...o }), issue = async (rate: number, o: any = {}) => fin.post(`/fin/invoices/${(await draft(rate, o)).id}/approve`);
+const line = (rate: number, o = {}) => ({ description: "Programme", qty: 1, rate, gst_pct: 18, ...o }), draft = (rate: number, o: any = {}) => fin.post("/fin/invoices", { bill_to: "Test School", lines: [line(rate)], ...o }), issue = async (rate: number, o: any = {}) => ceo.post(`/fin/invoices/${(await draft(rate, o)).id}/approve`);
 const bill = (amount: number, o: any = {}, by = fin) => by.post("/fin/bills", { vendor_id: vendor, title: "Supplies", account: "6900", dept: "FIN", amount, ...o }), stageOf = (table: string, id: string) => w.db.one(`select stage, paid from ${table} where id=$1`, [id]);
 
 // ───── GST
@@ -20,11 +20,11 @@ test("An invoice needs sensible lines", async () => { for (const l of [[], [line
 test("Invoice numbers run without gaps or repeats, even when approvals fail or arrive together, and restart each April", async () => {
   day("2026-03-31"); try { assert.equal((await issue(700_00)).number, "SKL/25-26/0001"); } finally { day("2026-09-15"); }
   const before = (await fin.get("/fin/invoices")).filter((i: any) => i.number?.includes("/26-27/")).length, ids: string[] = []; for (let i = 0; i < 6; i++) ids.push((await draft(1000_00 + i)).id);
-  await assert.rejects(w.hq(async (c) => { await approveInvoice(c, ids[0]); throw new Error("power cut"); }), /power cut/); const done = await Promise.all([...ids, ids[0], ids[1]].map((id) => fin.try("POST", `/fin/invoices/${id}/approve`))); assert.equal(done.filter((r) => r.status === 200).length, 6);
+  await assert.rejects(w.hq(async (c) => { await approveInvoice(c, ids[0]); throw new Error("power cut"); }), /power cut/); const done = await Promise.all([...ids, ids[0], ids[1]].map((id) => ceo.try("POST", `/fin/invoices/${id}/approve`))); assert.equal(done.filter((r) => r.status === 200).length, 6);
   await fin.post(`/fin/invoices/${(await draft(500_00)).id}/void`, { why: "Not needed" }); await issue(700_00); const n = (await w.db.q("select number from invoice where number like '%/26-27/%' order by number")).map((r) => r.number); assert.deepEqual(n, Array.from({ length: before + 7 }, (_, i) => `SKL/26-27/${String(i + 1).padStart(4, "0")}`));
 });
 test("Approving an invoice posts the sale once, and approving it again is refused", async () => {
-  const d = await draft(2000_00), [owed, tax] = [await balance(w, "1100"), await balance(w, "2100")]; await fin.post(`/fin/invoices/${d.id}/approve`); refused(await fin.try("POST", `/fin/invoices/${d.id}/approve`)); assert.equal((await balance(w, "1100")) - owed, 2360_00); assert.equal((await balance(w, "2100")) - tax, -360_00);
+  const d = await draft(2000_00), [owed, tax] = [await balance(w, "1100"), await balance(w, "2100")]; refused(await fin.try("POST", `/fin/invoices/${d.id}/approve`), "the person who made it does not approve it"); await ceo.post(`/fin/invoices/${d.id}/approve`); refused(await ceo.try("POST", `/fin/invoices/${d.id}/approve`)); assert.equal((await balance(w, "1100")) - owed, 2360_00); assert.equal((await balance(w, "2100")) - tax, -360_00);
 });
 test("An approved invoice cannot be edited", async () => { const i = await issue(1000_00); refused(await fin.try("PATCH", `/fin/invoices/${i.id}`, { bill_to: "Other", lines: [line(1)] })); });
 test("When payment is due at once, the invoice is due on the day it is issued", async () => {
@@ -110,4 +110,26 @@ test("Every report agrees with the ledger to the paisa", async () => {
   assert.equal(pl.income.total, sum((r) => r.credit - r.debit, (r) => r.type === "income")); assert.equal(pl.expense.total, sum((r) => r.debit - r.credit, (r) => r.type === "expense")); assert.equal(pl.profit.total, pl.income.total - pl.expense.total); assert.equal(Object.values(pl.profit.by).reduce((a: number, b: any) => a + b, 0), pl.profit.total);
   assert.equal(cash.closing, net("1000")); assert.equal(cash.flow.at(-1).close, net("1000")); assert.equal(bank.ledger, net("1000")); assert.equal(owed.receivable.total, net("1100")); assert.equal(owed.payable.total, -net("2000")); for (const k of ["school", "product", "vertical"]) assert.equal(await by(k), pl.profit.total, k);
   for (const k of ["daily", "monthly", "behaves", "recurring", "accounts", "depts"]) assert.equal(total(spend[k]), pl.expense.total, k); assert.equal(bud.actual, pl.expense.total); assert.equal((await ceo.get("/command")).cash.now, net("1000"));
+});
+test("A school that keeps back TDS settles the invoice in full: the bank gets the rest and the TDS is ours to claim", async () => {
+  const i = await issue(10000_00), [bank, claim, owed] = [await balance(w, "1000"), await balance(w, "1310"), await balance(w, "1100")];
+  // ₹11,800 invoice (₹10,000 + 18% GST); the school keeps back 2% TDS on ₹10,000 and pays ₹11,600
+  refused(await fin.try("POST", `/fin/invoices/${i.id}/receive`, { amount: 11800_00, tds: 200_00, reference: "UTR-T1" }), "more than is due once TDS is counted");
+  await fin.post(`/fin/invoices/${i.id}/receive`, { amount: 11600_00, tds: 200_00, reference: "UTR-T1" });
+  assert.deepEqual([await balance(w, "1000") - bank, await balance(w, "1310") - claim, await balance(w, "1100") - owed], [11600_00, 200_00, -11800_00]);
+  assert.equal((await stageOf("invoice", i.id))!.stage, "paid"); await balanced(w);
+});
+test("A bank reference is recorded once on each side of the bank, wherever it was first used", async () => {
+  const a = await issue(1000_00), b = await issue(1000_00);
+  await fin.post(`/fin/invoices/${a.id}/receive`, { amount: 500_00, reference: "UTR-ONCE" });
+  const again = await fin.try("POST", `/fin/invoices/${b.id}/receive`, { amount: 500_00, reference: " utr-once " }); assert.equal(again.status, 400); assert.match(again.body.error, /already recorded, on invoice/);
+  const entry = await fin.try("POST", "/fin/entries", { way: "in", amount: 500_00, account: "4000", reference: "UTR-ONCE" }); assert.equal(entry.status, 400, "the same reference as money in on the cash book");
+  assert.equal((await fin.try("POST", "/fin/entries", { way: "out", amount: 500_00, account: "6900", reference: "UTR-ONCE" })).status, 200, "money out is the other side of the bank");
+});
+test("Paying a bill with TDS kept back: the supplier's balance is settled, the bank pays the rest, and the TDS is owed to the government", async () => {
+  const b = await bill(10000_00, { gst: 1800_00 }); assert.equal((await fin.post(`/fin/bills/${b.id}/approve`)).stage, "approved");
+  const [bank, gov, sup] = [await balance(w, "1000"), await balance(w, "2310"), await balance(w, "2000")];
+  await fin.post(`/fin/bills/${b.id}/pay`, { amount: 10800_00, tds: 1000_00, reference: "PAY-T1" });
+  assert.deepEqual([await balance(w, "1000") - bank, await balance(w, "2310") - gov, await balance(w, "2000") - sup], [-10800_00, -1000_00, 11800_00]);
+  assert.equal((await stageOf("bill", b.id))!.stage, "paid"); await balanced(w);
 });

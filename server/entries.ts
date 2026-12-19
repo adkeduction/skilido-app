@@ -1,6 +1,6 @@
 // Money in and out that has no invoice or bill, the cash book, and the year sheet of actual against budget.
 // The ledger stays the record: changing an entry posts the opposite of the old one and then the new one, on the day it belongs to.
-import type { Q, Row } from "./db.ts"; import { audit, nextKey, setting, type Ctx } from "./ctx.ts"; import { attach, filesOf } from "./files.ts"; import { openDay, post, reverse } from "./finance.ts"; import { seesMoney } from "./scope.ts";
+import type { Q, Row } from "./db.ts"; import { audit, nextKey, setting, type Ctx } from "./ctx.ts"; import { attach, filesOf } from "./files.ts"; import { openDay, post, reverse, usedRef } from "./finance.ts"; import { seesMoney } from "./scope.ts";
 import { addMonths, bad, denied, Fail, fyStart, inr, isDate, isId, missing, today } from "./util.ts";
 export const MODES = ["Bank transfer", "UPI", "Card", "Cheque"];
 const money = (c: Ctx) => { if (!c.sys && !seesMoney(c.me)) throw denied("This is for Finance and the CEO."); }, say = (v: any, n = 300) => String(v ?? "").trim().slice(0, n);
@@ -17,7 +17,7 @@ async function check(c: Ctx, b: Row): Promise<Row> {
   if (a.code === "3000" && (gst || tds)) throw bad("Money the owner puts in or takes out has no GST or TDS.", "gst"); if (a.code === "6000") throw bad("Salaries are paid from Payroll.", "account"); if (a.code === "5000") throw bad("Books and kits are counted when stock is sent. Use an order and its bill.", "account"); if (b.mode && !MODES.includes(b.mode)) throw bad("Choose how it was paid.", "mode");
   if (b.dept && !(await c.one("select 1 from department where code=$1", [b.dept]))) throw bad("Choose a department.", "dept"); for (const [f, t] of [["school_id", "school"], ["vertical_id", "vertical"]]) if (b[f] && !(isId(b[f]) && (await c.one(`select 1 from ${t} where id=$1`, [b[f]])))) throw bad("Choose one from the list.", f);
   const top = await setting<number>(c, "limit"); if (way === "out" && amount >= top && !c.me.ceo && !c.sys) throw denied(`Payments of ${inr(top)} or more are recorded by the CEO, or added as a bill for approval.`);
-  const reference = say(b.reference, 80); if (reference && (await c.one("select 1 from entry where reference=$1 and way=$2 and amount=$3 and voided_at is null and ($4::uuid is null or id<>$4)", [reference, way, amount, b.id || null]))) throw bad(`An entry for ${inr(amount)} with reference ${reference} is already here.`, "reference");
+  const reference = say(b.reference, 80), twice = await usedRef(c, reference, way, b.id || null); if (twice) throw bad(twice, "reference");
   return { way, on_date: on, amount, gst, gst_rate: gst ? gst_rate : null, tds, tds_rate: tds ? tds_rate : null, account: a.code, name: a.name, party: say(b.party, 160), mode: b.mode || MODES[0], reference, note: say(b.note), dept: b.dept || null, school_id: b.school_id || null, vertical_id: b.vertical_id || null };
 }
 const book = (c: Ctx, e: Row, id: string) => { const net = e.amount - e.gst, o = { dept: e.dept, school: e.school_id, vertical: e.vertical_id }, memo = [e.name, e.party, e.note].filter(Boolean).join(", ").slice(0, 300);

@@ -48,8 +48,16 @@ export async function saveInvoice(c: Ctx, b: Row, id?: string): Promise<Row> {
   for (const [i, l] of lines.entries()) await c.q("insert into invoice_line(invoice_id,pos,description,hsn,qty,rate,gst_pct,product_id,amount) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [r.id, i, l.description, l.hsn, l.qty, l.rate, l.gst_pct, l.product_id, t.amounts[i]]);
   await audit(c, was ? "changed" : "added", "invoice", r.id, `Invoice for ${r.bill_to}`, { total: r.total }); c.touched.add("invoice"); return r;
 }
+/** A bank or UPI reference names one movement of the bank, so it is recorded once on each side: money in (receipts, entries in) or money out (bill payments, entries out). */
+export async function usedRef(c: Ctx, ref: string, side: "in" | "out", not: string | null = null, doc: string | null = null): Promise<string | null> {
+  const k = String(ref || "").trim().toLowerCase(); if (!k) return null;
+  const hit = side === "in" ? await c.one("select 'invoice '||coalesce(i.number,'') what from receipt r join invoice i on i.id=r.invoice_id where lower(btrim(r.reference))=$1 and ($3::uuid is null or r.invoice_id<>$3) union all select 'entry '||key from entry where way='in' and voided_at is null and lower(btrim(reference))=$1 and ($2::uuid is null or id<>$2) limit 1", [k, not, doc])
+    : await c.one("select 'bill '||b.key what from bill_payment p join bill b on b.id=p.bill_id where lower(btrim(p.reference))=$1 and ($3::uuid is null or p.bill_id<>$3) union all select 'entry '||key from entry where way='out' and voided_at is null and lower(btrim(reference))=$1 and ($2::uuid is null or id<>$2) limit 1", [k, not, doc]);
+  return hit ? `Reference ${String(ref).trim()} is already recorded, on ${hit.what}. A bank reference is used once.` : null;
+}
+const tdsOf = (v: any, most: number) => { const t = Number(v || 0); if (!Number.isSafeInteger(t) || t < 0 || t >= most) throw bad("TDS should be less than the amount.", "tds"); return t; };
 export async function approveInvoice(c: Ctx, id: string, on = today()) {
-  money(c); const r = await c.one("select * from invoice where id=$1 for update", [id]); if (!r) throw missing(); if (r.stage !== "draft") throw bad("This invoice is already approved.");
+  money(c); const r = await c.one("select * from invoice where id=$1 for update", [id]); if (!r) throw missing(); if (r.stage !== "draft") throw bad("This invoice is already approved."); if (!c.sys && r.created_by && r.created_by === c.me.id) throw denied("Someone other than the person who made this invoice approves it.");
   const co = await setting<Company>(c, "company"), fy = fyLabel(on), n = (await c.one("insert into counter(name,n) values($1,1) on conflict(name) do update set n=counter.n+1 returning n", [`invoice:${fy}`]))!.n, number = `${co.prefix}/${fy}/${String(n).padStart(4, "0")}`;
   const due = r.due_on && r.due_on >= on ? r.due_on : addDays(on, co.terms_days ?? 15), lines = await c.q("select l.*, p.vertical_id, p.type from invoice_line l left join product p on p.id=l.product_id where invoice_id=$1", [id]);
   const u = (await c.one("update invoice set stage='approved', number=$2, issued_on=$3, due_on=$4, approved_by=$5, rev=rev+1, updated_at=hq_now() where id=$1 returning *", [id, number, on, due, c.sys ? null : c.me.id]))!;
@@ -64,11 +72,12 @@ export async function voidInvoice(c: Ctx, id: string, why: string) {
 }
 export async function receive(c: Ctx, id: string, b: Row) {
   money(c); const r = await c.one("select * from invoice where id=$1 for update", [id]); if (!r) throw missing(); if (["draft", "void", "paid"].includes(r.stage)) throw bad(r.stage === "draft" ? "Approve the invoice before recording money against it." : "Nothing is due on this invoice.");
-  const a = amt(b.amount), on = day(b.on_date || today()), ref = text(b.reference, "The bank or UPI reference", "reference"); if (a > r.total - r.paid) throw bad(`Only ${inr(r.total - r.paid)} is due on this invoice.`, "amount"); if (on < r.issued_on) throw bad("This date is before the invoice was issued.", "on_date");
-  const j = await post(c, on, `Received for ${r.number}, ${r.bill_to}`, "receipt", id, [{ account: "1000", debit: a, school: r.school_id }, { account: "1100", credit: a, school: r.school_id }]);
-  await c.q("insert into receipt(invoice_id,on_date,amount,mode,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7,$8)", [id, on, a, String(b.mode || "Bank transfer"), ref, j, c.sys ? null : c.me.id, c.sample]);
-  const paid = r.paid + a; await c.q("update invoice set paid=$2, stage=$3, rev=rev+1, updated_at=hq_now() where id=$1", [id, paid, paid === r.total ? "paid" : "part_paid"]);
-  await audit(c, "received", "invoice", id, r.number, { amount: a, reference: ref }); c.touched.add("invoice");
+  const a = amt(b.amount), on = day(b.on_date || today()), ref = text(b.reference, "The bank or UPI reference", "reference"), tds = tdsOf(b.tds, r.total); if (a + tds > r.total - r.paid) throw bad(`Only ${inr(r.total - r.paid)} is due on this invoice${tds ? ", counting the TDS" : ""}.`, "amount");
+  const twice = await usedRef(c, ref, "in", null, id); if (twice) throw bad(twice, "reference"); if (on < r.issued_on) throw bad("This date is before the invoice was issued.", "on_date");
+  const j = await post(c, on, `Received for ${r.number}, ${r.bill_to}`, "receipt", id, [{ account: "1000", debit: a, school: r.school_id }, { account: "1310", debit: tds, school: r.school_id }, { account: "1100", credit: a + tds, school: r.school_id }]);
+  await c.q("insert into receipt(invoice_id,on_date,amount,tds,mode,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [id, on, a, tds, String(b.mode || "Bank transfer"), ref, j, c.sys ? null : c.me.id, c.sample]);
+  const paid = r.paid + a + tds; await c.q("update invoice set paid=$2, stage=$3, rev=rev+1, updated_at=hq_now() where id=$1", [id, paid, paid === r.total ? "paid" : "part_paid"]);
+  await audit(c, "received", "invoice", id, r.number, { amount: a, tds, reference: ref }); c.touched.add("invoice");
   c.touched.add("school"); if (r.deal_id) { if (r.part === "advance" && paid === r.total) await tickAuto(c, r.deal_id, "money"); const d = await c.one("select owner_id from deal where id=$1", [r.deal_id]); await notify(c, d?.owner_id, `Payment received from ${r.bill_to}`, { href: `?r=school:${r.school_id}` }); }
 }
 export const goodMail = (s?: string | null) => (/^[^\s,;@]+@[^\s,;@]+\.[^\s,;@]+$/.test((s || "").trim()) ? s!.trim() : null);
@@ -103,9 +112,10 @@ export async function voidBill(c: Ctx, id: string, why: string) { money(c); cons
   if (r.stage === "approved") { const j = await c.one("select id from journal where source='bill' and source_id=$1 and reverses is null", [id]); await reverse(c, j!.id, `Void ${r.key}: ${reason}`); } await c.q("update bill set stage='void' where id=$1", [id]); await audit(c, "voided", "bill", id, r.key, { reason }); c.touched.add("bill"); }
 export async function payBill(c: Ctx, id: string, b: Row) {
   money(c); const r = await c.one("select b.*, v.name vendor from bill b join vendor v on v.id=b.vendor_id where b.id=$1 for update of b", [id]); if (!r) throw missing(); if (!["approved", "part_paid"].includes(r.stage)) throw bad("Only approved bills can be paid.");
-  const a = amt(b.amount), on = day(b.on_date || today()), ref = text(b.reference, "The payment reference", "reference"); if (a > r.total - r.paid) throw bad(`Only ${inr(r.total - r.paid)} is left to pay.`, "amount");
-  const j = await post(c, on, `Paid ${r.vendor}, ${r.key}`, "payment", id, [{ account: "2000", debit: a }, { account: "1000", credit: a }]);
-  await c.q("insert into bill_payment(bill_id,on_date,amount,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7)", [id, on, a, ref, j, c.sys ? null : c.me.id, c.sample]); await c.q("update bill set paid=paid+$2, stage=$3 where id=$1", [id, a, r.paid + a === r.total ? "paid" : "part_paid"]);
+  const a = amt(b.amount), on = day(b.on_date || today()), ref = text(b.reference, "The payment reference", "reference"), tds = tdsOf(b.tds, r.total); if (a + tds > r.total - r.paid) throw bad(`Only ${inr(r.total - r.paid)} is left to pay${tds ? ", counting the TDS" : ""}.`, "amount");
+  const twice = await usedRef(c, ref, "out", null, id); if (twice) throw bad(twice, "reference");
+  const j = await post(c, on, `Paid ${r.vendor}, ${r.key}`, "payment", id, [{ account: "2000", debit: a + tds }, { account: "1000", credit: a }, { account: "2310", credit: tds }]);
+  await c.q("insert into bill_payment(bill_id,on_date,amount,tds,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7,$8)", [id, on, a, tds, ref, j, c.sys ? null : c.me.id, c.sample]); await c.q("update bill set paid=paid+$2, stage=$3 where id=$1", [id, a + tds, r.paid + a + tds === r.total ? "paid" : "part_paid"]);
   await audit(c, "paid", "bill", id, r.key, { amount: a, reference: ref }); c.touched.add("bill");
 }
 /** Anything that isn't an invoice, bill or payroll: opening balance, funding, bank charges, tax payments. */

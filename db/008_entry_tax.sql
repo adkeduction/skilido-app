@@ -10,3 +10,9 @@ alter table entry add column if not exists tds bigint not null default 0 check (
 alter table entry add column if not exists tds_rate numeric(5,2) check (tds_rate between 0 and 100);
 alter table entry add column if not exists void_reason text;
 alter table entry add constraint entry_tds_below_amount check (tds < amount);
+-- TDS on payments against invoices and bills: the school keeps some back from what it pays us, and we keep some back from a supplier.
+alter table receipt add column if not exists tds bigint not null default 0 check (tds >= 0);
+alter table bill_payment add column if not exists tds bigint not null default 0 check (tds >= 0);
+create index if not exists receipt_reference on receipt (lower(btrim(reference)));
+create index if not exists bill_payment_reference on bill_payment (lower(btrim(reference)));
+create index if not exists entry_reference on entry (lower(btrim(reference))) where reference <> '';
