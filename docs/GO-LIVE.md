@@ -68,3 +68,11 @@ Decide to go back if sign-in fails, figures don't match, or a document doesn't o
 ## What was practised
 
 On 16 Dec 2026, on a copy of the local sample database: backup, deliberate damage, restore. All 87 tables matched row for row, an encrypted file opened, and a file that wasn't a backup was refused. A hosted database uses its provider's restore instead, and that has **not** been practised.
+
+## Release of 19 December 2026
+
+- What went live: the redesigned pop-ups (docs/POPUP-DESIGN.md), finance part 1 (TDS, GST place of supply, credit and debit notes, tax month), and the Logistics, Sales, Marketing and Operations work.
+- Database changes 008 to 013 were applied with `node hosting/release.mts apply`, after `rehearse` passed on the backup `data/backups/hosted-2026-12-19-before-release`.
+- The server that ran before is kept in `data/backups/release-before-v2-2026-12-19`. The screens before were version `22a0de49-4642-4a74-ae1d-b7798d59402b`.
+- To go back: `npx wrangler rollback --name skilido-hq` for the screens, and redeploy the kept server from that folder. The database changes only add things, so the old server still runs on them.
+- From now on, each release: `node hosting/release.mts plan`, back up, `rehearse <backup>`, then `apply`.
