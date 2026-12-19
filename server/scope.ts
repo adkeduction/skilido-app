@@ -43,6 +43,7 @@ export function hide(me: Me, k: Kind, r: Row): Row {
 export const pickSql = (me: Me, a = "r") => (me.ceo || me.depts.some((d) => ["MKT", "OPS", "LOGI", "LND"].includes(d)) ? "true" : scopeSql(me, KINDS.school, a));
 /** Whether the main button may move this record on. It repeats what the checks in flow.ts allow, so no button leads to a refusal. */
 export function mayAdvance(me: Me, k: Kind, r: Row): boolean {
+  if (k.id === "need" && r.stage === "allocated" && r.fin_state !== "cleared") return false;   // Finance clears it before it is packed
   if (me.ceo) return true; const hr = me.heads.includes("HR");
   if (k.id === "candidate") return hr; if (k.id === "need") return r.stage === "asked" ? me.heads.includes("LOGI") : me.depts.includes("LOGI"); if (k.id === "lead") return me.depts.includes("MKT") && r.stage !== "with_sales";
   if (k.id === "review") return r.person_id === me.id ? r.stage === "self_view" : hr || (me.reports.includes(r.person_id) && r.stage === "head_view");
