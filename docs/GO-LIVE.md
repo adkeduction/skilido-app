@@ -76,3 +76,9 @@ On 16 Dec 2026, on a copy of the local sample database: backup, deliberate damag
 - The server that ran before is kept in `data/backups/release-before-v2-2026-12-19`. The screens before were version `22a0de49-4642-4a74-ae1d-b7798d59402b`.
 - To go back: `npx wrangler rollback --name skilido-hq` for the screens, and redeploy the kept server from that folder. The database changes only add things, so the old server still runs on them.
 - From now on, each release: `node hosting/release.mts plan`, back up, `rehearse <backup>`, then `apply`.
+
+## Release of 19 December 2026, second
+
+- What went live: requests go to the department that decides them (docs/REQUEST-ROUTING.md), attendance corrections, cash-book entries locked to the CEO and admins once recorded, and GST/TDS rate boxes that start empty.
+- Database change 014 applied after `rehearse` passed on `data/backups/hosted-2026-12-19-before-routing`.
+- The server before is kept in `data/backups/release-before-routing-2026-12-19`. The screens before were version `040354a7-86bd-4c38-be7c-a0a2d9c3ba22`; now `dedce256-a9d8-4731-82d6-46e267721900`.
