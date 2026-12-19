@@ -1,7 +1,7 @@
 // Money in and money out, in four short steps, with the voucher worked out beside them as you type.
 // GST is chosen as yes or no and a rate, never typed as a figure; TDS the same. The server checks that the figures agree with the rates.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"; import { api, ApiError, inr, iso, refresh, toast, useBoot, useGet, type Any } from "./lib.tsx";
-import { Drawn, Field, Modal, pause, Seg, toPaise } from "./ui.tsx"; import { Files } from "./files.tsx";
+import { Drawn, Field, Modal, pause, Seg, toPaise, YesNo } from "./ui.tsx"; import { Files } from "./files.tsx";
 
 export type Basis = "before" | "with" | "paid";
 /** Whole paise in, whole paise out. `basis` says what the typed amount is: before GST, with GST, or what actually moved in the bank (after TDS). */
@@ -17,7 +17,7 @@ const memo = (): Any => { try { return JSON.parse(localStorage.getItem(KEY) || "
 const kinds = (b: Any, way: string): [string, string][] => b.accounts.filter((a: Any) => (way === "in" ? a.type === "income" || a.code === "3000" : (a.type === "expense" && !["5000", "6000"].includes(a.code)) || a.code === "1500" || a.code === "3000")).map((a: Any) => [a.code, a.code === "3000" ? (way === "in" ? "Owner put money in" : "Owner took money out") : a.code === "1500" ? "Equipment bought" : a.name]);
 
 /** Yes or no, as two buttons that read as an answer. */
-export const YesNo = ({ v, set, label }: { v: boolean; set: (v: boolean) => void; label: string }) => <div className="yn" role="radiogroup" aria-label={label}>{[[false, "No"], [true, "Yes"]].map(([k, l]) => <button key={String(k)} type="button" role="radio" aria-checked={v === k} onClick={() => set(k as boolean)}>{l as string}</button>)}</div>;
+export { YesNo };
 /** The rates this company has used, then a box for any other. */
 export function Rate({ v, set, often, label, id, bad }: { v: string; set: (v: string) => void; often: number[]; label: string; id: string; bad?: boolean }) {
   const own = !often.includes(Number(v)); return <div className="rates" role="group" aria-label={label}>{often.map((r) => <button key={r} type="button" className="rchip" aria-pressed={Number(v) === r && v !== ""} onClick={() => set(String(r))}>{r}%</button>)}
@@ -49,35 +49,30 @@ export function EntryForm({ way: first, r, close, bank }: { way: string; r?: Any
       refresh(); toast(r ? "Saved" : `${saved?.key || "Entry"} recorded: ${out ? "paid out" : "received"} ${inr(x!.bank, x!.bank % 100 !== 0)}`); wait("good"); await pause(240);
       if (again) { wait(false); count(n + 1); setV((o: Any) => ({ ...o, amount: null, party: "", reference: "", note: "", files: [] })); amountRef.current?.focus(); } else close();
     } catch (z) { err(z as ApiError); wait(false); } };
-  const step = (no: number, title: string, body: React.ReactNode, done?: boolean) => <section className={"vx-step" + (done ? " done" : "")} aria-labelledby={`${ids}s${no}`}><h3 id={`${ids}s${no}`}><span className="vx-no" aria-hidden>{no}</span>{title}</h3>{body}</section>;
-  const money = (p: number) => inr(p, p % 100 !== 0), F = (k: string, f: Any) => <Field f={f} v={v[k]} set={(n2) => set(k, n2)} bad={fieldErr(k)} />;
+  const money = (p: number) => inr(p, p % 100 !== 0), F = (k: string, f: Any) => <Field f={f} v={v[k]} set={(n2) => set(k, n2)} bad={fieldErr(k)} />, errOf = (...k: string[]) => k.map(fieldErr).find(Boolean);
+  const row = (q: string, id: string, body: React.ReactNode, hint?: React.ReactNode) => <div className="vx-row"><span className="vx-q" id={id}>{q}</span><div className="vx-a">{body}{hint}</div></div>;
+  const go = r ? "Save" : x ? `Record ${money(x.bank)} ${out ? "out" : "in"}` : "Record";
   return <Modal title={r ? `${r.key}, ${out ? "money out" : "money in"}` : bank ? `Record this ${out ? "payment" : "receipt"}` : out ? "Money out" : "Money in"} close={close} cls="vx-dlg">
     <form className="vx" onSubmit={(ev) => submit(ev)} noValidate>
       <div className="vx-steps db">
+        {bank && <p className="small soft vx-bank">From the bank statement: {bank.description}, {money(Math.abs(bank.amount))} {bank.amount > 0 ? "in" : "out"}. It is matched to this line when recorded.</p>}
         {(r?.files?.length ?? 0) > 0 && <div className="soft vx-files"><Files list={r!.files} /></div>}
-        {step(1, out ? "What was paid" : "What came in", <div className="form">
-          {bank && <p className="small soft field w">From the bank statement: {bank.description}, {inr(Math.abs(bank.amount), Math.abs(bank.amount) % 100 !== 0)} {bank.amount > 0 ? "in" : "out"}. It is matched to this line when recorded.</p>}{!r && !bank && <div className="field w"><Seg label="Money in or out" v={v.way} o={[["in", "Money in"], ["out", "Money out"]]} set={(w) => set("way", w)} /></div>}
-          {F("account", { t: "select", label: out ? "Spent on" : "For", req: true, o: opts })}
+        <div className="vx-amount"><label htmlFor={`${ids}amt`} className="vh">Amount</label><div className="money-in"><i aria-hidden>₹</i><MoneyBox id={`${ids}amt`} inputRef={amountRef} v={v.amount} set={(p) => set("amount", p)} bad={!!errOf("amount", "gst")} auto={!r} /></div>{errOf("amount", "gst") && <span className="err" role="alert">{errOf("amount", "gst")}</span>}</div>
+        <div className="vx-qs">
+          {row("GST", `${ids}g`, <><YesNo label="Is there GST?" v={v.gstOn && !owner} set={(y) => set("gstOn", y)} />{v.gstOn && !owner && <Rate id={`${ids}gr`} label="GST rate" v={v.gst_rate} set={(s2) => set("gst_rate", s2)} often={gstRates} bad={!!fieldErr("gst_rate")} />}</>, owner ? <span className="tiny faint vx-hint">Money the owner puts in or takes out has no GST.</span> : errOf("gst_rate") && <span className="err vx-hint" role="alert">{errOf("gst_rate")}</span>)}
+          {row("TDS", `${ids}t`, <><YesNo label={out ? "Did we keep back TDS?" : "Did they keep back TDS?"} v={v.tdsOn && !owner} set={(y) => set("tdsOn", y)} />{v.tdsOn && !owner && <Rate id={`${ids}tr`} label="TDS rate" v={v.tds_rate} set={(s2) => set("tds_rate", s2)} often={tdsRates} bad={!!errOf("tds_rate", "tds")} />}</>, errOf("tds_rate", "tds") ? <span className="err vx-hint" role="alert">{errOf("tds_rate", "tds")}</span> : v.tdsOn && !owner ? <span className="tiny faint vx-hint">{out ? "Kept back from them, on the amount before GST. It is owed to the government." : "Kept back by them, on the amount before GST. It is ours to claim."}</span> : null)}
+          {(v.gstOn || v.tdsOn) && !owner && row("Amount is", `${ids}b`, <Seg label="The amount typed is" v={v.basis} o={[...(v.gstOn ? [["before", "Before GST"], ["with", "With GST"]] : [["with", "The bill"]]), ...(v.tdsOn ? [["paid", out ? "What we paid" : "What we got"]] : [])] as [string, string][]} set={(s2) => set("basis", s2)} />)}
+        </div>
+        <div className="form vx-what">
+          {F("account", { t: "select", list: true, label: out ? "Spent on" : "For", req: true, o: opts })}
           <div className="field"><label htmlFor={`${ids}party`}><span className="small soft">{out ? "Paid to" : "Received from"}<span className="faint"> (optional)</span></span></label><input id={`${ids}party`} className="in" list={`${ids}parties`} autoComplete="off" value={v.party} onChange={(ev) => set("party", ev.target.value)} /><datalist id={`${ids}parties`}>{(help?.parties || []).map((p: string) => <option key={p} value={p} />)}</datalist></div>
+          {F("mode", { t: "select", label: "How", req: true, o: MODES, big: true })}
           {F("on_date", { t: "date", label: "Date", req: true })}
-        </div>, !!v.account)}
-        {step(2, "Amount and GST", <div className="form">
-          <div className="field w"><span className="small soft" id={`${ids}gq`}>Is there GST?</span><YesNo label="Is there GST?" v={v.gstOn && !owner} set={(y) => set("gstOn", y)} />{owner && <span className="tiny faint">Money the owner puts in or takes out has no GST.</span>}</div>
-          {v.gstOn && !owner && <div className="field w"><span className="small soft">GST rate</span><Rate id={`${ids}gr`} label="GST rate" v={v.gst_rate} set={(s) => set("gst_rate", s)} often={gstRates} bad={!!fieldErr("gst_rate")} />{fieldErr("gst_rate") && <span className="err" role="alert">{fieldErr("gst_rate")}</span>}</div>}
-          {(v.gstOn || v.tdsOn) && !owner && <div className="field w"><span className="small soft">The amount you have is</span><Seg label="The amount you have is" v={v.basis} o={[...(v.gstOn ? [["before", "Before GST"], ["with", "With GST"]] : [["with", "The bill"]]), ...(v.tdsOn ? [["paid", out ? "What we paid" : "What we got"]] : [])] as [string, string][]} set={(s) => set("basis", s)} /></div>}
-          <div className="field w"><label htmlFor={`${ids}amt`}><span className="small soft">Amount</span></label><div className="money-in"><i aria-hidden>₹</i><MoneyBox id={`${ids}amt`} inputRef={amountRef} v={v.amount} set={(p) => set("amount", p)} bad={!!fieldErr("amount") || fieldErr("gst") != null} auto={!r} /></div>{(fieldErr("amount") || fieldErr("gst")) && <span className="err" role="alert">{fieldErr("amount") || fieldErr("gst")}</span>}</div>
-        </div>, Number(v.amount) > 0)}
-        {step(3, "TDS", <div className="form">
-          <div className="field w"><span className="small soft">{out ? "Did we keep back TDS?" : "Did they keep back TDS?"}</span><YesNo label={out ? "Did we keep back TDS?" : "Did they keep back TDS?"} v={v.tdsOn && !owner} set={(y) => set("tdsOn", y)} /><span className="tiny faint">{out ? "TDS kept back is owed to the government." : "TDS they kept back is claimed against our tax."}</span></div>
-          {v.tdsOn && !owner && <div className="field w"><span className="small soft">TDS rate, on the amount before GST</span><Rate id={`${ids}tr`} label="TDS rate" v={v.tds_rate} set={(s) => set("tds_rate", s)} often={tdsRates} bad={!!fieldErr("tds_rate") || !!fieldErr("tds")} />{(fieldErr("tds_rate") || fieldErr("tds")) && <span className="err" role="alert">{fieldErr("tds_rate") || fieldErr("tds")}</span>}</div>}
-        </div>)}
-        {step(4, "How it moved", <div className="form">
-          {F("mode", { t: "select", label: "How", req: true, o: MODES })}
           {F("reference", { t: "text", label: "Bank or UPI reference" })}
           {F("files", { t: "files", label: r?.files?.length ? "Add another file" : "Receipt or bill", big: true })}
-          {more ? <>{F("dept", { t: "select", label: "Department", o: b.depts.map((d: Any) => [d.code, d.name]) })}{F("school_id", { t: "ref", ref: "school", label: "School" })}{F("vertical_id", { t: "ref", ref: "vertical", label: "Vertical" })}{F("note", { t: "text", label: "Note", big: true })}</>
-            : <div className="field w"><button type="button" className="btn q s vx-more" onClick={() => showMore(true)}>Add department, school or note</button></div>}
-        </div>)}
+          {more ? <>{F("dept", { t: "select", list: true, label: "Department", o: b.depts.map((d: Any) => [d.code, d.name]) })}{F("school_id", { t: "ref", ref: "school", label: "School" })}{F("vertical_id", { t: "ref", ref: "vertical", label: "Vertical" })}{F("note", { t: "text", label: "Note", big: true })}</>
+            : <div className="field w"><button type="button" className="btn q s vx-more" onClick={() => showMore(true)}>+ Department, school or note</button></div>}
+        </div>
       </div>
       <aside className={"vx-voucher" + (out ? "" : " in")} aria-live="polite" aria-label="Voucher">
         <div className="vx-head"><span>{out ? "Money out" : "Money in"}</span>{n > 0 && <span className="pill t-good">{n} added</span>}</div>
@@ -90,9 +85,9 @@ export function EntryForm({ way: first, r, close, bank }: { way: string; r?: Any
         <p className="tiny vx-note">{x ? (out ? "The bank goes down by this." : "The bank goes up by this.") + (x.tds ? ` ${money(x.tds)} ${out ? "is owed to the government" : "is ours to claim"}.` : "") : "Type the amount to see the voucher."}</p>
       </aside>
       <div className="df vx-foot">{e && !["account", "amount", "gst", "gst_rate", "tds", "tds_rate", "on_date", "mode", "reference", "dept", "school_id", "vertical_id", "note", "files"].includes(e.field || "") && <span className="err grow" role="alert">{e.message}</span>}
-        <button type="button" className="btn vx-cancel" onClick={close}>Cancel</button>
-        {!r && !bank && <button type="button" className="btn" disabled={!!busy} onClick={(ev) => submit(ev as any, true)}>Record and add another</button>}
-        <button className={`btn p do ${busy === "good" ? "good" : busy ? "busy" : ""}`} aria-busy={busy === "wait" || undefined}><span className="dl">{r ? "Save" : "Record"}</span><span className="di" aria-hidden>{busy === "good" ? <Drawn /> : busy ? <i className="spin" /> : null}</span></button></div>
+        <button type="button" className="btn q x-cancel" onClick={close}>Cancel</button><span className="grow vx-gap" />
+        {!r && !bank && <button type="button" className="btn" disabled={!!busy} onClick={(ev) => submit(ev as any, true)}><span className="long">Record and add another</span><span className="short">Record &amp; next</span></button>}
+        <button className={`btn p do vx-go ${busy === "good" ? "good" : busy ? "busy" : ""}`} aria-busy={busy === "wait" || undefined}><span className="dl num">{go}</span><span className="di" aria-hidden>{busy === "good" ? <Drawn /> : busy ? <i className="spin" /> : null}</span></button></div>
     </form>
   </Modal>;
 }
@@ -117,5 +112,5 @@ export function SettleForm({ side, title, intro, due, base, modes, close, send }
     <Field f={{ t: "date", label: "Date", req: true }} v={v.on_date} set={(x) => set("on_date", x)} bad={fe("on_date")} />
     <Field f={{ t: "text", label: "Bank or UPI reference", req: true }} v={v.reference} set={(x) => set("reference", x)} bad={fe("reference")} />
     {modes && <Field f={{ t: "select", label: "How", req: true, o: modes }} v={v.mode} set={(x) => set("mode", x)} bad={fe("mode")} />}
-  </div></div><div className="df">{e && !["amount", "tds", "tds_rate", "on_date", "reference", "mode"].includes(e.field || "") && <span className="err grow" role="alert">{e.message}</span>}<button type="button" className="btn" onClick={close}>Cancel</button><button className={`btn p do ${busy === "good" ? "good" : busy ? "busy" : ""}`} aria-busy={busy === "wait" || undefined}><span className="dl">Record payment</span><span className="di" aria-hidden>{busy === "good" ? <Drawn /> : busy ? <i className="spin" /> : null}</span></button></div></form></Modal>;
+  </div></div><div className="df">{e && !["amount", "tds", "tds_rate", "on_date", "reference", "mode"].includes(e.field || "") && <span className="err grow" role="alert">{e.message}</span>}<button type="button" className="btn q x-cancel" onClick={close}>Cancel</button><button className={`btn p do ${busy === "good" ? "good" : busy ? "busy" : ""}`} aria-busy={busy === "wait" || undefined}><span className="dl">Record payment</span><span className="di" aria-hidden>{busy === "good" ? <Drawn /> : busy ? <i className="spin" /> : null}</span></button></div></form></Modal>;
 }
