@@ -1,0 +1,11 @@
+// A full copy of the hosted HQ area, one file a table. It only reads: every query runs in a read-only transaction.
+//   node hosting/backup.mts <folder>
+import { execFileSync } from "node:child_process"; import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"; import path from "node:path";
+const out = process.argv[2], ref = "qpcdaelthbydyldpetrx"; if (!out) { console.error("Give a folder."); process.exit(1); } mkdirSync(out, { recursive: true, mode: 0o700 });
+const ask = (sql: string): any[] => { const t = execFileSync("supabase", ["db", "query", "--read-only", `--remote=${ref}`, "--output-format", "json", sql], { cwd: import.meta.dirname, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "pipe"] }), j = JSON.parse(t.slice(t.search(/[[{]/))); return Array.isArray(j) ? j : j.rows || j.data?.rows || j.result || j.data; };
+/** A busy line is tried again; a wrong answer is not. */
+const q = (sql: string): any[] => { for (let i = 0; ; i++) try { return ask(sql); } catch (e: any) { if (i >= 4) throw new Error(String(e.stderr || e.message).slice(-400)); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000 * (i + 1)); } };
+const tables = q("select tablename t from pg_tables where schemaname='hq' order by 1").map((r) => r.t), count: Record<string, number> = {}; let size = 0;
+for (const t of tables) { const n0 = path.join(out, `${t}.json`); if (existsSync(n0)) { const had = JSON.parse(readFileSync(n0, "utf8")).length; if (had === Number(q(`select count(*)::int n from hq."${t}"`)[0].n)) { count[t] = had; continue; } }
+  const n = Number(q(`select count(*)::int n from hq."${t}"`)[0].n), rows: any[] = []; let step = 300; for (let at = 0; at < n; at += step) rows.push(...q(`select to_jsonb(x) j from hq."${t}" x order by ctid offset ${at} limit ${step}`).map((r) => (typeof r.j === "string" ? JSON.parse(r.j) : r.j))); if (rows.length !== n) throw new Error(`${t}: ${rows.length} of ${n}`); count[t] = n; const s = JSON.stringify(rows); size += s.length; writeFileSync(path.join(out, `${t}.json`), s, { mode: 0o600 }); }
+writeFileSync(path.join(out, "_count.json"), JSON.stringify(count), { mode: 0o600 }); console.log(tables.length, "tables,", Object.values(count).reduce((a, b) => a + b, 0), "rows,", Math.round(size / 1e5) / 10, "MB");

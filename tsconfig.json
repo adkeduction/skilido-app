@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2023","module":"NodeNext","moduleResolution":"NodeNext","allowImportingTsExtensions":true,"noEmit":true,"strict":true,"noImplicitAny":false,"jsx":"react-jsx","lib":["ES2023","DOM","DOM.Iterable"],"skipLibCheck":true,"types":["node"],"erasableSyntaxOnly":true},"include":["server","web/src","tests"]}

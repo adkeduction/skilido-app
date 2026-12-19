@@ -1,0 +1,70 @@
+# Going live, and going back
+
+**Decided on 16 Dec 2026:** this HQ replaces the old one at hq.skilido.com, on the same Cloudflare and Supabase accounts, with sample data. The one-click demo logins stay until the CEO's office says otherwise.
+
+## How it runs there
+
+| Part | Where |
+|---|---|
+| Screens, live updates, timed jobs | Cloudflare Worker `skilido-hq` (`hosting/worker.js`) |
+| Server | Supabase function `hq` in Skilido One (`server/hosted.ts`) |
+| Records | Their own area, `hq`, in the Skilido One database. The old `bos_` tables and the other Skilido apps are not touched |
+
+- Anyone with the link can open any sample person, the CEO included, and change sample records. Never put real records in this workspace.
+- Invented pay, leave and reviews carry fictional names. Only the CEO's name is real, as on the old site.
+- The server refuses to open a database that isn't marked as sample data.
+- The workspace stops taking new records at 150 MB, so it can't fill the database it shares.
+- `data/hosted.key` opens the stored files. Keep a copy. It is never uploaded with the code.
+
+## Put it there
+
+```bash
+npm run build && node hosting/build.mjs
+```
+
+1. Make the data files: `HQ_FILE_KEY=$(cat data/hosted.key) node hosting/sample-sql.mts <folder>`, then run `1-tables.sql` and `2-rows.sql` on Skilido One, once.
+2. Set the function secret `HQ_FILE_KEY`.
+3. Deploy the function: from `hosting/`, `supabase functions deploy hq --no-verify-jwt --use-api`.
+4. Test it, then switch the address: `npx wrangler deploy -c hosting/wrangler.jsonc`.
+
+The old backend was deleted on 16 Dec 2026, on request. Its code, pages and data (80 tables, 2,575 rows) are kept in `old-site-backup-2026-12-16`; the values of its four settings are not. The old site can no longer simply be switched back on. To undo a change to the screens, use `npx wrangler rollback --name skilido-hq`.
+
+## Adding the department workspaces (007)
+
+1. `node hosting/backup.mts data/backups/<name>`: reads every table, changes nothing.
+2. `HQ_FILE_KEY=$(cat data/hosted.key) node hosting/upgrade-data.mts <backup> <out>`: practises on a local copy and writes `upgrade.sql`. `node hosting/try-upgrade.mts <backup> <out>` tests that file.
+3. Run `upgrade.sql` on Skilido One. It is one change: all of it or none of it. It stops if the records changed after the backup.
+4. Put the server online, then the screens.
+
+Done on 16 December 2026. Screens: version `22a0de49-4642-4a74-ae1d-b7798d59402b`; the one before is `4bd8f4c1-0cd2-4e67-893e-d29d023a8511`. Backup taken just before: `data/backups/hosted-2026-12-16-1816`.
+
+To go back: roll the screens back with wrangler, and deploy the server kept in `data/backups/release-before-workspaces/hosting`. The new tables can stay, but the earlier release doesn't know the new delivery steps, so deliveries waiting at "To approve", "Packed" or "Delivered" won't show properly until the new release returns or the rows are put back from the backup.
+
+## Before real records
+
+- [ ] Turn the demo logins off and start a separate, empty workspace for the real team.
+- [ ] A second sign-in step for the CEO and Finance. It is not built.
+- [ ] Sign-in limits by visitor address. Behind Cloudflare, every visitor currently counts as one address.
+- [ ] Daily database backups checked with a practice restore.
+- [ ] A test with many people at once.
+
+## Each release
+
+1. Make a database backup and note its time. Note the release that is running now.
+2. Put the release on staging first. Run the tests and the workflows.
+3. Stop the running server, then start the new one. Run only one at a time. Database changes apply by themselves at the start, each one whole or not at all.
+4. Check: `/api/health` answers `{"ok":true}`, sign in, send a chat message between two people, open a stored document, and see that the CEO's figures match those from before.
+
+## Going back
+
+| What went wrong | What to do | What is lost |
+|---|---|---|
+| The new release misbehaves, data is fine | Start the previous release again. The latest database change only adds an index, so the previous release should work with it | Nothing |
+| Data was damaged | Stop HQ. Restore the backup from step 1, then start the previous release with the same `HQ_FILE_KEY` | Anything entered after the backup |
+| The screens have a problem | Put back the previous version with `npx wrangler rollback --name skilido-hq` | Nothing in the records |
+
+Decide to go back if sign-in fails, figures don't match, or a document doesn't open, and it isn't fixed in 15 minutes.
+
+## What was practised
+
+On 16 Dec 2026, on a copy of the local sample database: backup, deliberate damage, restore. All 87 tables matched row for row, an encrypted file opened, and a file that wasn't a backup was refused. A hosted database uses its provider's restore instead, and that has **not** been practised.

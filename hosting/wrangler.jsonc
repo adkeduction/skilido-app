@@ -1,0 +1,15 @@
+// hq.skilido.com. Build first: npm run build:hosted. Then: npx wrangler deploy -c hosting/wrangler.jsonc
+// To go back to the old site: npx wrangler rollback -c hosting/wrangler.jsonc, or deploy old-site-backup. See docs/GO-LIVE.md.
+{
+  "name": "skilido-hq",
+  "main": "./worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+  "vars": { "API": "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/hq" },
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "hq.skilido.com", "custom_domain": true }],
+  "workers_dev": false
+}

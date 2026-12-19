@@ -1,0 +1,6 @@
+node_modules
+web/dist
+data
+.env
+hosting/site
+hosting/supabase/functions/hq/hq.js

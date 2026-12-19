@@ -1,0 +1,4 @@
+// Shows HQ's notifications when HQ is closed, and opens the right page when one is tapped. It stores nothing.
+addEventListener("install", () => skipWaiting()); addEventListener("activate", (e) => e.waitUntil(clients.claim()));
+addEventListener("push", (e) => { let d = {}; try { d = e.data.json(); } catch {} e.waitUntil(registration.showNotification(d.title || "Skilido HQ", { body: d.body || "", tag: d.tag, renotify: !!d.tag, icon: "/icon-192.png", badge: "/icon-192.png", data: { href: d.href || "/" } })); });
+addEventListener("notificationclick", (e) => { e.notification.close(); const to = new URL(e.notification.data.href.startsWith("?") ? "/" + e.notification.data.href : e.notification.data.href, location.origin).href; e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => { const w = all.find((x) => new URL(x.url).origin === location.origin); return w ? w.focus().then((f) => f.navigate(to)) : clients.openWindow(to); })); });
