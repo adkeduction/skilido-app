@@ -24,24 +24,25 @@ function Rate({ v, set, often, label, id, bad }: { v: string; set: (v: string) =
     <label className={"rate-in" + (own && v !== "" ? " on" : "")}><span className="vh">{often.length ? "Another rate" : label}</span><input id={id} className="in num" inputMode="decimal" placeholder={often.length ? "Other" : "Rate"} aria-invalid={bad} value={own ? v : ""} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, ""))} /><i aria-hidden>%</i></label></div>;
 }
 
-export function EntryForm({ way: first, r, close }: { way: string; r?: Any; close: () => void }) {
+export function EntryForm({ way: first, r, close, bank }: { way: string; r?: Any; close: () => void; /** A bank statement line to record and match. */ bank?: Any }) {
   const b = useBoot(), help = useGet("/fin/entry-help").data as Any | undefined, m0 = useMemo(memo, []), ids = useRef(Math.random().toString(36).slice(2)).current, amountRef = useRef<HTMLInputElement>(null);
   const start = (w: string): Any => { const k = m0[w] || {}, acc = r ? r.account : k.account || null, per = (m0.per || {})[acc] || {};
     return r ? { way: w, account: r.account, party: r.party || "", on_date: r.on_date, amount: Math.abs(r.amount), basis: "with", gstOn: r.gst > 0, gst_rate: r.gst_rate != null ? String(Number(r.gst_rate)) : r.gst > 0 ? "" : "", tdsOn: r.tds > 0, tds_rate: r.tds_rate != null ? String(Number(r.tds_rate)) : "", mode: r.mode, reference: r.reference || "", note: r.note || "", dept: r.dept, school_id: r.school_id, vertical_id: r.vertical_id, files: [] }
+      : bank ? { way: w, account: acc, party: "", on_date: bank.on_date, amount: Math.abs(bank.amount), basis: "with", gstOn: false, gst_rate: "", tdsOn: false, tds_rate: "", mode: k.mode || MODES[0], reference: bank.reference || "", note: bank.description || "", dept: k.dept || null, school_id: null, vertical_id: null, files: [] }
       : { way: w, account: acc, party: "", on_date: m0.on_date === iso() ? m0.on_date : iso(), amount: null, basis: per.basis || "with", gstOn: !!per.gstOn, gst_rate: per.gst_rate || "", tdsOn: !!per.tdsOn, tds_rate: per.tds_rate || "", mode: k.mode || MODES[0], reference: "", note: "", dept: k.dept || null, school_id: null, vertical_id: null, files: [] }; };
   const [v, setV] = useState<Any>(() => start(first)), [e, err] = useState<ApiError | null>(null), [busy, wait] = useState<false | "wait" | "good">(false), [more, showMore] = useState(!!r && !!(r.dept || r.school_id || r.vertical_id || r.note)), [n, count] = useState(0);
   // an entry saved before rates were kept has GST but no rate: keep its figures as they are until the person changes the money
   const [legacy, setLegacy] = useState(!!r && ((r.gst > 0 && r.gst_rate == null) || (r.tds > 0 && r.tds_rate == null)));
-  const set = (k: string, x: any) => { setV((o: Any) => { let nv = { ...o, [k]: x }; if (k === "account" && !r) { const per = (memo().per || {})[x]; if (per) nv = { ...nv, basis: per.basis || nv.basis, gstOn: !!per.gstOn, gst_rate: per.gst_rate || "", tdsOn: !!per.tdsOn, tds_rate: per.tds_rate || "" }; } if (k === "way" && !r) nv = { ...start(x), amount: o.amount, party: o.party, on_date: o.on_date }; if (k === "gstOn" && x && !o.gst_rate) nv.gst_rate = String((help?.gst_rates?.length ? help.gst_rates : [18])[0]); if (k === "tdsOn" && x && !o.tds_rate && help?.tds_rates?.length) nv.tds_rate = String(help.tds_rates[0]); return nv; }); if (["amount", "basis", "gstOn", "gst_rate", "tdsOn", "tds_rate"].includes(k)) setLegacy(false); if (e?.field === k || (e?.field === "gst" && k.startsWith("gst")) || (e?.field === "tds" && k.startsWith("tds"))) err(null); };
+  const set = (k: string, x: any) => { setV((o: Any) => { let nv = { ...o, [k]: x }; if (k === "account" && !r) { const per = (memo().per || {})[x]; if (per) nv = { ...nv, basis: per.basis || nv.basis, gstOn: !!per.gstOn, gst_rate: per.gst_rate || "", tdsOn: !!per.tdsOn, tds_rate: per.tds_rate || "" }; } if (k === "way" && !r) nv = { ...start(x), amount: o.amount, party: o.party, on_date: o.on_date }; if (k === "gstOn" && x && !o.gst_rate) nv.gst_rate = String((help?.gst_rates?.length ? help.gst_rates : [18])[0]); if (k === "tdsOn" && x && !o.tds_rate && help?.tds_rates?.length) nv.tds_rate = String(help.tds_rates[0]); if (bank && k === "tdsOn") nv.basis = x ? "paid" : "with"; return nv; }); if (["amount", "basis", "gstOn", "gst_rate", "tdsOn", "tds_rate"].includes(k)) setLegacy(false); if (e?.field === k || (e?.field === "gst" && k.startsWith("gst")) || (e?.field === "tds" && k.startsWith("tds"))) err(null); };
   const out = v.way === "out", owner = v.account === "3000", g = v.gstOn && !owner ? Number(v.gst_rate) : 0, t = v.tdsOn && !owner ? Number(v.tds_rate) : 0, rated = (!v.gstOn || owner || rateOk(v.gst_rate)) && (!v.tdsOn || owner || rateOk(v.tds_rate));
   const x = legacy && r ? { net: r.amount - r.gst, gst: r.gst, tds: r.tds, amount: Math.abs(r.amount), bank: Math.abs(r.amount) - r.tds } : rated ? workOut(Number(v.amount) || 0, v.tdsOn || v.basis !== "paid" ? v.basis : "with", g, t) : null;
   const gstRates: number[] = help?.gst_rates?.length ? help.gst_rates : [18], tdsRates: number[] = help?.tds_rates || [], opts = kinds(b, v.way);
   useEffect(() => { if (!v.tdsOn && v.basis === "paid") set("basis", "with"); }, [v.tdsOn]);
-  const fieldErr = (k: string) => (e?.field === k ? e.message : undefined), bank = out ? "Paid out" : "Received";
+  const fieldErr = (k: string) => (e?.field === k ? e.message : undefined), bankWord = out ? "Paid out" : "Received";
   const submit = async (ev: FormEvent, again = false) => { ev.preventDefault(); if (busy) return;
     const miss = !v.account ? ["account", out ? "Choose what it was spent on." : "Choose what the money was for."] : !(Number(v.amount) > 0) ? ["amount", "Enter the amount."] : v.gstOn && !owner && !rateOk(v.gst_rate) ? ["gst_rate", "Choose the GST rate."] : v.tdsOn && !owner && !rateOk(v.tds_rate) ? ["tds_rate", "Choose the TDS rate."] : !x ? ["amount", "These figures don't work out. Check the amount and rates."] : null;
     if (miss) return err(new ApiError(400, miss[1], miss[0]));
-    const body: Any = { way: v.way, account: v.account, party: v.party, on_date: v.on_date, mode: v.mode, reference: v.reference, note: v.note, dept: v.dept || null, school_id: v.school_id || null, vertical_id: v.vertical_id || null, files: v.files, amount: x!.amount, gst: x!.gst, tds: x!.tds, gst_rate: legacy || !g ? null : g, tds_rate: legacy || !t ? null : t };
+    const body: Any = { way: v.way, account: v.account, party: v.party, on_date: v.on_date, mode: v.mode, reference: v.reference, note: v.note, dept: v.dept || null, school_id: v.school_id || null, vertical_id: v.vertical_id || null, files: v.files, amount: x!.amount, gst: x!.gst, tds: x!.tds, ...(bank ? { bank_txn_id: bank.id } : {}), gst_rate: legacy || !g ? null : g, tds_rate: legacy || !t ? null : t };
     wait("wait"); err(null);
     try { const saved = await api(r ? "/fin/entries/" + r.id : "/fin/entries", r ? { ...body, rev: r.rev } : body, r ? "PATCH" : undefined);
       if (!r) remember({ on_date: v.on_date, [v.way]: { account: v.account, mode: v.mode, dept: v.dept }, per: { ...(memo().per || {}), [v.account]: { basis: v.basis, gstOn: v.gstOn, gst_rate: v.gst_rate, tdsOn: v.tdsOn, tds_rate: v.tds_rate } } });
@@ -50,12 +51,12 @@ export function EntryForm({ way: first, r, close }: { way: string; r?: Any; clos
     } catch (z) { err(z as ApiError); wait(false); } };
   const step = (no: number, title: string, body: React.ReactNode, done?: boolean) => <section className={"vx-step" + (done ? " done" : "")} aria-labelledby={`${ids}s${no}`}><h3 id={`${ids}s${no}`}><span className="vx-no" aria-hidden>{no}</span>{title}</h3>{body}</section>;
   const money = (p: number) => inr(p, p % 100 !== 0), F = (k: string, f: Any) => <Field f={f} v={v[k]} set={(n2) => set(k, n2)} bad={fieldErr(k)} />;
-  return <Modal title={r ? `${r.key}, ${out ? "money out" : "money in"}` : out ? "Money out" : "Money in"} close={close} cls="vx-dlg">
+  return <Modal title={r ? `${r.key}, ${out ? "money out" : "money in"}` : bank ? `Record this ${out ? "payment" : "receipt"}` : out ? "Money out" : "Money in"} close={close} cls="vx-dlg">
     <form className="vx" onSubmit={(ev) => submit(ev)} noValidate>
       <div className="vx-steps db">
         {(r?.files?.length ?? 0) > 0 && <div className="soft vx-files"><Files list={r!.files} /></div>}
         {step(1, out ? "What was paid" : "What came in", <div className="form">
-          {!r && <div className="field w"><Seg label="Money in or out" v={v.way} o={[["in", "Money in"], ["out", "Money out"]]} set={(w) => set("way", w)} /></div>}
+          {bank && <p className="small soft field w">From the bank statement: {bank.description}, {inr(Math.abs(bank.amount), Math.abs(bank.amount) % 100 !== 0)} {bank.amount > 0 ? "in" : "out"}. It is matched to this line when recorded.</p>}{!r && !bank && <div className="field w"><Seg label="Money in or out" v={v.way} o={[["in", "Money in"], ["out", "Money out"]]} set={(w) => set("way", w)} /></div>}
           {F("account", { t: "select", label: out ? "Spent on" : "For", req: true, o: opts })}
           <div className="field"><label htmlFor={`${ids}party`}><span className="small soft">{out ? "Paid to" : "Received from"}<span className="faint"> (optional)</span></span></label><input id={`${ids}party`} className="in" list={`${ids}parties`} autoComplete="off" value={v.party} onChange={(ev) => set("party", ev.target.value)} /><datalist id={`${ids}parties`}>{(help?.parties || []).map((p: string) => <option key={p} value={p} />)}</datalist></div>
           {F("on_date", { t: "date", label: "Date", req: true })}
@@ -85,12 +86,12 @@ export function EntryForm({ way: first, r, close }: { way: string; r?: Any; clos
           <dt>{v.gstOn && !owner ? "Bill total" : "Amount"}</dt><dd className="num">{x ? money(x.amount) : "–"}</dd>
           {v.tdsOn && !owner && <><dt>TDS{t ? ` ${t}%` : ""} {out ? "kept back" : "kept by them"}</dt><dd className="num">{x ? "−" + money(x.tds) : "–"}</dd></>}
         </dl>
-        <div className="vx-total"><span>{bank}</span><b className="num">{x ? money(x.bank) : "₹0"}</b></div>
+        <div className="vx-total"><span>{bankWord}</span><b className="num">{x ? money(x.bank) : "₹0"}</b></div>
         <p className="tiny vx-note">{x ? (out ? "The bank goes down by this." : "The bank goes up by this.") + (x.tds ? ` ${money(x.tds)} ${out ? "is owed to the government" : "is ours to claim"}.` : "") : "Type the amount to see the voucher."}</p>
       </aside>
       <div className="df vx-foot">{e && !["account", "amount", "gst", "gst_rate", "tds", "tds_rate", "on_date", "mode", "reference", "dept", "school_id", "vertical_id", "note", "files"].includes(e.field || "") && <span className="err grow" role="alert">{e.message}</span>}
         <button type="button" className="btn vx-cancel" onClick={close}>Cancel</button>
-        {!r && <button type="button" className="btn" disabled={!!busy} onClick={(ev) => submit(ev as any, true)}>Record and add another</button>}
+        {!r && !bank && <button type="button" className="btn" disabled={!!busy} onClick={(ev) => submit(ev as any, true)}>Record and add another</button>}
         <button className={`btn p do ${busy === "good" ? "good" : busy ? "busy" : ""}`} aria-busy={busy === "wait" || undefined}><span className="dl">{r ? "Save" : "Record"}</span><span className="di" aria-hidden>{busy === "good" ? <Drawn /> : busy ? <i className="spin" /> : null}</span></button></div>
     </form>
   </Modal>;

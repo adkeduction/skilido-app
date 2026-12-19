@@ -26,6 +26,9 @@ const COLS = ["way", "on_date", "amount", "gst", "gst_rate", "tds", "tds_rate", 
 export async function addEntry(c: Ctx, b: Row): Promise<Row> {
   money(c); const e = await check(c, b), id = (await c.one("select gen_random_uuid() id"))!.id, j = await book(c, e, id);
   const r = (await c.one(`insert into entry(id,key,journal_id,created_by,sample,${COLS.join(",")}) values($1,$2,$3,$4,$5,${COLS.map((_, i) => `$${i + 6}`).join(",")}) returning *`, [id, await nextKey(c, "M"), j, c.sys ? null : c.me.id, c.sample, ...COLS.map((x) => e[x])]))!;
+  if (b.bank_txn_id) { const t = isId(b.bank_txn_id) && (await c.one("select * from bank_txn where id=$1 for update", [b.bank_txn_id])); if (!t) throw bad("That bank line isn't here any more.", "bank_txn_id"); if (t.line_id) throw bad("That bank line is already matched.", "bank_txn_id");
+    const moved = e.way === "in" ? e.amount - e.tds : -(e.amount - e.tds); if (t.amount !== moved) throw bad(`The bank line is ${inr(Math.abs(t.amount))}, but this entry ${e.way === "in" ? "brings in" : "pays out"} ${inr(Math.abs(moved))}. Check the amount, GST and TDS.`, "amount");
+    await c.q("update bank_txn set line_id=(select id from journal_line where journal_id=$2 and account='1000' limit 1) where id=$1", [t.id, j]); c.touched.add("bank"); }
   await attach(c, b.files, "entry", id); await audit(c, "entered", "entry", id, `${r.key} ${e.name}`, { way: e.way, amount: e.amount }); return r;
 }
 /** Rows typed or pasted into the sheet. Either every row is recorded or none is, and the first wrong row is named. */

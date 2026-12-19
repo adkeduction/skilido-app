@@ -249,3 +249,15 @@ export async function approveCreditNote(c: Ctx, id: string) {
   await audit(c, "approved", "credit_note", n.id, `${number} on ${r.number}`, { total: n.total }); c.touched.add("invoice"); c.touched.add("school"); return u;
 }
 export async function dropCreditNote(c: Ctx, id: string) { money(c); const n = isId(id) && (await c.one("select * from credit_note where id=$1 for update", [id])); if (!n) throw missing(); if (n.stage !== "draft") throw bad("An approved credit note stays. Raise a debit note to charge again."); await c.q("delete from credit_note where id=$1", [id]); await audit(c, "removed", "credit_note", id, n.key, { total: n.total }); c.touched.add("invoice"); }
+
+/** One month for the accountant: GST charged split by type from the invoices and credit notes, GST on other money in, GST paid on purchases, and TDS both ways. Each figure comes from the books; the invoice list is what GSTR-1 is filed from. HQ files nothing itself. */
+export async function taxMonth(q: Q, month: string) {
+  const a = monthStart(month), z = monthEnd(month), sum = async (sql: string) => (await q.one(sql, [a, z]))!;
+  const inv = await q.q("select id, number, kind, issued_on, bill_to, gstin, state, place_of_supply, subtotal, cgst, sgst, igst, total from invoice where stage<>'draft' and stage<>'void' and issued_on between $1 and $2 order by number", [a, z]);
+  const cn = await q.q("select n.id, n.number, n.on_date, i.number invoice, i.bill_to, i.gstin, i.place_of_supply, n.subtotal, n.cgst, n.sgst, n.igst, n.total from credit_note n join invoice i on i.id=n.invoice_id where n.stage='approved' and n.on_date between $1 and $2 order by n.number", [a, z]);
+  const add = (rows: Row[], k: string) => rows.reduce((t, r) => t + Number(r[k]), 0), split = { cgst: add(inv, "cgst") - add(cn, "cgst"), sgst: add(inv, "sgst") - add(cn, "sgst"), igst: add(inv, "igst") - add(cn, "igst") };
+  const other = Number((await sum("select coalesce(sum(gst),0)::bigint v from entry where way='in' and voided_at is null and on_date between $1 and $2")).v);
+  const l = await sum("select coalesce(sum(case when account='2100' then credit-debit end),0)::bigint gst_out, coalesce(sum(case when account='1300' then debit-credit end),0)::bigint gst_in, coalesce(sum(case when account='2310' then credit-debit end),0)::bigint tds_owed, coalesce(sum(case when account='1310' then debit-credit end),0)::bigint tds_claim, coalesce(sum(case when account='2300' then credit-debit end),0)::bigint tds_salaries from journal_line l join journal j on j.id=l.journal_id where j.on_date between $1 and $2");
+  const out = split.cgst + split.sgst + split.igst + other;
+  return { month: month.slice(0, 7), output: { ...split, other, total: out }, input: Number(l.gst_in), net: out - Number(l.gst_in), books: Number(l.gst_out), tds: { owed: Number(l.tds_owed), salaries: Number(l.tds_salaries), claim: Number(l.tds_claim) }, invoices: inv, credit_notes: cn };
+}

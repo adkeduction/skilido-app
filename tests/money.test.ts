@@ -154,3 +154,10 @@ test("A credit note takes value and GST off an approved invoice once a second pe
   const dnOk = await ceo.post(`/fin/invoices/${dn.id}/approve`); assert.match(dnOk.number, /\/DN\/26-27\/\d{4}$/); assert.equal((await fin.get(`/fin/invoices/${i.id}`)).debit_notes.length, 1);
   assert.equal((await fin.try("GET", `/fin/credit-notes/${n.id}/pdf`)).status, 200); await balanced(w);
 });
+test("The month's tax summary splits GST charged by type, takes off credit notes, agrees with the books, and shows TDS both ways", async () => {
+  await ceo.post(`/fin/invoices/${(await draft(1000_00, { gstin: "29CCCCC2222C1Z5", state: "" })).id}/approve`);
+  const t = await fin.get("/fin/tax?month=2026-09-15"); assert.equal(t.output.total, t.books, "invoices, credit notes and cash book GST add up to what the books say");
+  assert.equal(t.output.cgst + t.output.sgst + t.output.igst + t.output.other, t.output.total); assert.ok(t.output.igst >= 180_00, `igst ${t.output.igst}`); assert.ok(t.invoices.some((r: any) => r.place_of_supply === "29"), "a Karnataka invoice is listed");
+  assert.ok(t.credit_notes.length >= 1 && t.tds.claim >= 200_00 && t.tds.owed >= 1000_00, JSON.stringify(t.tds)); assert.equal(t.net, t.output.total - t.input);
+  refused(await w.who.arrif.try("GET", "/fin/tax"), "Sales does not see the tax summary");
+});
