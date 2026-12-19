@@ -21,8 +21,11 @@ export async function addFile(c: Ctx, name: string, b: Buffer) {
 /** Ties files this person has just added to a record. Nobody can tie a file they didn't add, or one already in use. */
 export async function attach(c: Ctx, ids: any, kind: "request" | "paper" | "chat" | "announcement" | "entry" | "bill", ref: string, most = 5) { if (ids == null) return []; if (!Array.isArray(ids) || ids.length > most || ids.some((x) => !isId(x))) throw bad(`Add up to ${most} files.`, "files"); if (!ids.length) return []; const r = await c.q("update file set kind=$3, ref_id=$4 where id=any($1::uuid[]) and uploaded_by=$2 and kind is null returning id, name, mime, size, sha", [ids, c.me.id, kind, ref]); if (r.length !== new Set(ids).size) throw bad("One of the files is no longer there. Add it again.", "files"); return r; }
 export const filesOf = async (q: Q, kind: string, refs: string[]): Promise<Record<string, Row[]>> => { const out: Record<string, Row[]> = {}; if (refs.length) for (const f of await q.q("select id, name, mime, size, ref_id from file where kind=$1 and ref_id=any($2::uuid[]) order by at, name", [kind, refs])) (out[f.ref_id] ||= []).push({ id: f.id, name: f.name, mime: f.mime, size: f.size }); return out; };
+/** Who may open files that belong to records other modules look after (compliance evidence in operations2.ts). */
+export const fileReaders: Record<string, (q: Q, me: Me, f: Row) => Promise<boolean>> = {};
 async function may(q: Q, me: Me, f: Row) {
   if (!f.kind) return f.uploaded_by === me.id;
+  if (Object.hasOwn(fileReaders, f.kind)) return fileReaders[f.kind](q, me, f);
   if (f.kind === "request") { const r = await q.one("select requester_id, type, stage from request where id=$1", [f.ref_id]); return !!r && (me.ceo || r.requester_id === me.id || (r.type === "leave" && seesHr(me)) || (r.type === "expense" && seesMoney(me) && ["approved", "awaiting", "paid"].includes(r.stage)) || !!(await q.one("select 1 from request_step where request_id=$1 and approver_id=$2", [f.ref_id, me.id]))); }
   if (f.kind === "entry" || f.kind === "bill") return seesMoney(me);
   if (f.kind === "paper") return seesHr(me) || !!(await q.one("select 1 from paper where id=$1 and person_id=$2", [f.ref_id, me.id]));

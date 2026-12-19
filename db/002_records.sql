@@ -384,7 +384,9 @@ create table issue (
   sprint_id uuid,
   due_on date,
   detail text,
-  resolution text
+  resolution text,
+  escalated_to text,
+  escalated_on date
 );
 create index on issue(owner_id);
 create index on issue(stage, due_on);
@@ -405,7 +407,9 @@ create table opsvisit (
   school_id uuid not null,
   on_date date not null,
   findings text,
-  follow_up_on date
+  outcome text check (outcome in ('All well', 'Follow-up needed', 'Concern raised')),
+  follow_up_on date,
+  followed_up_on date
 );
 create index on opsvisit(owner_id);
 create index on opsvisit(stage, on_date);
@@ -474,6 +478,29 @@ create table risk (
 create index on risk(owner_id);
 create index on risk(stage, review_on);
 create index on risk(created_at desc);
+
+create table compliance (
+  id uuid primary key default gen_random_uuid(),
+  key text not null unique,
+  stage text not null default 'to_do' check (stage in ('to_do', 'in_progress', 'overdue', 'done')),
+  owner_id uuid references person(id),
+  created_by uuid references person(id),
+  created_at timestamptz not null default hq_now(),
+  updated_at timestamptz not null default hq_now(),
+  closed_at timestamptz,
+  rev integer not null default 1,
+  sample boolean not null default false,
+  item text not null,
+  school_id uuid,
+  requirement text,
+  due_on date not null,
+  renew_months integer check (renew_months >= 1 and renew_months <= 120),
+  evidence text,
+  prev_id uuid
+);
+create index on compliance(owner_id);
+create index on compliance(stage, due_on);
+create index on compliance(created_at desc);
 
 create table content (
   id uuid primary key default gen_random_uuid(),
@@ -989,6 +1016,10 @@ alter table feedback add foreign key (school_id) references school(id);
 create index on feedback(school_id);
 alter table risk add foreign key (school_id) references school(id);
 create index on risk(school_id);
+alter table compliance add foreign key (school_id) references school(id);
+create index on compliance(school_id);
+alter table compliance add foreign key (prev_id) references compliance(id);
+create index on compliance(prev_id);
 alter table content add foreign key (product_id) references product(id);
 create index on content(product_id);
 alter table content add foreign key (reviewer_id) references person(id);

@@ -43,6 +43,7 @@ function Shell() {
 }
 /** Where you are, on the top bar: the date on a front page, the way back on anything deeper. */
 const canSet = (b: Any) => b.me.ceo || b.money || b.hr || b.me.admin;
+Object.assign(SPECIAL, { "OPS/issue": lazy(() => import("./operations.tsx").then((m) => ({ default: m.OpsIssues }))), "OPS/compliance": lazy(() => import("./operations.tsx").then((m) => ({ default: m.OpsCompliance }))), "OPS/opsvisit": lazy(() => import("./operations.tsx").then((m) => ({ default: m.OpsVisits }))) });   // Operations
 function Work() {
   const [path] = useLocation(), b = useBoot(), go = useGo(), shown = useDeferredValue(path), read = (p: string) => { const [, , dc, tc, id] = p.split("/"), d0 = b.work.find((x: Any) => x.code === dc), groups = d0 ? groupsOf(b, d0) : [], d = d0 && { ...d0, groups, tabs: groups.flatMap((g) => g.parts) }, gone = d0 && tc && d0.tabs.some((x: Any) => x.id === tc) ? movedTo(b, dc, tc) : ""; return { d, id, gone, t: d?.tabs.find((x: Any) => x.id === tc) || d?.tabs[0] }; }, { d, t, gone } = read(path), now = read(shown), bar = useRef<HTMLDivElement>(null), way = useRef("in");
   const same = now.d && now.d.code === d?.code ? now : read(path), at = same.t ? same.t.id + "/" + (same.id || "") : "", was = useRef(at);

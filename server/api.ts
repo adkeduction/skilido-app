@@ -8,6 +8,7 @@ import { act, listen, setting, audit, type Ctx, type Me } from "./ctx.ts";
 import type { Db, Row } from "./db.ts";
 import { Fail, addDays, bad, denied, fyStart, isDate, isId, missing, monthStart, today, whole } from "./util.ts";
 import { KINDS } from "./kinds.ts";
+import { opsRoutes } from "./operations2.ts";
 import { canCreate, hide, mayHear, pickSql, scopeSql, inDept, kindsFor, seesHr, seesMoney } from "./scope.ts";
 import * as R from "./records.ts"; import * as F from "./finance.ts"; import * as W from "./flow.ts"; import * as P from "./people.ts"; import * as V from "./work.ts"; import * as E from "./entries.ts"; import * as K from "./desk.ts";
 import * as S2 from "./sales2.ts";
@@ -18,7 +19,7 @@ type Env = { Variables: { me: Me } };
 const TABS: Record<string, [string, string][]> = {   // what each workspace shows, in order; heads see all, staff see the ones marked with *
   SALES: [["overview", "Overview"], ["desk*", "My day"], ["team", "Teams"], ["deal*", "Pipeline"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"]],
   MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"]],
-  OPS: [["overview", "Overview"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"]],
+  OPS: [["overview", "Overview"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"], ["compliance*", "Compliance"]],
   LOGI: [["overview", "Overview"], ["item*", "Stock"], ["need*", "Deliveries"], ["moves*", "Stock history"], ["orders*", "Orders"], ["vendor*", "Suppliers"], ["asset*", "Assets"]],
   LND: [["overview", "Overview"], ["content*", "Content"], ["session*", "Training"], ["feedback", "Feedback"], ["need", "Material needs"]],
   TECH: [["overview", "Overview"], ["issue*", "Issues"], ["feature*", "Roadmap"], ["sprint*", "Sprints"], ["release*", "Releases"], ["system*", "Systems"], ["incident*", "Incidents"], ["subscription", "Subscriptions"], ["product*", "Products"]],
@@ -78,6 +79,7 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** Only 
   // announcements and notifications on devices
   get("/announcements", (me) => A.list(db, me)); get("/announcements/:id/who", (me, c) => A.who(db, me, p(c, "id"))); post("/announcements", (x, b) => A.announce(x, b)); post("/announcements/:id/read", (x, _, c) => A.mark(x, p(c, "id"), false)); post("/announcements/:id/confirm", (x, _, c) => A.mark(x, p(c, "id"), true)); post("/announcements/:id/withdraw", (x, _, c) => A.withdraw(x, p(c, "id"))); post("/announcements/:id/remind", (x, _, c) => A.nudge(x, p(c, "id")));
   post("/push", (x, b) => subscribe(x, b)); post("/push/off", (x, b) => unsubscribe(x, b.endpoint).then(() => undefined)); post("/push/test", async (x) => { x.sends.push({ to: [x.me.id], event: "push", data: { title: "Notifications are on", body: "This is how HQ will reach you on this device.", href: "/" } }); });
+  opsRoutes(db, get, post);   // Operations: issue escalation days, the compliance register, visit follow-ups
   // payroll
   get("/payroll", async (me) => { if (!seesHr(me) && !seesMoney(me)) throw denied(); return { rows: await db.q(`select p.*, (select count(*)::int from payslip s where s.payroll_id=p.id) people, (select coalesce(sum(net),0)::bigint from payslip s where s.payroll_id=p.id) total ${seesHr(me) ? ", (select json_agg(json_build_object('name',x.name,'salary',s.salary,'unpaid_days',s.unpaid_days,'cut',s.cut,'tax',s.tax,'net',s.net) order by x.name) from payslip s join person x on x.id=s.person_id where s.payroll_id=p.id) slips" : ""} from payroll p order by month desc limit 18`), can: { prepare: seesHr(me), approve: me.ceo, pay: seesMoney(me) } }; }); post("/payroll", (x, b) => F.draftPayroll(x, b.month)); post("/payroll/:id/:to", (x, b, c) => F.payrollStep(x, p(c, "id"), p(c, "to"), String(b.why || "")));
   // logistics

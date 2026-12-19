@@ -1,0 +1,7 @@
+/* Operations: the compliance register and visit follow-ups (web/src/operations.tsx). */
+.ops-row{gap:14px}
+.ops-open{display:flex;flex-direction:column;align-items:flex-start;min-width:0;text-align:left;padding:2px 0}
+.ops-name{display:block;max-width:100%;font-weight:520}
+.ops-due{flex:none;min-width:84px;text-align:right}
+.ops-row .files{flex:0 1 auto;min-width:0;justify-content:flex-end}
+@media (max-width:640px){.ops-row{flex-wrap:wrap}.ops-open{flex:1 1 100%}.ops-due{min-width:0;text-align:left}}
