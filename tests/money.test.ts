@@ -133,3 +133,24 @@ test("Paying a bill with TDS kept back: the supplier's balance is settled, the b
   assert.deepEqual([await balance(w, "1000") - bank, await balance(w, "2310") - gov, await balance(w, "2000") - sup], [-10800_00, -1000_00, 11800_00]);
   assert.equal((await stageOf("bill", b.id))!.stage, "paid"); await balanced(w);
 });
+test("CGST and SGST or IGST follow the place of supply by GST state code, and a GSTIN that disagrees with its state is refused", async () => {
+  await w.db.q("update setting set value=jsonb_set(value,'{gstin}','\"36AAAAA0000A1Z5\"') where key='company'");
+  const local = await draft(1000_00, { gstin: "36BBBBB1111B1Z5", state: "" }), away = await draft(1000_00, { gstin: "29CCCCC2222C1Z5", state: "" }), named = await draft(1000_00, { state: "Karnataka" }), spelled = await draft(1000_00, { state: "telangana " });
+  assert.deepEqual([local.cgst, local.igst, local.place_of_supply], [90_00, 0, "36"]); assert.deepEqual([away.cgst, away.igst, away.place_of_supply], [0, 180_00, "29"]); assert.equal(named.igst, 180_00); assert.equal(spelled.cgst, 90_00);
+  refused(await fin.try("POST", "/fin/invoices", { bill_to: "X", lines: [line(100_00)], gstin: "29CCCCC2222C1Z5", state: "Telangana" }), "GSTIN of Karnataka with the state Telangana");
+  refused(await fin.try("POST", "/fin/invoices", { bill_to: "X", lines: [line(100_00)], gstin: "not-a-gstin" }));
+  await w.db.q("update setting set value=jsonb_set(value,'{gstin}','\"\"') where key='company'");
+});
+test("A credit note takes value and GST off an approved invoice once a second person approves it; a debit note is an invoice of its own", async () => {
+  const i = await issue(10000_00), [owed, tax, sales] = [await balance(w, "1100"), await balance(w, "2100"), await balance(w, "4000")];
+  refused(await fin.try("POST", `/fin/invoices/${i.id}/credit-notes`, { amount: 1000_00 }), "a reason is needed");
+  refused(await fin.try("POST", `/fin/invoices/${i.id}/credit-notes`, { amount: 10001_00, reason: "Fewer students" }), "more than is owed");
+  const n = await fin.post(`/fin/invoices/${i.id}/credit-notes`, { amount: 1000_00, reason: "Fewer students joined" }); assert.deepEqual([n.subtotal, n.cgst + n.sgst + n.igst, n.total, n.stage], [1000_00, 180_00, 1180_00, "draft"]);
+  assert.equal(await balance(w, "1100"), owed, "a draft changes nothing"); refused(await fin.try("POST", `/fin/credit-notes/${n.id}/approve`), "the maker does not approve it");
+  const ok = await ceo.post(`/fin/credit-notes/${n.id}/approve`); assert.match(ok.number, /\/CN\/26-27\/\d{4}$/);
+  assert.deepEqual([await balance(w, "1100") - owed, await balance(w, "2100") - tax, await balance(w, "4000") - sales], [-1180_00, 180_00, 1000_00]);
+  const after = await fin.get(`/fin/invoices/${i.id}`); assert.equal(after.total - after.paid, 11800_00 - 1180_00); assert.equal(after.credited, 1180_00); assert.equal(after.credit_notes.length, 1);
+  const dn = await fin.post(`/fin/invoices/${i.id}/debit-note`, { lines: [line(500_00, { description: "Extra kits" })] }); assert.equal(dn.kind, "debit_note"); assert.equal(dn.total, 590_00);
+  const dnOk = await ceo.post(`/fin/invoices/${dn.id}/approve`); assert.match(dnOk.number, /\/DN\/26-27\/\d{4}$/); assert.equal((await fin.get(`/fin/invoices/${i.id}`)).debit_notes.length, 1);
+  assert.equal((await fin.try("GET", `/fin/credit-notes/${n.id}/pdf`)).status, 200); await balanced(w);
+});

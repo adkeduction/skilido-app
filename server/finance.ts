@@ -2,7 +2,7 @@
 import { audit, ceoId, headOf, nextKey, notify, setting, type Ctx } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
 import { seesMoney } from "./scope.ts";
-import { addDays, addMonths, bad, days, denied, Fail, fyLabel, fyStart, inr, isDate, isId, missing, monthEnd, monthName, monthStart, nice, now, span, today } from "./util.ts";
+import { cleanGstin, gstinProblem, stateCode } from "./gst.ts"; import { addDays, addMonths, bad, days, denied, Fail, fyLabel, fyStart, inr, isDate, isId, missing, monthEnd, monthName, monthStart, nice, now, span, today } from "./util.ts";
 import { freeAuto, tickAuto } from "./flow.ts";
 import { createHash } from "node:crypto"; import { attach } from "./files.ts";
 
@@ -33,15 +33,18 @@ export function taxes(lines: { qty: number; rate: number; gst_pct: number }[], s
   return { amounts, subtotal, cgst, sgst, igst, total: subtotal + cgst + sgst + igst };
 }
 const norm = (s: string) => (s || "").trim().toLowerCase();
-export async function saveInvoice(c: Ctx, b: Row, id?: string): Promise<Row> {
+/** CGST + SGST when the place of supply is our own state, IGST otherwise. The state code comes from a GSTIN first, then from the state's name. A buyer whose state isn't known is taken as local, as before. */
+export function supply(co: Company, gstin: string, state: string) { const ours = stateCode(co.gstin, co.state), theirs = stateCode(gstin, state); return { place: theirs, same: !theirs || !ours ? !state || norm(state) === norm(co.state) : theirs === ours }; }
+export async function saveInvoice(c: Ctx, b: Row, id?: string, extra: Row = {}): Promise<Row> {
   money(c); const was = id ? await c.one("select * from invoice where id=$1 for update", [id]) : null; if (id && !was) throw missing();
   if (was && was.stage !== "draft") throw bad("An approved invoice can't be edited. Void it and raise a new one."); if (was && b.rev != null && b.rev !== was.rev) throw new Fail(409, "Someone else changed this invoice a moment ago.");
   const school = b.school_id ? await c.one("select * from school where id=$1", [isId(b.school_id) ? b.school_id : null]) : null; if (b.school_id && !school) throw bad("Choose a school.", "school_id");
   const co = await setting<Company>(c, "company"), raw = Array.isArray(b.lines) && b.lines.every((l: any) => l && typeof l === "object") ? b.lines : [], lines = raw.map((l: Row) => ({ description: text(l.description, "A description on every line", "lines"), hsn: String(l.hsn || "").slice(0, 12), qty: Number(l.qty), rate: Number(l.rate), gst_pct: Number(l.gst_pct ?? 18), product_id: l.product_id || null }));
   if (!lines.length) throw bad("Add at least one line.", "lines"); for (const l of lines) if (!(l.qty > 0) || !Number.isSafeInteger(l.rate) || l.rate < 0 || !(l.gst_pct >= 0 && l.gst_pct <= 100)) throw bad("Check the quantity, rate and GST on each line.", "lines");
   const f: Row = { school_id: school?.id || null, deal_id: b.deal_id || was?.deal_id || null, bill_to: text(b.bill_to || school?.name, "Who to bill", "bill_to"), address: b.address ?? school?.address ?? "", gstin: b.gstin ?? school?.gstin ?? "", state: b.state ?? school?.state ?? "", email: b.email ?? school?.email ?? "", due_on: b.due_on ? day(b.due_on, "Due date") : null, note: String(b.note || "").slice(0, 1000) };
-  for (const x of ["address", "gstin", "state", "email"]) f[x] ||= "";
-  const t = taxes(lines, !f.state || norm(f.state) === norm(co.state)); if (!t.total) throw bad("The invoice total can't be zero.", "lines"); Object.assign(f, { subtotal: t.subtotal, cgst: t.cgst, sgst: t.sgst, igst: t.igst, total: t.total });
+  for (const x of ["address", "gstin", "state", "email"]) f[x] ||= ""; f.gstin = cleanGstin(f.gstin); const wrong = gstinProblem(f.gstin, f.state); if (wrong) throw bad(wrong, "gstin");
+  const where = supply(co, f.gstin, f.state); f.place_of_supply = where.place; if (extra.of_invoice) Object.assign(f, { kind: "debit_note", of_invoice: extra.of_invoice });
+  const t = taxes(lines, where.same); if (!t.total) throw bad("The invoice total can't be zero.", "lines"); Object.assign(f, { subtotal: t.subtotal, cgst: t.cgst, sgst: t.sgst, igst: t.igst, total: t.total });
   if (c.sys && b.part) f.part = b.part; const cols = Object.keys(f), v = cols.map((x) => f[x]); let r: Row;
   if (was) { r = (await c.one(`update invoice set ${cols.map((x, i) => `${x}=$${i + 2}`).join(",")}, created_by=$${cols.length + 2}, auto=false, rev=rev+1, updated_at=hq_now() where id=$1 returning *`, [was.id, ...v, c.sys ? null : c.me.id]))!; await c.q("delete from invoice_line where invoice_id=$1", [was.id]); }
   else r = (await c.one(`insert into invoice(${cols.join(",")},auto,created_by,sample) values(${cols.map((_, i) => `$${i + 1}`).join(",")},$${cols.length + 1},$${cols.length + 2},$${cols.length + 3}) returning *`, [...v, c.sys, c.sys ? null : c.me.id, c.sample]))!;
@@ -58,7 +61,7 @@ export async function usedRef(c: Ctx, ref: string, side: "in" | "out", not: stri
 const tdsOf = (v: any, most: number) => { const t = Number(v || 0); if (!Number.isSafeInteger(t) || t < 0 || t >= most) throw bad("TDS should be less than the amount.", "tds"); return t; };
 export async function approveInvoice(c: Ctx, id: string, on = today()) {
   money(c); const r = await c.one("select * from invoice where id=$1 for update", [id]); if (!r) throw missing(); if (r.stage !== "draft") throw bad("This invoice is already approved."); if (!c.sys && r.created_by && r.created_by === c.me.id) throw denied("Someone other than the person who made this invoice approves it.");
-  const co = await setting<Company>(c, "company"), fy = fyLabel(on), n = (await c.one("insert into counter(name,n) values($1,1) on conflict(name) do update set n=counter.n+1 returning n", [`invoice:${fy}`]))!.n, number = `${co.prefix}/${fy}/${String(n).padStart(4, "0")}`;
+  const co = await setting<Company>(c, "company"), fy = fyLabel(on), dn = r.kind === "debit_note", n = (await c.one("insert into counter(name,n) values($1,1) on conflict(name) do update set n=counter.n+1 returning n", [`${dn ? "debit" : "invoice"}:${fy}`]))!.n, number = `${co.prefix}/${dn ? "DN/" : ""}${fy}/${String(n).padStart(4, "0")}`;
   const due = r.due_on && r.due_on >= on ? r.due_on : addDays(on, co.terms_days ?? 15), lines = await c.q("select l.*, p.vertical_id, p.type from invoice_line l left join product p on p.id=l.product_id where invoice_id=$1", [id]);
   const u = (await c.one("update invoice set stage='approved', number=$2, issued_on=$3, due_on=$4, approved_by=$5, rev=rev+1, updated_at=hq_now() where id=$1 returning *", [id, number, on, due, c.sys ? null : c.me.id]))!;
   await post(c, on, `Invoice ${number}, ${r.bill_to}`, "invoice", id, [{ account: "1100", debit: r.total, school: r.school_id }, ...lines.map((l) => ({ account: l.type === "Platform" ? "4100" : l.type === "Event" ? "4200" : "4000", credit: l.amount, school: r.school_id, product: l.product_id, vertical: l.vertical_id })), { account: "2100", credit: r.cgst + r.sgst + r.igst }]);
@@ -216,3 +219,33 @@ export async function payrollStep(c: Ctx, id: string, to: string, why = "") {   
   else throw denied("That payroll step isn't available to you now."); await audit(c, to, "payroll", id, name, why ? { why } : null); c.touched.add("payroll");
 }
 export { span, now };
+
+/* ───────── debit and credit notes */
+const noteable = async (c: Ctx, id: string) => { money(c); const r = isId(id) && (await c.one("select * from invoice where id=$1 for update", [id])); if (!r) throw missing(); if (["draft", "void"].includes(r.stage)) throw bad(r.stage === "draft" ? "Approve the invoice first. A draft can simply be changed." : "This invoice is void."); return r; };
+/** More to charge on an approved invoice: a debit note is an invoice of its own, numbered SKL/DN/26-27/0001, approved, sent and paid like any other. */
+export async function debitNote(c: Ctx, id: string, b: Row) {
+  const r = await noteable(c, id); if (r.kind === "debit_note") throw bad("Raise the debit note against the original invoice.");
+  return saveInvoice(c, { school_id: r.school_id, deal_id: r.deal_id, bill_to: r.bill_to, address: r.address, gstin: r.gstin, state: r.state, email: r.email, due_on: b.due_on, note: String(b.note || `Debit note against invoice ${r.number}.`), lines: b.lines }, undefined, { of_invoice: r.id });
+}
+/** Less to charge: a credit note takes value and its GST off an approved invoice. It can't be more than is still owed; money already paid back is a refund, outside HQ. */
+export async function creditNote(c: Ctx, id: string, b: Row) {
+  const r = await noteable(c, id), reason = String(b.reason || "").trim().slice(0, 300), V = Number(b.amount); if (reason.length < 5) throw bad("Say why the invoice is being reduced.", "reason");
+  if (!Number.isSafeInteger(V) || V <= 0) throw bad("Enter the amount before GST.", "amount"); const rates = (await c.q("select distinct gst_pct::numeric g from invoice_line where invoice_id=$1", [r.id])).map((x) => Number(x.g));
+  const g = b.gst_pct != null && b.gst_pct !== "" ? Number(b.gst_pct) : rates.length === 1 ? rates[0] : NaN; if (!(g >= 0 && g <= 100) || !rates.includes(g)) throw bad(rates.length > 1 ? `Choose the GST rate: this invoice has ${rates.join("% and ")}%.` : "Use the invoice's own GST rate.", "gst_pct");
+  const t = taxes([{ qty: 1, rate: V, gst_pct: g }], r.igst === 0), drafts = Number((await c.one("select coalesce(sum(total),0)::bigint v from credit_note where invoice_id=$1 and stage='draft'", [r.id]))!.v);
+  if (t.total + drafts > r.total - r.paid) throw bad(`Only ${inr(r.total - r.paid - drafts)} is still owed${drafts ? ", counting credit notes waiting for approval" : ""}. Money already paid back is a refund.`, "amount");
+  const n = (await c.one("insert into credit_note(key,invoice_id,on_date,reason,gst_pct,subtotal,cgst,sgst,igst,total,created_by,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *", [await nextKey(c, "CN"), r.id, day(b.on_date || today()), reason, g, t.subtotal, t.cgst, t.sgst, t.igst, t.total, c.sys ? null : c.me.id, c.sample]))!;
+  await audit(c, "added", "credit_note", n.id, `Credit note for ${r.number}: ${reason}`, { total: n.total }); c.touched.add("invoice"); return n;
+}
+export async function approveCreditNote(c: Ctx, id: string) {
+  money(c); const n = isId(id) && (await c.one("select * from credit_note where id=$1 for update", [id])); if (!n) throw missing(); if (n.stage !== "draft") throw bad("This credit note is already approved.");
+  if (!c.sys && n.created_by === c.me.id) throw denied("Someone other than the person who made this credit note approves it.");
+  const r = (await c.one("select * from invoice where id=$1 for update", [n.invoice_id]))!; if (r.stage === "void") throw bad("The invoice was voided, so this credit note isn't needed. Remove it."); if (n.total > r.total - r.paid) throw bad(`Only ${inr(r.total - r.paid)} is still owed on ${r.number}.`);
+  const on = n.on_date < (r.issued_on || n.on_date) ? r.issued_on : n.on_date, co = await setting<Company>(c, "company"), fy = fyLabel(on), k = (await c.one("insert into counter(name,n) values($1,1) on conflict(name) do update set n=counter.n+1 returning n", [`credit:${fy}`]))!.n, number = `${co.prefix}/CN/${fy}/${String(k).padStart(4, "0")}`;
+  const line = await c.one("select p.type, p.vertical_id, l.product_id from invoice_line l left join product p on p.id=l.product_id where l.invoice_id=$1 order by l.amount desc limit 1", [r.id]), income = line?.type === "Platform" ? "4100" : line?.type === "Event" ? "4200" : "4000";
+  const j = await post(c, on, `Credit note ${number} on ${r.number}, ${r.bill_to}`, "credit_note", n.id, [{ account: income, debit: n.subtotal, school: r.school_id, product: line?.product_id, vertical: line?.vertical_id }, { account: "2100", debit: n.cgst + n.sgst + n.igst }, { account: "1100", credit: n.total, school: r.school_id }]);
+  const paid = r.paid + n.total; await c.q("update invoice set paid=$2, credited=credited+$3, stage=$4, rev=rev+1, updated_at=hq_now() where id=$1", [r.id, paid, n.total, paid === r.total ? "paid" : "part_paid"]);
+  const u = (await c.one("update credit_note set stage='approved', number=$2, on_date=$3, approved_by=$4, journal_id=$5 where id=$1 returning *", [n.id, number, on, c.sys ? null : c.me.id, j]))!;
+  await audit(c, "approved", "credit_note", n.id, `${number} on ${r.number}`, { total: n.total }); c.touched.add("invoice"); c.touched.add("school"); return u;
+}
+export async function dropCreditNote(c: Ctx, id: string) { money(c); const n = isId(id) && (await c.one("select * from credit_note where id=$1 for update", [id])); if (!n) throw missing(); if (n.stage !== "draft") throw bad("An approved credit note stays. Raise a debit note to charge again."); await c.q("delete from credit_note where id=$1", [id]); await audit(c, "removed", "credit_note", id, n.key, { total: n.total }); c.touched.add("invoice"); }
