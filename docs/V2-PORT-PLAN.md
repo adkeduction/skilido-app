@@ -16,7 +16,13 @@ Nothing is copied across as code. Each part is ported, tested with `npm test`, a
 
 ## Gaps found, in the order they will be built
 
-### Part 1: Finance, money in and out, and tax
+### Part 1: Finance, money in and out, and tax (done 19 Dec 2026, local only)
+Built, tested and checked on laptop and phone. Not on hq.skilido.com: it needs migrations `008_entry_tax.sql` and `009_gst_notes.sql` and the owner's yes, following GO-LIVE.md.
+- Done: items 1 to 6 below; removing an entry asks why; an unmatched bank line is recorded and matched from the stepped form.
+- Not done: more than one bank account. Account 1000 is the one bank throughout the books, so a second account touches the cash book, bank matching and every report. It needs its own step.
+- Credit notes stop at what is still owed. Money already paid back to a school is a refund, recorded outside HQ.
+
+What was planned:
 1. **Money in / money out in steps:**
    - in or out, then the amount with "Is there GST?" yes/no;
    - if yes, the rate and whether the amount includes GST (worked back automatically, not typed);
