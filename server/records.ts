@@ -3,6 +3,7 @@ import { KINDS, AREA, doneStages, stageOf, type Kind, type Field } from "./kinds
 import { scopeSql, canCreate, canEdit, manages, hide, mayAdvance, pickSql, queue, works } from "./scope.ts";
 import { audit, ceoId, headOf, names, nextKey, notify, type Ctx, type Me } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
+import { BOOKED, POST_STATUS, postDateChange } from "./marketing2.ts";
 import { bad, denied, Fail, isDate, isId, missing, monthName, today, whole } from "./util.ts";
 
 export const kindOf = (id: string): Kind => { const k = Object.hasOwn(KINDS, id) ? KINDS[id] : null; if (!k) throw missing("That kind of record doesn't exist."); return k; };
@@ -11,7 +12,8 @@ const ON_HAND = "coalesce((select sum(m.qty) from move m where m.item_id=r.id),0
 const EXTRA: Record<string, string> = {
   item: `, ${ON_HAND}::int on_hand, (${ON_HAND}-${HELD})::int free, coalesce((select round(sum(m.qty*m.unit_cost)) from move m where m.item_id=r.id),0)::bigint as value`,
   launch: ", (select count(*) filter (where s.done_at is not null)::text||' of '||count(*) from launch_step s where s.launch_id=r.id) progress, (select s.title from launch_step s where s.launch_id=r.id and s.done_at is null order by s.due_on, s.pos limit 1) next_step, (select s.due_on from launch_step s where s.launch_id=r.id and s.done_at is null order by s.due_on, s.pos limit 1) next_due",
-  campaign: ", ((select count(*)::int from lead l where l.campaign_id=r.id)+(select count(*)::int from deal d where d.campaign_id=r.id and not exists(select 1 from lead l where l.deal_id=d.id))) leads, (select count(*)::int from deal d where d.campaign_id=r.id and d.stage='won') won, coalesce((select sum(b.amount) from bill b where b.campaign_id=r.id and b.stage in ('approved','part_paid','paid')),0)::bigint spent, coalesce((select sum(d.value) from deal d where d.campaign_id=r.id and d.stage='won'),0)::bigint won_value" };
+  campaign: `, ((select count(*)::int from lead l where l.campaign_id=r.id)+(select count(*)::int from deal d where d.campaign_id=r.id and not exists(select 1 from lead l where l.deal_id=d.id))) leads, (select count(*)::int from deal d where d.campaign_id=r.id and d.stage='won') won, ${BOOKED("r.id")}::bigint spent, coalesce((select sum(d.value) from deal d where d.campaign_id=r.id and d.stage='won'),0)::bigint won_value`,
+  get post() { return `, ${POST_STATUS(today())} status`; } };
 
 function value(f: Field, v: any, c: string): any {
   if (v === "" || v === undefined || v === null) { if (f.req) throw bad(`${f.label} is needed.`, c); return null; }
@@ -106,6 +108,7 @@ export async function update(c: Ctx, kind: string, id: string, b: Row, moving = 
   if (!c.sys && k.id === "candidate" && !manages(c.me, k, was) && Object.keys(row).some((f) => f !== "interview_notes")) throw denied("Interviewers can only add interview notes.");
   if (k.id === "need" && !["asked", "needed"].includes(was.stage) && (row.qty || row.item_id || row.school_id)) throw bad("This is already allocated. Cancel it and raise a new one to change what is sent.");
   if (k.id === "deal" && was.stage === "won" && ["value", "product_id", "school_id", "students"].some((f) => f in row)) throw bad("This deal is won and has been handed over, so its terms are fixed.");
+  if (k.id === "post" && "on_date" in row) await postDateChange(c, was, row.on_date, b.reason);
   const owner = b.owner_id !== undefined ? await checkOwner(c, k, b.owner_id, was.owner_id, { ...was, ...row }) : k.routed && row.area && row.area !== was.area ? await headOf(c, AREA[row.area]) : was.owner_id;
   if (owner !== was.owner_id) row.owner_id = owner; if (!Object.keys(row).length) return was; await checkRefs(c, k, row);
   const cols = Object.keys(row), r = (await c.one(`update ${k.table} set ${cols.map((x, i) => `${x}=$${i + 3}`).join(", ")}, rev=rev+1, updated_at=hq_now() where id=$1 and rev=$2 returning *`, [id, was.rev, ...cols.map((x) => row[x])])); if (!r) throw new Fail(409, "Someone else changed this a moment ago. The latest version is showing now.");
