@@ -280,3 +280,4 @@ td .row:has(>.pill+.btn){flex-wrap:wrap;gap:2px}.cal.time .tiny{overflow:hidden;
 @media (max-width:760px){.dlg .df{position:sticky;bottom:0;background:var(--surface);z-index:2}.dlg .df .x-cancel{display:none}.dlg .df>.btn{flex:1 1 auto}.vx-amount .money-in .in{font-size:24px;height:52px}.vx-q{padding-top:0}.vx-row{grid-template-columns:minmax(0,1fr)}}
 .vx-foot .short{display:none}
 @media (max-width:760px){.vx-foot{flex-wrap:nowrap}.vx-foot .long{display:none}.vx-foot .short{display:inline}.vx-foot .vx-go{min-width:0;flex:1.6 1 0}.vx-foot>.btn{flex:1 1 0;padding:0 10px}}
+.rates .rate-in:only-child .in{width:124px}

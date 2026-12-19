@@ -22,7 +22,7 @@ test("Cash book money out that names a campaign counts once in its cost, before 
   // money in can't name a campaign, nor can a made-up one; removing the entry takes it out of the cost
   refused(await W.shabana.try("POST", "/fin/entries", { way: "in", amount: 1000_00, account: "4000", reference: "IN1", campaign_id: c.id }), "money in");
   const bad = await W.shabana.try("POST", "/fin/entries", spend({ reference: "MK2", campaign_id: "00000000-0000-4000-8000-000000000000" })); assert.deepEqual([bad.status, bad.body.field], [400, "campaign_id"]);
-  await W.shabana.post(`/fin/entries/${e.id}/remove`, { reason: "Entered against the wrong campaign" }); assert.equal((await camp(c.id)).cost, 12000_00, "now the platform's figure is the larger");
+  await W.dileep.post(`/fin/entries/${e.id}/remove`, { reason: "Entered against the wrong campaign" }); assert.equal((await camp(c.id)).cost, 12000_00, "now the platform's figure is the larger");
 });
 
 test("A post keeps each reschedule, and moving one that is due within two days or already past needs a reason", async () => {
