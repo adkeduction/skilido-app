@@ -5,6 +5,7 @@ import { filesOf, attach } from "./files.ts"; import { fromFeed } from "./time.t
 import type { Q, Row } from "./db.ts";
 import { addBill, post, saveInvoice } from "./finance.ts";
 import { addDays, addMonths, bad, days, denied, inr, isDate, isId, missing, nice, today } from "./util.ts";
+import { lostGuard } from "./sales2.ts";
 
 const asHq = <T>(c: Ctx, f: () => Promise<T>) => { const was = c.sys; c.sys = true; return f().finally(() => { c.sys = was; }); };
 /* ───────── a won deal starts the launch */
@@ -13,7 +14,7 @@ export const LAUNCH_STEPS: Step[] = [
   { dept: "OPS", title: "Welcome call and agree dates", day: 2 }, { dept: "FIN", title: "Send the advance invoice", day: 2, auto: "invoice" }, { dept: "OPS", title: "Collect classes, sections and teacher list", day: 5 },
   { dept: "FIN", title: "Receive the advance", day: 10, auto: "money" }, { dept: "TECH", title: "Create school accounts and test sign-in", day: 10 }, { dept: "LOGI", title: "Deliver books and kits", day: 18, auto: "material" },
   { dept: "LND", title: "Train the teachers", day: 22, auto: "training" }, { dept: "OPS", title: "Go-live visit", day: 28, last: true }];
-guard.deal = async (c, r, was) => { if (was!.stage === "won") throw bad("This deal is won and has been handed over. Ask Operations to stop the launch instead."); };
+guard.deal = async (c, r, was) => { if (was!.stage === "won") throw bad("This deal is won and has been handed over. Ask Operations to stop the launch instead."); await lostGuard(c, r); };
 /** A lost deal tells Marketing why; a deal opened again opens its lead again. */
 const tellLead = async (c: Ctx, d: Row) => { const l = await c.one("select * from lead where deal_id=$1", [d.id]); if (!l) return; if (d.stage === "lost") { await c.q("update lead set stage='lost', reason=$2, closed_at=hq_now(), rev=rev+1 where id=$1", [l.id, d.lost_reason]); await notify(c, l.owner_id, `Sales lost ${l.name}`, { detail: d.lost_reason || "", href: `?r=lead:${l.id}` }); } else if (l.stage === "lost") await c.q("update lead set stage='with_sales', closed_at=null, rev=rev+1 where id=$1", [l.id]); c.touched.add("lead"); };
 onStage.deal = async (c, d) => { if (d.stage !== "won") return tellLead(c, d); await asHq(c, async () => {

@@ -1,0 +1,10 @@
+/* Sales targets, stage weights and why deals are lost (web/src/sales.tsx). Colours and parts come from style.css. */
+.sl-target{gap:14px}
+.sl-line{display:flex;flex-direction:column;gap:6px}
+.sl-cell{gap:8px;justify-content:flex-start;flex-wrap:nowrap}
+.sl-meter{display:block;width:74px;flex:none}
+.sl-meter.wide{width:160px}
+.sl-team{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 2px 14px}
+.sl-notes{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sl-notes p{margin:0;line-height:1.45}
+@media (max-width:640px){.sl-meter.wide{width:100%}}
