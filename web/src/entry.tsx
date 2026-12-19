@@ -17,9 +17,9 @@ const memo = (): Any => { try { return JSON.parse(localStorage.getItem(KEY) || "
 const kinds = (b: Any, way: string): [string, string][] => b.accounts.filter((a: Any) => (way === "in" ? a.type === "income" || a.code === "3000" : (a.type === "expense" && !["5000", "6000"].includes(a.code)) || a.code === "1500" || a.code === "3000")).map((a: Any) => [a.code, a.code === "3000" ? (way === "in" ? "Owner put money in" : "Owner took money out") : a.code === "1500" ? "Equipment bought" : a.name]);
 
 /** Yes or no, as two buttons that read as an answer. */
-const YesNo = ({ v, set, label }: { v: boolean; set: (v: boolean) => void; label: string }) => <div className="yn" role="radiogroup" aria-label={label}>{[[false, "No"], [true, "Yes"]].map(([k, l]) => <button key={String(k)} type="button" role="radio" aria-checked={v === k} onClick={() => set(k as boolean)}>{l as string}</button>)}</div>;
+export const YesNo = ({ v, set, label }: { v: boolean; set: (v: boolean) => void; label: string }) => <div className="yn" role="radiogroup" aria-label={label}>{[[false, "No"], [true, "Yes"]].map(([k, l]) => <button key={String(k)} type="button" role="radio" aria-checked={v === k} onClick={() => set(k as boolean)}>{l as string}</button>)}</div>;
 /** The rates this company has used, then a box for any other. */
-function Rate({ v, set, often, label, id, bad }: { v: string; set: (v: string) => void; often: number[]; label: string; id: string; bad?: boolean }) {
+export function Rate({ v, set, often, label, id, bad }: { v: string; set: (v: string) => void; often: number[]; label: string; id: string; bad?: boolean }) {
   const own = !often.includes(Number(v)); return <div className="rates" role="group" aria-label={label}>{often.map((r) => <button key={r} type="button" className="rchip" aria-pressed={Number(v) === r && v !== ""} onClick={() => set(String(r))}>{r}%</button>)}
     <label className={"rate-in" + (own && v !== "" ? " on" : "")}><span className="vh">{often.length ? "Another rate" : label}</span><input id={id} className="in num" inputMode="decimal" placeholder={often.length ? "Other" : "Rate"} aria-invalid={bad} value={own ? v : ""} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, ""))} /><i aria-hidden>%</i></label></div>;
 }
