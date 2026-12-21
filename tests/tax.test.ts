@@ -1,5 +1,5 @@
 // The tax view. Every figure is the ledger's, each row is one ledger entry, the periods add up, and a figure opens exactly the rows that make it.
-import { after, before, test } from "node:test"; import assert from "node:assert/strict";
+import { after, before, test } from "node:test"; import { billDoc, pdf } from "./help.ts"; import assert from "node:assert/strict";
 import { balanced, call, day, LAKH, refused, world, type World } from "./help.ts"; import { setClock } from "../server/util.ts";
 let w: World, fin: World["who"][string], ceo: World["who"][string];
 const FIG = ["gst_out", "gst_in", "tds_sup", "tds_sal", "tds", "tds_recv", "cost"], view = (per: string, at: string, who = fin) => who.get(`/fin/tax-view?period=${per}&at=${at}`), sum = (rows: any[], k: string) => rows.reduce((t, r) => t + (r[k] || 0), 0);
@@ -13,7 +13,7 @@ before(async () => {
   day("2026-07-08"); await invoice(4000_00);
   day("2026-10-10"); const a = await invoice(10000_00), late = await invoice(3000_00); await invoice(2000_00, { state: "Karnataka", lines: [{ description: "Kits", qty: 1, rate: 2000_00, gst_pct: 12 }] });
   const n = await fin.post(`/fin/invoices/${a.id}/credit-notes`, { amount: 1000_00, reason: "Fewer students joined" }); await ceo.post(`/fin/credit-notes/${n.id}/approve`); await fin.post(`/fin/invoices/${a.id}/receive`, { amount: 5000_00, tds: 200_00, reference: "UTR-TAX-1" });
-  const b = await fin.post("/fin/bills", { vendor_id: vendor, title: "Printing", account: "6900", dept: "FIN", amount: 5000_00, gst: 900_00 }); await ceo.post(`/fin/bills/${b.id}/approve`); await fin.post(`/fin/bills/${b.id}/pay`, { amount: 5400_00, tds: 500_00, reference: "PAY-TAX-1" });
+  const b = await fin.post("/fin/bills", { vendor_id: vendor, title: "Printing", account: "6900", dept: "FIN", amount: 5000_00, gst: 900_00 }); await billDoc(w, fin, b.id); await ceo.post(`/fin/bills/${b.id}/approve`); await fin.post(`/fin/bills/${b.id}/pay`, { amount: 5400_00, tds: 500_00, reference: "PAY-TAX-1", proof: [await pdf(w, fin)] });
   await fin.post("/fin/entries", { way: "out", amount: 1180_00, gst: 180_00, gst_rate: 18, tds: 100_00, tds_rate: 10, account: "6500", party: "Audit and Co", reference: "UPI-TAX-1" }); await fin.post("/fin/entries", { way: "in", amount: 590_00, gst: 90_00, gst_rate: 18, account: "4200", party: "Workshop fees", reference: "UPI-TAX-2" });
   day("2026-11-12"); await fin.post(`/fin/invoices/${late.id}/void`, { why: "Raised twice" }); const twice = await invoice(700_00); await fin.post(`/fin/invoices/${twice.id}/void`, { why: "Wrong school" }); await invoice(6000_00, { state: "Karnataka" });
   await fin.post("/fin/ledger", { debit: "2100", credit: "1000", amount: 1500_00, memo: "GST paid for October, challan 123", on_date: "2026-11-12" });
