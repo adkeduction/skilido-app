@@ -82,3 +82,10 @@ On 16 Dec 2026, on a copy of the local sample database: backup, deliberate damag
 - What went live: requests go to the department that decides them (docs/REQUEST-ROUTING.md), attendance corrections, cash-book entries locked to the CEO and admins once recorded, and GST/TDS rate boxes that start empty.
 - Database change 014 applied after `rehearse` passed on `data/backups/hosted-2026-12-19-before-routing`.
 - The server before is kept in `data/backups/release-before-routing-2026-12-19`. The screens before were version `040354a7-86bd-4c38-be7c-a0a2d9c3ba22`; now `dedce256-a9d8-4731-82d6-46e267721900`.
+
+## 21 Dec 2026: document preview (Finance 360, phase 1)
+
+Screens only; no database change and the server function was not redeployed. Every Download and every attachment now opens in the shared preview first (docs/FINANCE-360.md). The page headers gained `frame-src 'self' blob:` so a PDF can be shown inside HQ.
+
+- Screens version `02610876-736f-454f-91d9-21c141577e18`; the one before is `dedce256-a9d8-4731-82d6-46e267721900` (`npx wrangler rollback --name skilido-hq` returns to it).
+- Checked live as the Finance head: an invoice's "Preview and download" shows the PDF in the preview window with Print and Download.
