@@ -1,6 +1,6 @@
 // Marketing: spend from the cash book counted once against its campaign, and posts that keep their reschedules and say whether they went out on time.
 import { after, before, beforeEach, test } from "node:test"; import assert from "node:assert/strict";
-import { day, LAKH, refused, world, type World } from "./help.ts"; import { runJobs } from "../server/jobs.ts"; import { setClock } from "../server/util.ts";
+import { billDoc, day, LAKH, refused, world, type World } from "./help.ts"; import { runJobs } from "../server/jobs.ts"; import { setClock } from "../server/util.ts";
 let w: World, W: World["who"];
 before(async () => { w = await world(); W = w.who; await W.shabana.post("/fin/ledger", { debit: "1000", credit: "3000", amount: 20 * LAKH, memo: "Opening" }); }); beforeEach(() => day("2026-09-15")); after(async () => { setClock(null); await w.db.close(); });
 const spend = (o = {}) => ({ way: "out", amount: 11800_00, gst: 1800_00, gst_rate: 18, account: "6300", party: "Ad agency", mode: "UPI", reference: "MK1", ...o });
@@ -11,7 +11,7 @@ test("Cash book money out that names a campaign counts once in its cost, before 
   const e = await W.shabana.post("/fin/entries", spend({ campaign_id: c.id })); assert.equal(e.campaign_id, c.id);
   let m = await camp(c.id); assert.deepEqual([m.booked, m.cost, m.per_lead], [10000_00, 10000_00, 5000_00], "₹11,800 with ₹1,800 GST counts as ₹10,000");
   // an approved bill for the same campaign is a different payment, so it adds; the platform's own figure is the same spend seen another way, so the larger is kept
-  const v = await W.stores.post("/r/vendor", { name: "Print shop" }), b = await W.shabana.post("/fin/bills", { vendor_id: v.id, title: "Flyers", account: "6300", amount: 5000_00, gst: 900_00, on_date: "2026-09-15", due_on: "2026-09-30", campaign_id: c.id }); await W.dileep.post(`/fin/bills/${b.id}/approve`);
+  const v = await W.stores.post("/r/vendor", { name: "Print shop" }), b = await W.shabana.post("/fin/bills", { vendor_id: v.id, title: "Flyers", account: "6300", amount: 5000_00, gst: 900_00, on_date: "2026-09-15", due_on: "2026-09-30", campaign_id: c.id }); await billDoc(w, W.shabana, b.id); await W.dileep.post(`/fin/bills/${b.id}/approve`);
   await W.mkt.post("/marketing/stats", { rows: [{ campaign_id: c.id, platform: "Instagram", month: "2026-09", reach: 900, spend: 12000_00 }] });
   m = await camp(c.id); assert.deepEqual([m.reported, m.booked, m.cost, m.per_lead], [12000_00, 15000_00, 15000_00, 7500_00], "booked 10,000 + 5,000, and not added to the platform's 12,000");
   const r = await W.vignesh.get("/marketing/results"); assert.equal(r.all.cost, 15000_00); assert.equal(r.all.per_lead, 7500_00);
