@@ -1,14 +1,14 @@
 // Which lists sit together under one tab. The server still decides what each person may open; this only arranges it.
 import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
-  SALES: [["Overview", ["overview", "team", "results"]], ["My day", ["desk"]], ["Pipeline", ["deal", "quote", "visit"]], ["Resources", ["resource"]]],
-  MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["Resources", ["resource"]]],
-  OPS: [["Overview", ["overview"]], ["Onboarding", ["launch", "need", "service", "opsvisit"]], ["Issues", ["issue", "commitment", "risk", "feedback"]], ["Compliance", ["compliance"]]],
-  LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]]],
-  LND: [["Overview", ["overview"]], ["Content", ["content", "need"]], ["Training", ["session", "feedback"]]],
-  TECH: [["Overview", ["overview"]], ["Issues", ["issue", "incident", "system"]], ["Roadmap", ["feature", "sprint", "release"]], ["Products", ["product", "subscription"]]],
-  FIN: [["Overview", ["overview"]], ["Cash book", ["entries", "bank", "ledger", "filing"]], ["Invoices", ["invoices"]], ["Money out", ["bills", "claims", "payroll", "subscription"]], ["Reports", ["sheet", "profit", "cash", "budget", "spend", "profitability"]]],
-  HR: [["Overview", ["overview"]], ["People", ["people", "paper", "review", "course"]], ["Attendance", ["attendance", "holiday"]], ["Payroll", ["payroll"]], ["Hiring", ["candidate"]]],
+  SALES: [["Overview", ["overview", "team", "results"]], ["My day", ["desk"]], ["Pipeline", ["deal", "quote", "visit"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
+  MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
+  OPS: [["Overview", ["overview"]], ["Onboarding", ["launch", "need", "service", "opsvisit"]], ["Issues", ["issue", "commitment", "risk", "feedback"]], ["Compliance", ["compliance"]], ["Work plan", ["plan"]]],
+  LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]], ["Work plan", ["plan"]]],
+  LND: [["Overview", ["overview"]], ["Content", ["content", "need"]], ["Training", ["session", "feedback"]], ["Work plan", ["plan"]]],
+  TECH: [["Overview", ["overview"]], ["Issues", ["issue", "incident", "system"]], ["Roadmap", ["feature", "sprint", "release"]], ["Products", ["product", "subscription"]], ["Work plan", ["plan"]]],
+  FIN: [["Overview", ["overview"]], ["Books", ["entries", "ledger", "sheet"]], ["Invoices", ["invoices"]], ["Money out", ["bills", "claims", "payroll", "subscription"]], ["GST and tax", ["filing"]], ["Reports", ["profit", "cash", "budget", "spend", "profitability"]], ["Work plan", ["plan"]]],
+  HR: [["Overview", ["overview"]], ["Hiring", ["opening", "candidate", "interview"]], ["People", ["people", "onboarding", "paper", "letters"]], ["Growth", ["review", "course", "concern"]], ["Time", ["attendance", "holiday"]], ["Payroll", ["payroll"]], ["Work plan", ["plan"]]],
 };
 const CALL: Any = { "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "OPS/launch": "Launches" };
 /** The same list can belong to two departments. Someone who sees both finds it once, here. */
