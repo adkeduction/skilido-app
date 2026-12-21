@@ -101,3 +101,7 @@ Two releases the same day.
 - Back out: `npx wrangler rollback --name skilido-hq` for the screens and redeploy the saved function. The two database changes can stay; the older code ignores the extra file kinds.
 - New rules now in force: a bill is approved only with its document attached, and a bill payment is recorded only with its proof. Bills already in the sample data have no documents, so each needs one added before it can be approved.
 - Checked live as the Finance head: Finance home queue, the invoice side panel with its PDF, the tax page for December, the bills list, a bill page, claims, and the subscriptions route. 293 tests pass.
+
+### Later on 21 Dec 2026: proof on claim payments
+
+Paying back a claim now needs a proof file, the same as a bill payment. The file is kept with the claim, so the person paid can open it. No database change. Back out with `npx wrangler rollback --name skilido-hq` and the saved function in `data/backups/release-before-fin360-2026-12-21`.
