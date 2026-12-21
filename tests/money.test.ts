@@ -1,11 +1,11 @@
 // Invoices, bills, payroll, bank and reports. Every figure is checked against the ledger.
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
-import { balance, balanced, day, deal, LAKH, product, refused, win, world, type World } from "./help.ts"; import { approveInvoice, taxes } from "../server/finance.ts"; import { setClock, today } from "../server/util.ts";
+import { balance, balanced, day, deal, LAKH, pdf, product, refused, win, world, type World } from "./help.ts"; import { approveInvoice, taxes } from "../server/finance.ts"; import { setClock, today } from "../server/util.ts";
 let w: World, vendor = "", fin: World["who"][string], ceo: World["who"][string];
 before(async () => { w = await world("2026-09-15"); fin = w.who.shabana; ceo = w.who.dileep; vendor = (await w.who.stores.post("/r/vendor", { name: "Print House", terms_days: 20 })).id; await fin.post("/fin/ledger", { debit: "1000", credit: "3000", amount: 50 * LAKH, memo: "Opening balance", on_date: "2026-04-01" }); });
 after(async () => { setClock(null); await w.db.close(); });
 const line = (rate: number, o = {}) => ({ description: "Programme", qty: 1, rate, gst_pct: 18, ...o }), draft = (rate: number, o: any = {}) => fin.post("/fin/invoices", { bill_to: "Test School", lines: [line(rate)], ...o }), issue = async (rate: number, o: any = {}) => ceo.post(`/fin/invoices/${(await draft(rate, o)).id}/approve`);
-const bill = (amount: number, o: any = {}, by = fin) => by.post("/fin/bills", { vendor_id: vendor, title: "Supplies", account: "6900", dept: "FIN", amount, ...o }), stageOf = (table: string, id: string) => w.db.one(`select stage, paid from ${table} where id=$1`, [id]);
+const bill = async (amount: number, o: any = {}, by = fin) => by.post("/fin/bills", { vendor_id: vendor, title: "Supplies", account: "6900", dept: "FIN", amount, confirm_dupe: true, files: [await pdf(w, by)], ...o }), stageOf = (table: string, id: string) => w.db.one(`select stage, paid from ${table} where id=$1`, [id]);
 
 // ───── GST
 test("GST splits into two equal halves inside the state and is one amount outside it, and the parts always add up", () => {
@@ -51,10 +51,10 @@ test("A large bill the CEO added needs a second person, and that person can appr
   const b = await bill(2 * LAKH, {}, ceo); refused(await ceo.try("POST", `/fin/bills/${b.id}/approve`)); await fin.try("POST", `/fin/bills/${b.id}/approve`); await ceo.try("POST", `/fin/bills/${b.id}/approve`); assert.equal((await stageOf("bill", b.id))!.stage, "approved");
 });
 test("A bill can't be paid before approval, beyond what is left, or twice", async () => {
-  const b = await bill(1000_00, { gst: 180_00 }), pay = (amount: number, reference: string) => fin.try("POST", `/fin/bills/${b.id}/pay`, { amount, reference }); refused(await pay(1, "a")); await fin.post(`/fin/bills/${b.id}/approve`); refused(await pay(1180_01, "a")); assert.equal((await pay(1180_00, "a")).status, 200); refused(await pay(1180_00, "a")); refused(await fin.try("POST", `/fin/bills/${b.id}/void`, { why: "x" }));
+  const b = await bill(1000_00, { gst: 180_00 }), pay = async (amount: number, reference: string) => fin.try("POST", `/fin/bills/${b.id}/pay`, { amount, reference, proof: [await pdf(w, fin)] }); refused(await pay(1, "a")); await fin.post(`/fin/bills/${b.id}/approve`); refused(await pay(1180_01, "a")); assert.equal((await pay(1180_00, "a")).status, 200); refused(await pay(1180_00, "a")); refused(await fin.try("POST", `/fin/bills/${b.id}/void`, { why: "x" }));
 });
 test("Sending the same part payment of a bill twice records it once", async () => {
-  const b = await bill(1000_00); await fin.post(`/fin/bills/${b.id}/approve`); for (let i = 0; i < 2; i++) await fin.try("POST", `/fin/bills/${b.id}/pay`, { amount: 400_00, reference: "NEFT-77" }); assert.equal((await stageOf("bill", b.id))!.paid, 400_00);
+  const b = await bill(1000_00); await fin.post(`/fin/bills/${b.id}/approve`); for (let i = 0; i < 2; i++) await fin.try("POST", `/fin/bills/${b.id}/pay`, { amount: 400_00, reference: "NEFT-77", proof: [await pdf(w, fin)] }); assert.equal((await stageOf("bill", b.id))!.paid, 400_00);
 });
 test("The same supplier bill number can't be entered twice unless the first was voided", async () => { const b = await bill(100_00, { vendor_ref: "INV-1" }); refused(await fin.try("POST", "/fin/bills", { vendor_id: vendor, title: "Again", account: "6900", amount: 100_00, vendor_ref: "INV-1" })); await fin.post(`/fin/bills/${b.id}/void`, { why: "Wrong amount" }); await bill(100_00, { vendor_ref: "INV-1" }); });
 test("Money can't leave the bank above the limit through a direct ledger entry without the CEO", async () => { const before = await balance(w, "1000"); await fin.try("POST", "/fin/ledger", { debit: "6900", credit: "1000", amount: 5 * LAKH, memo: "Misc" }); assert.equal(await balance(w, "1000"), before); });
@@ -129,7 +129,7 @@ test("A bank reference is recorded once on each side of the bank, wherever it wa
 test("Paying a bill with TDS kept back: the supplier's balance is settled, the bank pays the rest, and the TDS is owed to the government", async () => {
   const b = await bill(10000_00, { gst: 1800_00 }); assert.equal((await fin.post(`/fin/bills/${b.id}/approve`)).stage, "approved");
   const [bank, gov, sup] = [await balance(w, "1000"), await balance(w, "2310"), await balance(w, "2000")];
-  await fin.post(`/fin/bills/${b.id}/pay`, { amount: 10800_00, tds: 1000_00, reference: "PAY-T1" });
+  await fin.post(`/fin/bills/${b.id}/pay`, { amount: 10800_00, tds: 1000_00, reference: "PAY-T1", proof: [await pdf(w, fin)] });
   assert.deepEqual([await balance(w, "1000") - bank, await balance(w, "2310") - gov, await balance(w, "2000") - sup], [-10800_00, -1000_00, 11800_00]);
   assert.equal((await stageOf("bill", b.id))!.stage, "paid"); await balanced(w);
 });

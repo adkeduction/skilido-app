@@ -34,6 +34,10 @@ export async function world(on = "2026-09-15", staff = STAFF): Promise<World> {
   const ceo = who.dileep.id;
   return { db, app, who, hq: async (f) => act(db, (await loadMe(db, ceo))!, f, { sys: true }), id: async (sql, p = []) => (await db.one(sql, p))?.id };
 }
+/** A small PDF this person has just added: a supplier's bill, or the proof of a payment. */
+export const pdf = async (w: World, by: Person, name = "bill.pdf") => { const r = await w.app.request(`/api/files?name=${name}`, { method: "POST", headers: { "x-hq": "1", cookie: by.cookie }, body: "%PDF-1.4\n%%EOF" }); assert.equal(r.status, 200); return ((await r.json()) as any).id as string; };
+/** Attaches the supplier's document to a bill that has none, as Finance does before approving. */
+export const billDoc = async (w: World, by: Person, id: string) => by.post(`/fin/bills/${id}/files`, { files: [await pdf(w, by)] });
 export const product = (w: World, name = "LEAP") => w.id("select id from product where name=$1", [name]);
 /** A school and an open deal, added by a salesperson through the API. */
 export async function deal(w: World, by: string, name: string, o: Row = {}) {

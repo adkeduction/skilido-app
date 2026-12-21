@@ -1,12 +1,12 @@
 // Each of these was once possible. They came from a security review on 16 Dec 2026.
 import { after, before, test } from "node:test"; import assert from "node:assert/strict"; import { randomUUID } from "node:crypto";
-import { call, LAKH, refused, world, type World } from "./help.ts"; import { checkUrl } from "../server/db.ts"; import { makeInvite } from "../server/people.ts"; import { setClock } from "../server/util.ts"; import { syncNow } from "../server/salarybox.ts"; import { runJobs } from "../server/jobs.ts";
+import { billDoc, call, LAKH, refused, world, type World } from "./help.ts"; import { checkUrl } from "../server/db.ts"; import { makeInvite } from "../server/people.ts"; import { setClock } from "../server/util.ts"; import { syncNow } from "../server/salarybox.ts"; import { runJobs } from "../server/jobs.ts";
 let w: World, W: World["who"]; before(async () => { w = await world(); W = w.who; }); after(async () => { setClock(null); await w.db.close(); });
 const PASS = "a long enough passphrase", upload = async (who: string, name: string) => { const r = await w.app.request(`/api/files?name=${name}`, { method: "POST", headers: { "x-hq": "1", cookie: W[who].cookie }, body: "%PDF-1.4\n%%EOF" }); assert.equal(r.status, 200); return ((await r.json()) as any).id as string; };
 
 test("Finance can't raise the amount on the CEO's bill and approve it alone", async () => {
   const v = (await W.stores.post("/r/vendor", { name: "Paper Co", terms_days: 20 })).id; await W.dileep.post("/fin/bills", { vendor_id: v, title: "Small thing", account: "6900", dept: "FIN", amount: 10_00 });
-  const id = await w.id("select id from bill where title='Small thing'"); await W.shabana.patch(`/fin/bills/${id}`, { amount: 50 * LAKH, gst: 0 });
+  const id = await w.id("select id from bill where title='Small thing'"); await W.shabana.patch(`/fin/bills/${id}`, { amount: 50 * LAKH, gst: 0 }); await billDoc(w, W.shabana, id);
   await W.shabana.try("POST", `/fin/bills/${id}/approve`); const b = (await w.db.one("select stage, total from bill where id=$1", [id]))!; assert.equal(b.total, 50 * LAKH); assert.equal(b.stage, "waiting", "the CEO decides"); refused(await W.shabana.try("POST", `/fin/bills/${id}/pay`, { amount: 50 * LAKH, reference: "X1" }));
 });
 test("Nobody can hang a file on someone else's message", async () => {
