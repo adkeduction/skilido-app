@@ -89,3 +89,15 @@ Screens only; no database change and the server function was not redeployed. Eve
 
 - Screens version `02610876-736f-454f-91d9-21c141577e18`; the one before is `dedce256-a9d8-4731-82d6-46e267721900` (`npx wrangler rollback --name skilido-hq` returns to it).
 - Checked live as the Finance head: an invoice's "Preview and download" shows the PDF in the preview window with Print and Download.
+
+## 21 Dec 2026: Finance 360, phases 2 to 5
+
+Two releases the same day.
+
+1. Transaction side panel and Finance home (no database change). Screens `a7e2fe8b-e777-457b-ad99-12130c9cbf9d`. Also fixed the side panel header and footer spacing that the preview release had broken.
+2. Money out (bill page, bills, claims, subscriptions) and Tax. Database changes `015_money_out.sql` and `016_tax.sql`: each only adds one allowed kind of file (`payment`, `filing`) and changes no record. Screens `dff79207-8716-4cce-9e27-b6b4423a4e38`.
+
+- Backup before the database change: `data/backups/hosted-2026-12-21-before-moneyout` (24,733 rows in 96 tables). Rehearsed on it: every table kept its rows, the books balance. The server as it ran before: `data/backups/release-before-fin360-2026-12-21`.
+- Back out: `npx wrangler rollback --name skilido-hq` for the screens and redeploy the saved function. The two database changes can stay; the older code ignores the extra file kinds.
+- New rules now in force: a bill is approved only with its document attached, and a bill payment is recorded only with its proof. Bills already in the sample data have no documents, so each needs one added before it can be approved.
+- Checked live as the Finance head: Finance home queue, the invoice side panel with its PDF, the tax page for December, the bills list, a bill page, claims, and the subscriptions route. 293 tests pass.
