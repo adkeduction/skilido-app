@@ -1,4 +1,5 @@
 // A small spreadsheet: type, move with the arrow keys, or paste straight from Excel. It only collects rows; the server checks and records them.
+import { preview } from "./preview.tsx";
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react"; import { X } from "lucide-react"; import type { Any } from "./lib.tsx"; import { toPaise } from "./ui.tsx";
 export type SCol = { k: string; h: string; t: "text" | "date" | "money" | "int" | "select"; w?: number; o?: [string, string][]; ph?: string };
 const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], two = (n: any) => String(n).padStart(2, "0");
@@ -19,4 +20,4 @@ export function Grid({ cols, rows, set, blank, bad, label, fixed }: { cols: SCol
 /** "Row 3: …" from the server, pointed at the cell it is about. */
 export const where = (e: any, kept: number[]) => { const [i, f] = String(e?.field || "").split("."); return e?.field && /^\d+$/.test(i) ? { row: kept[Number(i)] ?? Number(i), field: f || "" } : null; };
 /** A file Excel opens. A cell that starts like a formula is written as plain text, so it can never run. */
-export function csv(name: string, head: string[], rows: any[][]) { const q = (v: any) => { const t = v == null ? "" : String(v); return `"${(typeof v !== "number" && /^[=+\-@\t]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; }, a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" })); a.download = `${name}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+export function csv(name: string, head: string[], rows: any[][]) { const q = (v: any) => { const t = v == null ? "" : String(v); return `"${(typeof v !== "number" && /^[=+\-@\t]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; }; preview({ name: `${name}.csv`, sub: `${rows.length.toLocaleString("en-IN")} ${rows.length === 1 ? "row" : "rows"}. Opens in Excel or Google Sheets.`, table: { head, rows, file: () => new Blob(["\ufeff" + [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }) } }); }

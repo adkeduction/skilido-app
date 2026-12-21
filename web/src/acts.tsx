@@ -1,4 +1,5 @@
 // Short forms used in more than one place: log a call, send and confirm a delivery, share a document.
+import { preview } from "./preview.tsx";
 import { useState } from "react"; import { api, iso, plus, refresh, toast, useBoot, useGet, type Any, ApiError } from "./lib.tsx"; import { Drawn, Field, FormModal, Menu, Modal, pause, Seg } from "./ui.tsx";
 const DAYS: [string, number][] = [["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In 2 weeks", 14]];
 /** One form after a call or a visit. It keeps the note, moves the deal and sets the next follow-up. */
@@ -15,5 +16,5 @@ export const SendNeed = ({ r, close }: { r: Any; close: () => void }) => <FormMo
 /** Nothing is sent by HQ here: the phone or WhatsApp opens with the message, and the person chooses who gets it. */
 export function Share({ pdf, name, text, phone }: { pdf: string; name: string; text: string; phone?: string }) {
   const can = typeof navigator.canShare === "function" && navigator.canShare({ files: [new File([""], "a.pdf", { type: "application/pdf" })] }), tel = (phone || "").replace(/\D/g, ""), file = async () => { try { const r = await fetch(pdf, { headers: { "x-hq": "1" } }); if (!r.ok) throw new Error("The PDF couldn't be made. Try again."); await navigator.share({ files: [new File([await r.blob()], name, { type: "application/pdf" })], text }); } catch (e: any) { if (e.name !== "AbortError") toast(e.message, true); } };
-  return <Menu label="Share" items={[...(can ? [{ label: "Send the PDF", go: file }] : []), { label: "WhatsApp message", go: () => { open(`https://wa.me/${tel.length === 10 ? "91" + tel : tel}?text=${encodeURIComponent(text)}`, "_blank", "noopener"); } }, { label: "Copy message", go: () => { navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Couldn't copy it.", true)); } }, { label: "Download PDF", go: () => { location.href = pdf + "?save=1"; } }]} />;
+  return <Menu label="Share" items={[...(can ? [{ label: "Send the PDF", go: file }] : []), { label: "WhatsApp message", go: () => { open(`https://wa.me/${tel.length === 10 ? "91" + tel : tel}?text=${encodeURIComponent(text)}`, "_blank", "noopener"); } }, { label: "Copy message", go: () => { navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Couldn't copy it.", true)); } }, { label: "Preview and download", go: () => preview({ name, src: pdf }) }]} />;
 }
