@@ -3,3 +3,4 @@
 .hh-pct{display:grid;grid-template-columns:90px 38px;align-items:center;gap:8px;text-align:right}
 .hh-res{display:grid;gap:16px}.hh-big{margin-bottom:12px}.hh-big b{font-size:24px;letter-spacing:-.02em}.hh-note{padding:8px 4px 0}
 @media (max-width:600px){.hh-pct{grid-template-columns:38px}.hh-pct>:first-child{display:none}}
+.hh .sect>header{min-height:34px}.hh .half{align-items:start}.hh .half>div{min-width:0}

@@ -8,6 +8,13 @@ export function preview(d: Doc | null) { cur = d; tell(); }
 export const PanelDocs = createContext<((d: Doc) => void) | null>(null);
 export const useOpenDoc = () => useContext(PanelDocs) || preview;
 export const fileDoc = (f: Record<string, any>): Doc => ({ name: f.name, src: `/api/files/${f.id}`, save: `/api/files/${f.id}?save=1` });
+/** A report on the letterhead: profit, cash, expenses or trial, for the period on screen. */
+const REPORT: Record<string, string> = { profit: "Profit and loss", cash: "Cash flow", expenses: "Expense report", trial: "Trial balance" };
+export function printReport(what: string, period = "") { const u = `/api/doc/report/${what}/pdf${period}`; preview({ name: `${REPORT[what]}.pdf`, src: u, save: `${u}${period ? "&" : "?"}save=1`, sub: "From the entries in HQ" }); }
+/** The rows on screen as a printed list. Without `some`, every row is printed. */
+const LIST: Record<string, string> = { people: "Employee list", candidates: "Candidate list", invoices: "Invoice list", bills: "Supplier bill list" };
+export function printList(what: string, rows: Record<string, any>[], some = true) { const u = `/api/doc/list/${what}/pdf`, q = some ? `?ids=${rows.slice(0, 600).map((r) => r.id.slice(0, 13)).join(",")}` : ""; preview({ name: `${LIST[what]}.pdf`, src: u + q, save: `${u}${q}${q ? "&" : "?"}save=1`, sub: some && rows.length > 600 ? "The first 600 rows" : `${rows.length.toLocaleString("en-IN")} ${rows.length === 1 ? "row" : "rows"}` }); }
+export const PrintBtn = ({ go, label = "Print" }: { go: () => void; label?: string }) => <button type="button" className="btn" onClick={go}><Printer />{label}</button>;
 type Got = { url: string; mime: string; blob: Blob; pages: number } | { error: string } | null;
 /** HQ's own PDFs say how many pages they have. For a file somebody added, the pages are counted in the file; nought means it cannot be told, and nothing is shown. */
 const countPages = async (b: Blob) => { try { return (new TextDecoder("latin1").decode(await b.arrayBuffer()).match(/\/Type\s*\/Page(?![A-Za-z])/g) || []).length; } catch { return 0; } };
