@@ -1,0 +1,35 @@
+/* Books, the GST page and the Finance home charts. Class names start with bk-. */
+.bk-strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--surface);border-radius:14px;box-shadow:var(--card);margin-bottom:16px;overflow:hidden}
+.bk-strip>*{display:grid;gap:2px;align-content:start;min-width:0;padding:12px 18px 13px;text-align:left;border-left:1px solid var(--line)}.bk-strip>:first-child{border-left:0}
+.bk-strip>button{cursor:pointer;transition:background .12s}.bk-strip>button:hover{background:#f6f8fc}.bk-strip>button:focus-visible{outline-offset:-2px;border-radius:0}
+.bk-strip>button[aria-pressed=true]{background:var(--accent-soft)}.bk-strip>button[aria-pressed=true] b,.bk-strip>button[aria-pressed=true] .bk-l{color:var(--accent-ink)}
+.bk-l{font-size:12.5px;color:var(--ink2);font-weight:540}.bk-strip b{font-size:20px;font-weight:640;letter-spacing:-.02em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-s{font-size:12.5px;color:var(--ink3);line-height:1.35;font-variant-numeric:tabular-nums}
+.bk-strip .bad b{color:var(--bad)}.bk-strip .warn b{color:var(--warn)}.bk-strip .ok b{color:var(--ok)}
+.bk-top{margin-bottom:14px}.bk-nw{white-space:nowrap}.bk-two{display:grid;gap:1px;min-width:0}.bk-note{margin:12px 2px 0;max-width:86ch}.bk-under{margin:10px 2px 0;gap:10px;align-items:center}
+.bk-state{gap:8px;min-width:0}.bk-state>.trunc{max-width:220px}
+/* reconcile: the statement on the left, the books on the right */
+.bk-rec{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 20px;align-items:start}
+.bk-line+.bk-line{border-top:1px solid var(--line2)}.bk-head{display:flex;align-items:center;gap:12px;min-height:48px;padding:7px 16px;width:100%;text-align:left;min-width:0;font-size:14px}.bk-head b{flex:none;font-weight:600}
+.bk-free+.bk-free{border-top:1px solid var(--line)}button.bk-free{cursor:pointer;transition:background .12s}button.bk-free:hover{background:var(--fill)}button.bk-free:focus-visible{outline-offset:-2px}
+.bk-sug{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 16px;margin:0 8px 6px 28px;border-radius:10px;background:var(--fill);font-size:13.5px;min-width:0}.bk-sug.sure{background:var(--accent-soft)}.bk-sug.none{background:none;box-shadow:inset 0 0 0 1px var(--line);}
+.bk-more{margin:0 8px 8px 44px}
+/* entries: one row a line; the lines of one entry sit together */
+.bk-led td{height:42px}.bk-led .bk-next td{border-top:0}.bk-led tr.bk-next td,.bk-led tr.bk-first td{border-bottom:0}.bk-led tr.bk-first td{border-top:1px solid var(--line)}.bk-led tbody tr:first-child td{border-top:0}
+.bk-led .bk-bf td{border-top:1px solid var(--line);color:var(--ink2)}.bk-led tfoot td{border-top:1px solid var(--line2);font-weight:600;height:44px}.bk-led tr.on td{background:var(--accent-soft)}
+/* GST and tax */
+.bk-split{margin-bottom:16px}.bk-split td{height:44px}.bk-split td button{font:inherit;font-variant-numeric:tabular-nums;border-radius:6px;padding:3px 6px;margin:-3px -6px;cursor:pointer}.bk-split td button:hover{background:var(--fill);text-decoration:underline}.bk-split td button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.bk-dues{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border-radius:14px;box-shadow:var(--card);overflow:hidden}.bk-due{display:grid;gap:7px;align-content:start;padding:12px 16px;border-left:1px solid var(--line);min-width:0;font-size:13px}.bk-due:first-child{border-left:0}
+.bk-dh{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;flex-wrap:wrap;font-size:14px}.bk-df{display:grid;gap:6px;justify-items:start;min-width:0}.bk-dn{text-align:left;line-height:1.4;border-radius:6px;cursor:pointer}.bk-dn:hover .num{text-decoration:underline}.bk-df .btn{margin-left:-13px}
+.bk-show{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:12px;padding:5px 6px 5px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);font-size:13.5px}.bk-show .btn{margin-left:auto;color:var(--accent-ink);background:none}
+.bk-warn{display:flex;gap:8px;align-items:baseline;margin-bottom:14px;padding:9px 14px;border-radius:11px;font-size:13px;line-height:1.5;background:var(--warn-soft);color:var(--warn)}.bk-warn.bad{background:var(--bad-soft);color:var(--bad)}.bk-warn .dotc{flex:none}
+.bk-gst td{height:44px}.bk-gst tfoot td{border-top:1px solid var(--line2);font-weight:600}.bk-gst .bk-ns{color:var(--ink3);font-size:12px;margin-left:6px}.bk-docs{display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle}.bk-docs .filechip{max-width:150px;height:26px;font-size:12.5px}
+.bk-ph{display:none}.bk-stale{opacity:.6;transition:opacity .15s}
+/* Finance home */
+.bk-bud{display:grid;gap:12px}.bk-bud button{display:grid;gap:5px;text-align:left;width:100%;border-radius:8px;cursor:pointer}.bk-bud button:hover .bk-bn{text-decoration:underline}.bk-bt{display:flex;align-items:baseline;gap:10px;font-size:14px}.bk-bt .num{font-size:13px}
+.bk-up .item{width:100%;text-align:left;gap:12px}.bk-age{display:grid;gap:14px}.bk-age h3{display:flex;align-items:baseline;gap:10px;font-size:13px;font-weight:560;color:var(--ink2);margin:0 0 8px}.bk-age h3 b{font-size:17px;color:var(--ink);font-weight:640}.bk-age h3 .bad{font-size:12.5px;font-weight:540}
+@media (max-width:1180px){.bk-dues{grid-template-columns:repeat(2,minmax(0,1fr))}.bk-due:nth-child(odd){border-left:0}.bk-due:nth-child(n+3){border-top:1px solid var(--line)}}
+@media (max-width:1000px){.bk-rec{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.bk-strip{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.bk-strip>*{padding:10px 14px;border-left:0}.bk-strip>:nth-child(even){border-left:1px solid var(--line)}.bk-strip>:nth-child(n+3){border-top:1px solid var(--line)}.bk-strip>:last-child:nth-child(odd){grid-column:1/-1}.bk-strip b{font-size:18px}
+  .bk-sug{margin-left:12px;flex-wrap:wrap}.bk-head{padding:8px 12px;gap:8px}.bk-ph{display:grid;gap:2px;justify-items:start;font-size:12.5px;margin-top:2px}.bk-state{flex-wrap:wrap}.bk-df .btn{margin-left:0}.bk-gst td,.bk-led td{height:auto;padding-top:8px;padding-bottom:8px}}
+@media (max-width:560px){.bk-dues{grid-template-columns:minmax(0,1fr)}.bk-due{border-left:0;border-top:1px solid var(--line)}.bk-due:first-child{border-top:0}}
+@media (prefers-reduced-motion:reduce){.bk-strip>button,.bk-stale,button.bk-free{transition:none}}
