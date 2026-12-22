@@ -1,7 +1,7 @@
 // Letters (Human Resources): HR writes a letter from a template, the CEO approves it, HR issues it. Issuing gives the reference number and freezes the PDF.
 // The words on the paper while writing are the template's own, with the blanks still open marked. Every rule about who may do what is the server's; this page only shows the buttons it allows.
 import { useRef, useState, type ReactNode } from "react"; import { FileText, Plus, TriangleAlert } from "lucide-react";
-import { api, day, refresh, toast, useGet, when, type Any } from "./lib.tsx"; import { Do, FormModal, Load, Modal, Pill, Seg, Table, useParam } from "./ui.tsx"; import { DocView, preview, type Doc } from "./preview.tsx";
+import { api, day, refresh, toast, useGet, when, type Any } from "./lib.tsx"; import { Do, FormModal, Load, Modal, Pill, Seg, Table, useParam } from "./ui.tsx"; import { DocView, preview, useOpenDoc, type Doc } from "./preview.tsx";
 import "./letters.css";
 const TONE: Any = { draft: "", review: "warn", approved: "accent", issued: "ok", superseded: "" }, RE = /\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/g, title = (k: string, labels: Any) => labels[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_/g, " "), isDay = (v: any) => /^\d{4}-\d\d-\d\d$/.test(String(v || ""));
 const shown = (v: any) => (isDay(v) ? day(v, true) : String(v ?? "").trim()), post = (p: string, b: Any = {}, method?: string) => api("/letters" + p, b, method).then((r) => { refresh(); return r; });
@@ -94,3 +94,5 @@ function Template({ t, d, close, other }: { t: Any; d: Any; close: () => void; o
       {!locked && <Do cls={t.state === "draft" && d.can.approve ? "btn" : "btn p"} off={!dirty || !type || odd.length > 0} run={() => save().then(() => { toast(t.state === "approved" ? "Saved as a new version, to approve" : "Saved"); close(); }).catch(say)}>Save</Do>}{t.state === "draft" && d.can.approve && <Do cls="btn yes" off={odd.length > 0} run={async () => { try { const id = dirty ? (await save()).id : t.id; await post(`/templates/${id}/approve`); toast("Approved. New letters use this wording."); close(); } catch (e) { say(e); } }}>Approve wording</Do>}</Foot>
     {drop && <FormModal title="Remove this draft?" intro="Only this draft goes. The approved version and every issued letter stay as they are." bad go="Remove" fields={{}} close={() => setDrop(false)} send={async () => { await post(`/templates/${t.id}/drop`); toast("Removed"); close(); }} />}</Modal>;
 }
+/** Payslips as documents: the person's own once each is paid, and everyone's for HR and the CEO. */
+export function Payslips({ person, empty }: { person: string; empty?: ReactNode }) { const q = useGet("/doc/payslips/", person), open = useOpenDoc(); return <Load q={q} n={1}>{(d) => (d.docs.length ? <div className="lt-slips">{d.docs.map((x: Doc & { label: string }) => <button type="button" className="btn s" key={x.src} onClick={() => open(x)}><FileText />{x.label}</button>)}</div> : <>{empty}</>)}</Load>; }
