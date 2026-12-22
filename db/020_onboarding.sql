@@ -3,6 +3,8 @@
 alter table paper drop constraint if exists paper_type_check;
 alter table paper add constraint paper_type_check check (type in ('Offer letter','Appointment letter','Agreement','ID proof','Certificate','CV','Bank details','Declaration','Policy','Employment history','Other'));
 create table if not exists onboarding (id uuid primary key default gen_random_uuid(), person_id uuid not null unique references person(id), candidate_id uuid, experienced boolean not null default false, started_on date not null, started_by uuid references person(id), created_at timestamptz not null default hq_now(), sample boolean not null default false);
+-- The day it was first finished. A document that expires later is a renewal and does not put the person back among the new joiners.
+alter table onboarding add column if not exists completed_on date;
 create table if not exists onboard_item (id uuid primary key default gen_random_uuid(), onboarding_id uuid not null references onboarding(id) on delete cascade, person_id uuid not null references person(id), code text not null, name text not null, required boolean not null default true, applies text not null default 'all' check (applies in ('all','experienced')), type text not null, pos int not null default 0,
   paper_id uuid references paper(id) on delete set null, na boolean not null default false, na_reason text, na_by uuid references person(id), requested_on date not null, due_on date not null, checking_by uuid references person(id), checking_rev int, unique (onboarding_id, code));
 create index if not exists onboard_item_person on onboard_item(person_id); create index if not exists onboard_item_paper on onboard_item(paper_id);

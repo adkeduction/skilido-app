@@ -1,6 +1,6 @@
 // The person panel: everything HQ holds on one person, opened over any page by p=<personId> (and ps=<section>). The server decides what each reader may see; a section that comes back empty is simply not offered.
 // Every figure says what it was counted from. Where there is too little to count, the panel says so instead of drawing a chart, and nothing is rolled up into a single score.
-import { AnimatePresence } from "framer-motion"; import { useLocation } from "wouter"; import { X } from "lucide-react";
+import { AnimatePresence } from "motion/react"; import { useLocation } from "wouter"; import { X } from "lucide-react";
 import { api, day, inr, month, refresh, s, toast, useGet, when, type Any } from "./lib.tsx"; import { Ava, Pill, STATE, useParam } from "./ui.tsx"; import { PanelWait, Shell } from "./record.tsx"; import { Files } from "./files.tsx"; import { Chart, Meter, Spark } from "./viz.tsx"; import { Checklist } from "./onboard.tsx"; import "./onboard.css";
 
 const DOC: Any = { to_sign: ["warn", "Needs signing"], to_verify: ["accent", "Being checked"], signed: ["ok", "Signed"], verified: ["ok", "Verified"], rejected: ["bad", "Sent back"], expired: ["bad", "Expired"] }, CLAIM: Any = { waiting: ["warn", "Waiting"], approved: ["accent", "Approved"], awaiting: ["accent", "To be paid"], paid: ["ok", "Paid"], done: ["ok", "Received"], rejected: ["bad", "Rejected"], withdrawn: ["", "Withdrawn"] };
