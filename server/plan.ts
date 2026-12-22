@@ -216,13 +216,13 @@ type Seen = { on?: string; to?: string; repeat?: string; why?: string };
 /** One day as people write it: 7/9/2026, 7 Sep, Sep 7, 7th, Mon 7 Sep, an Excel day number. Without a year or month, the plan's own month is used and said. */
 function oneDay(raw: string, month: string): Seen | null {
   const y = month.slice(0, 4), t = raw.trim().replace(/\s+/g, " ").replace(/(\d)(st|nd|rd|th)\b/gi, "$1").replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*[,.\s]+/i, "").replace(/[,.\s]+(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i, ""), ok = (yy: any, mo: any, d: any) => { const s = `${yy}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; return isDate(s) ? s : null; }; let m, d: string | null;
+  if (/^(month[ -]?end|end of (the )?month|eom|last day( of (the )?month)?)$/i.test(raw.trim())) return { on: monthEnd(month + "-01") };
   if (!t) return null; if ((d = readDate(t))) return { on: d };
   if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/.exec(t)) && (d = ok(m[3].length === 2 ? "20" + m[3] : m[3], m[1], m[2]))) return { on: d, why: `"${raw.trim()}" is not a day/month/year date, so it was read as month/day/year` };
   if ((m = /^(\d{1,2})[\s-]*([a-z]{3})[a-z]*$/i.exec(t)) && MON.includes(m[2].toLowerCase()) && (d = ok(y, MON.indexOf(m[2].toLowerCase()) + 1, m[1]))) return { on: d, why: `No year written, ${y} assumed` };
   if ((m = /^([a-z]{3})[a-z]*[\s-]*(\d{1,2})$/i.exec(t)) && MON.includes(m[1].toLowerCase()) && (d = ok(y, MON.indexOf(m[1].toLowerCase()) + 1, m[2]))) return { on: d, why: `No year written, ${y} assumed` };
   if ((m = /^(\d{1,2})[/.](\d{1,2})$/.exec(t)) && (d = ok(y, m[2], m[1]))) return { on: d, why: `No year written, ${y} assumed` };
   if ((m = /^(\d{1,2})$/.exec(t)) && (d = ok(y, month.slice(5), m[1]))) return { on: d, why: `Only the day was written, ${monthName(month)} assumed` };
-  if (/^(month[ -]?end|end of (the )?month|eom|last day( of (the )?month)?)$/i.test(t)) return { on: monthEnd(month + "-01") };
   return null;
 }
 /** A day, a span of days, or a rhythm ("daily", "every Monday", "week 2"). Null when it can't be read. */
