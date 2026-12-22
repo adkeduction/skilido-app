@@ -23,7 +23,7 @@ function Opening({ token }: { token: string }) {
 }
 function Form({ token, title, done }: { token: string; title: string; done: () => void }) {
   const id = useId(), form = useRef<HTMLFormElement>(null), pick = useRef<HTMLInputElement>(null), [file, setFile] = useState<File | null>(null), [e, err] = useState<{ m: string; f?: string } | null>(null), [busy, wait] = useState(false), [over, drag] = useState(false);
-  const no = (m: string, f?: string) => { err({ m, f }); if (f) requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(f === "resume" ? ".hi-drop button" : `[name="${f}"]`)?.focus()); }, choose = (f?: File | null) => { if (!f) return; const bad = KIND(f) || (f.size > MOST ? "The resume can be up to 5 MB." : f.size ? "" : "That file is empty."); if (bad) return no(bad, "resume"); setFile(f); err(null); };
+  const no = (m: string, f?: string) => { err({ m, f }); if (f) form.current?.querySelector<HTMLElement>(f === "resume" ? ".hi-drop button" : `[name="${f}"]`)?.focus(); }, choose = (f?: File | null) => { if (!f) return; const bad = KIND(f) || (f.size > MOST ? "The resume can be up to 5 MB." : f.size ? "" : "That file is empty."); if (bad) return no(bad, "resume"); setFile(f); err(null); };
   const send = async (x: FormEvent<HTMLFormElement>) => {
     x.preventDefault(); if (busy) return; const d = new FormData(x.currentTarget), v = (k: string) => String(d.get(k) || "").trim();
     if (!v("name")) return no("Your name is needed.", "name"); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return no("Enter your email address, like name@example.com.", "email"); if (!/^\+?[0-9][0-9 ()-]{6,18}$/.test(v("phone"))) return no("Enter your phone number, digits only.", "phone"); if (!file) return no("Attach your resume.", "resume");
