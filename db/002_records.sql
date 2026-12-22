@@ -859,7 +859,7 @@ create index on paper(created_at desc);
 create table review (
   id uuid primary key default gen_random_uuid(),
   key text not null unique,
-  stage text not null default 'self_view' check (stage in ('self_view', 'head_view', 'shared')),
+  stage text not null default 'self_view' check (stage in ('self_view', 'head_view', 'discussion', 'shared')),
   owner_id uuid references person(id),
   created_by uuid references person(id),
   created_at timestamptz not null default hq_now(),
@@ -873,7 +873,12 @@ create table review (
   due_on date,
   self_note text,
   manager_note text,
-  agreed text
+  agreed text,
+  type text check (type in ('Quarterly', 'Probation', 'Monthly', 'Annual')),
+  from_on date,
+  to_on date,
+  meet_on date,
+  meet_notes text
 );
 create index on review(owner_id);
 create index on review(stage, due_on);
@@ -895,7 +900,11 @@ create table course (
   provider text,
   due_on date,
   cost bigint check (cost >= 0),
-  learned text
+  learned text,
+  skill text,
+  mandatory boolean,
+  evidence_link text,
+  result text
 );
 create index on course(owner_id);
 create index on course(stage, due_on);

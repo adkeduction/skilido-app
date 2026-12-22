@@ -106,7 +106,7 @@ test("Documents, unreleased pay and other people's work do not leak through a pr
   await w.hq(async (c) => { for (const [who, action, kind, ref, label] of [[W.arrif.id, "raised a concern", "concern", id, "SECRET concern"], [id, "raised a concern", "concern", null, "SECRET raised"], [id, "reported a message", "chat", null, "SECRET report"], [id, "added", "bill", W.fellow1.id.replace(/.$/, "0"), "SECRET bill"]] as any[]) await c.q("insert into audit(actor_id,action,kind,record_id,label) values($1,$2,$3,$4,$5)", [who, action, kind, ref, label]); });
   const said = async (who: string) => JSON.stringify((await W[who].get(url)).timeline).match(/SECRET \w+/g) || []; assert.deepEqual(await said("shabana"), [], "HR sees the person's HR trail, not Finance's records"); assert.deepEqual(await said("arrif"), []); assert.deepEqual(await said("fellow1"), ["SECRET bill"]); assert.deepEqual(await said("dileep"), ["SECRET bill"], "concerns and chat reports are never in the trail");
   const head = await W.arrif.get(url); assert.equal(head.person.email, undefined); assert.equal(head.person.username, undefined); assert.equal(head.onboarding.run.candidate_id, undefined);
-  await W.arrif.post("/kpi", { person_id: id, metric: "sales_visits", period: "month", target: 8 }); assert.match((await W.fellow1.get(url)).kpis[0].how, /own records only/);
+  await W.dileep.post("/kpi", { person_id: id, metric: "sales_visits", period: "month", target: 8 }); assert.match((await W.fellow1.get(url)).kpis[0].how, /own records only/);
 });
 
 test("A finished onboarding stays finished when a document expires later, until HR asks for it again", async () => {

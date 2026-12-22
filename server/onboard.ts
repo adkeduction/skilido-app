@@ -53,7 +53,7 @@ export async function checklist(q: Q, me: Me, person: string): Promise<Row | nul
 }
 export const onboardForPerson = (q: Q, me: Me, person: string) => checklist(q, me, person);
 /** HR's page: everyone being onboarded with their progress, what is waiting to be checked and the figures above them. */
-async function board(q: Q, me: Me) {
+export async function board(q: Q, me: Me) {
   if (!seesHr(me)) throw denied("HR looks after onboarding."); const d = today(), runs = await q.q("select o.id, o.person_id, o.started_on, o.experienced, o.completed_on, p.name, p.title, p.depts, p.joined_on from onboarding o join person p on p.id=o.person_id where p.status='active' order by o.started_on desc, p.name");
   const rows = await q.q(`${ITEMS} where p.status='active' order by i.pos, i.name`), tasks = await tasksOf(q, "true", []), wait = rows.filter((r) => ["submitted", "checking"].includes(statusOf(r))), files = await filesOf(q, "paper", wait.map((r) => r.doc_id));
   const people = runs.map((o) => { const its = rows.filter((r) => r.onboarding_id === o.id).map((r) => shape(r, {}, false, d)), ts = tasks.filter((t) => t.onboarding_id === o.id), g = progress(its, ts), need = its.filter((i) => i.required && i.status !== "na"), n = (f: (i: (typeof its)[number]) => boolean) => need.filter(f).length, pending = n((i) => open(i.status)), verify = n((i) => i.status === "submitted" || i.status === "checking");

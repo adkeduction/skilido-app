@@ -76,7 +76,7 @@ async function checkRefs(c: Ctx, k: Kind, row: Row) {   // a link must point to 
   if (c.sys) return; for (const [f, d] of Object.entries(k.f)) if (d.t === "ref" && row[f]) { const x = KINDS[d.ref!]; if (!(await c.one(`select 1 from ${x.table} r where r.id=$1 and ${x.id === "school" && !c.me.heads.length ? pickSql(c.me) : x.id === "school" ? "true" : scopeSql(c.me, x)}`, [row[f]]))) { throw bad(`Choose a ${d.label.toLowerCase()} from the list.`, f); } }
 }
 export type Hook = (c: Ctx, r: Row, was: Row | null) => Promise<any>;
-export const onStage: Record<string, Hook> = {}, onCreate: Record<string, Hook> = {}, guard: Record<string, Hook> = {};
+export const onStage: Record<string, Hook> = {}, onCreate: Record<string, Hook> = {}, guard: Record<string, Hook> = {}, onEdit: Record<string, Hook> = {};   // onEdit: a module's own rules on who may change what
 
 export async function create(c: Ctx, kind: string, b: Row): Promise<Row> {
   const k = kindOf(kind); if (!c.sys && !canCreate(c.me, k)) throw denied(`You can't add ${k.label.toLowerCase()}.`);
@@ -109,6 +109,7 @@ export async function update(c: Ctx, kind: string, id: string, b: Row, moving = 
   if (k.id === "need" && !["asked", "needed"].includes(was.stage) && (row.qty || row.item_id || row.school_id)) throw bad("This is already allocated. Cancel it and raise a new one to change what is sent.");
   if (k.id === "deal" && was.stage === "won" && ["value", "product_id", "school_id", "students"].some((f) => f in row)) throw bad("This deal is won and has been handed over, so its terms are fixed.");
   if (k.id === "post" && "on_date" in row) await postDateChange(c, was, row.on_date, b.reason);
+  if (!c.sys && Object.keys(row).length) await onEdit[kind]?.(c, { ...was, ...row }, was);
   const owner = b.owner_id !== undefined ? await checkOwner(c, k, b.owner_id, was.owner_id, { ...was, ...row }) : k.routed && row.area && row.area !== was.area ? await headOf(c, AREA[row.area]) : was.owner_id;
   if (owner !== was.owner_id) row.owner_id = owner; if (!Object.keys(row).length) return was; await checkRefs(c, k, row);
   const cols = Object.keys(row), r = (await c.one(`update ${k.table} set ${cols.map((x, i) => `${x}=$${i + 3}`).join(", ")}, rev=rev+1, updated_at=hq_now() where id=$1 and rev=$2 returning *`, [id, was.rev, ...cols.map((x) => row[x])])); if (!r) throw new Fail(409, "Someone else changed this a moment ago. The latest version is showing now.");
