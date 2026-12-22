@@ -119,3 +119,13 @@ Hiring, onboarding, letters, reviews and training, work plans, the HR overview, 
 - Checked live: the pages above as the Finance and HR head, the CEO's company calendar, and an Accounts Associate refused on HR, candidates, letters and finance reports. 382 tests pass.
 
 Before real use: the public application form allows 100 tries for all visitors together, because the screens' worker does not pass on a visitor's address. Give the worker a shared secret so the server can trust the address, then the limit is 10 for each visitor. Letter templates need the CEO's approval and a signatory.
+
+## 22 Dec 2026, later: the Skilido HQ look
+
+The Skilido logo and new colours, overview cards and charts, tables with tick boxes, the bill scanner, bills shared between departments, and slide to approve on a phone (docs/DESIGN.md).
+
+- Database change `023_shared_bills`: adds one column to `bill`, empty for every existing bill.
+- Backup before it: `data/backups/hosted-2026-12-22-before-redesign` (25,295 rows in 125 tables). Rehearsed on it: every table kept its rows, the books balance. The server as it ran before: `data/backups/release-before-redesign-2026-12-22`.
+- Screens `cd15777c-9b70-4dd7-8f4d-3696770d0d84`; before it `645eda99-b35c-4303-a331-fcf9c93ea585`.
+- Back out: `npx wrangler rollback 645eda99-b35c-4303-a331-fcf9c93ea585 --name skilido-hq` and redeploy the saved function. The column can stay. If a shared bill is still unapproved, approve it before going back: the older server would put its whole cost on the first department.
+- Checked live as the CEO, reading only: every department overview, Schools, bills, a bill page on a phone. The camera itself was not tried on a real phone; upload and a stand-in camera were tested locally.
