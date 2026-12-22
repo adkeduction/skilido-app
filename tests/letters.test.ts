@@ -1,6 +1,6 @@
 // Letters and branded documents: who may open what, templates the CEO approves and their versions, what stops a letter being issued, reference numbers, reissue, and every finance document's own access check.
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
-import { LAKH, pdf as upload, refused, world, type Person, type World } from "./help.ts"; import { runJobs } from "../server/jobs.ts"; import { setClock } from "../server/util.ts"; import { act, loadMe } from "../server/ctx.ts"; import { draftLetter, lettersForPerson, lettersSample } from "../server/letters.ts"; import { pagesOf } from "../server/brand.ts"; import { invoicePdf } from "../server/pdf.ts";
+import { LAKH, pdf as upload, refused, world, type Person, type World } from "./help.ts"; import { runJobs } from "../server/jobs.ts"; import { setClock } from "../server/util.ts"; import { act, loadMe } from "../server/ctx.ts"; import { draftLetter, lettersForPerson, lettersSample } from "../server/letters.ts"; import { finish, page, pagesOf, SIGN } from "../server/brand.ts"; import { invoicePdf } from "../server/pdf.ts";
 let w: World, W: World["who"], tpl: Record<string, any> = {};
 const raw = (by: Person, path: string) => w.app.request("/api" + path, { headers: { cookie: by.cookie } });
 /** A PDF answer: starts with %PDF, says how many pages it has, and the count is true. */
@@ -107,10 +107,22 @@ test("Finance documents: each opens only for the people who may open its record,
   await W.shabana.post(`/people/${W.fellow1.id}/pay`, { salary_month: 30_000_00 }); await W.shabana.post(`/people/${W.clerk.id}/pay`, { salary_month: 25_000_00 }); const roll = (await W.shabana.post("/payroll", { month: "2026-08-01" })).id, slip = (p: string) => `/doc/payslip/${roll}/${W[p].id}/pdf`;
   await isPdf(W.shabana, slip("fellow1")); await isPdf(W.dileep, slip("clerk")); assert.equal(await status(W.fellow1, slip("fellow1")), 404, "not paid yet"); assert.equal(await status(W.fellow1, slip("clerk")), 403); assert.equal(await status(W.clerk, slip("fellow1")), 403); assert.equal(await status(W.arrif, slip("fellow1")), 403, "not even their head"); assert.deepEqual((await W.fellow1.get(`/doc/of/payroll/${roll}`)).docs, []);
   await W.shabana.post(`/payroll/${roll}/waiting`); await W.dileep.post(`/payroll/${roll}/approved`); await W.shabana.post(`/payroll/${roll}/paid`); await isPdf(W.fellow1, slip("fellow1")); assert.equal(await status(W.fellow1, slip("clerk")), 403); assert.equal(await status(W.shabana, slip("fellow2")), 404, "no payslip for someone with no salary entered");
+  assert.deepEqual((await W.fellow1.get(`/doc/payslips/${W.fellow1.id}`)).docs.map((d: any) => d.src), [`/api${slip("fellow1")}`]); assert.equal((await W.fellow1.try("GET", `/doc/payslips/${W.clerk.id}`)).status, 403); assert.equal((await W.arrif.try("GET", `/doc/payslips/${W.fellow1.id}`)).status, 403); assert.equal((await W.shabana.get(`/doc/payslips/${W.clerk.id}`)).docs.length, 1);
   assert.deepEqual((await W.fellow1.get(`/doc/of/payroll/${roll}`)).docs.map((d: any) => d.label), ["Farah Fellow"]); assert.deepEqual((await W.shabana.get(`/doc/of/payroll/${roll}`)).docs.map((d: any) => d.label), ["Farah Fellow", "Firoz Clerk"]); assert.equal((await W.arrif.try("GET", "/doc/of/nothing/" + roll)).status, 404);
 });
 
 test("The restyled invoice prints the same figures on the letterhead and runs onto more pages with its heading repeated", async () => {
   const co: any = { name: "Skilido", address: "", gstin: "", state: "Telangana", email: "", phone: "", prefix: "SKL", bank: "", terms_days: 15 }, inv: any = { number: "SKL/26-27/0001", stage: "approved", issued_on: "2026-09-15", due_on: "2026-09-30", bill_to: "A school", address: "", state: "", gstin: "", email: "", subtotal: 1000_00, cgst: 90_00, sgst: 90_00, igst: 0, total: 1180_00, paid: 0, note: "" };
   const line = { description: "A programme", hsn: "9992", qty: 1, gst_pct: 18, amount: 10_00 }, one = await invoicePdf(inv, [line], co), many = await invoicePdf(inv, Array.from({ length: 90 }, () => line), co); assert.equal(pagesOf(one), 1); assert.ok(pagesOf(many) >= 3); assert.equal(one.subarray(0, 5).toString(), "%PDF-");
+});
+
+test("A letter is issued with the wording the CEO approved it with, even when its template has moved on since", async () => {
+  const cur = (await templates())["appointment:approved"], { id } = await W.shabana.post("/letters", { type: "appointment", person_id: W.fellow2.id, fields: { ...fields, reporting_time: "9:30" } }); await W.shabana.post(`/letters/${id}/send`); await W.dileep.post(`/letters/${id}/approve`);
+  const v = await W.shabana.patch(`/letters/templates/${cur.id}`, { name: cur.name, body: "Dear {{name}},\n\nThis wording came later and asks for {{something_new}}." }); await W.dileep.post(`/letters/templates/${v.id}/approve`);
+  let d = await W.shabana.get(`/letters/${id}`); assert.equal(d.template.id, cur.id); assert.deepEqual(d.missing, []); await W.shabana.post(`/letters/${id}/issue`); d = await W.shabana.get(`/letters/${id}`); assert.equal(d.template.version, cur.version);
+  const b = await W.shabana.post("/letters", { type: "appointment", person_id: W.fellow2.id, fields }); assert.ok((await W.shabana.get(`/letters/${b.id}`)).holes.includes("something_new"), "a new letter uses the new wording"); await W.shabana.post(`/letters/${b.id}/drop`);
+});
+
+test("A signatory block is never alone on a page, and no document ends in an empty page", async () => {
+  for (let n = 1; n < 40; n++) { const d = page({ name: "Skilido" } as any, { title: "Letter" }); let on = 0, all = 1; d.on("pageAdded", () => { all++; }); d.para(Array.from({ length: n }, (_, i) => `Paragraph ${i}. ${"words ".repeat(18)}`).join("\n\n"), { keep: SIGN }); on = all; d.sign({ name: "A", title: "B" }); assert.equal(all, on, `${n} paragraphs: the signatory starts a new page`); assert.equal(pagesOf(await finish(d)), all, `${n} paragraphs`); }
 });
