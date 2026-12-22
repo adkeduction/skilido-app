@@ -1,7 +1,7 @@
 // Recruitment: openings, applications (the public form too), the candidate pipeline, interviews with private feedback, offers and their negotiation, and joining.
 // Rules kept here: only HR and the CEO see candidates and pay. An interviewer sees the people they are assigned to and only name, role, resume and their own feedback.
 // Select, reject and hold are always a person's decision. An offer is drafted by HR, approved by the CEO and only then marked sent. A candidate who joins becomes a person once.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto"; import { bodyLimit } from "hono/body-limit";
 import "./flow.ts";   // loaded first on purpose: it sets the older candidate hooks, which this file replaces below
 import { act, audit, ceoId, headOf, loadMe, nextKey, notify, type Ctx, type Me } from "./ctx.ts"; import type { Db, Q, Row } from "./db.ts"; import type { Get, Post } from "./mod.ts";
 import { addFile, fileReaders, filesOf } from "./files.ts"; import { savePay, savePerson } from "./people.ts"; import { create, guard, onStage } from "./records.ts"; import { seesHr } from "./scope.ts";
@@ -13,11 +13,14 @@ export const hooks = { draftLetter, startOnboarding };
 export const PIPE = ["applied", "screening", "shortlisted", "interview", "selected", "offer", "accepted", "hired"], OUT = ["on_hold", "not_selected", "withdrawn"];
 const EARLY = ["applied", "screening", "shortlisted"], LABEL: Row = { applied: "Applied", screening: "Screening", shortlisted: "Shortlisted", interview: "Interview", selected: "Selected", offer: "Offer", accepted: "Accepted", hired: "Joined", on_hold: "On hold", not_selected: "Rejected", withdrawn: "Withdrawn" };
 export const CRITERIA: [string, string][] = [["knowledge", "Knowledge for the role"], ["communication", "Communication"], ["problem", "Problem solving"], ["fit", "Attitude and fit"]];
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MODES = ["In person", "Video", "Phone"], MAX_RESUME = 5_000_000, FEW = 5, IDLE = 7;
 const hr = (c: Ctx) => { if (!c.sys && !seesHr(c.me)) throw denied("Hiring is with HR and the CEO."); }, hrOnly = (me: Me) => { if (!seesHr(me)) throw denied("Hiring is with HR and the CEO."); };
-const text = (v: any, most: number, label: string, f: string, need = false) => { const s = String(v ?? "").trim(); if (need && !s) throw bad(`${label} is needed.`, f); if (s.length > most) throw bad(`${label} is too long. Keep it under ${most} characters.`, f); return s; };
-const mail = (v: any, f = "email") => { const s = String(v ?? "").trim(); if (s && (s.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))) throw bad("Check the email address.", f); return s || null; };
-const phone = (v: any, f = "phone") => { const s = String(v ?? "").trim(); if (s && !/^\+?[0-9][0-9 ()-]{6,18}$/.test(s)) throw bad("Check the phone number.", f); return s || null; };
+/** Control characters and the ones that turn text round are dropped: they can hide what a name or a note really says. */
+const clean = (v: any) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim();
+const text = (v: any, most: number, label: string, f: string, need = false) => { const s = clean(v); if (need && !s) throw bad(`${label} is needed.`, f); if (s.length > most) throw bad(`${label} is too long. Keep it under ${most} characters.`, f); return s; };
+const mail = (v: any, f = "email") => { const s = clean(v); if (s && (s.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))) throw bad("Check the email address.", f); return s || null; };
+const phone = (v: any, f = "phone") => { const s = clean(v); if (s && !/^\+?[0-9][0-9 ()-]{6,18}$/.test(s)) throw bad("Check the phone number.", f); return s || null; };
 const DIGITS = (col: string) => `right(regexp_replace(coalesce(${col},''),'\\D','','g'),10)`;
 
 // the generic record routes can add and correct a candidate, but never move one: every move goes through this file, where it is checked and written to the history
@@ -63,16 +66,21 @@ async function insertCandidate(c: Ctx, v: Row) {
     [await nextKey(c, "CA"), await headOf(c, "HR"), c.sys ? null : c.me.id, c.sample, v.name, role, d, v.email, v.phone, v.source || null, o?.id || null, await dupeOf(c, o?.id || null, v.email, v.phone), v.via || "hr", v.note || null]))!;
   await c.q("insert into hire_move(candidate_id,from_stage,to_stage,by_id) values($1,null,'applied',$2)", [r.id, c.sys ? null : c.me.id]); await audit(c, v.via === "form" ? "applied" : "added", "candidate", r.id, r.name); c.touched.add("candidate"); return r;
 }
+/** Ties a resume this person has just added to the candidate. The latest one is the one shown; earlier ones stay. */
+async function addResume(c: Ctx, id: string, files: any) {
+  if (files == null || (Array.isArray(files) && !files.length)) return; if (!Array.isArray(files) || files.length > 1 || !isId(files[0])) throw bad("Add one resume.", "files");
+  if (!(await c.one("update file set kind='candidate', ref_id=$3 where id=$1 and uploaded_by=$2 and kind is null and mime=any($4::text[]) returning id", [files[0], c.me.id, id, ["application/pdf", DOCX]]))) throw bad("The resume should be a PDF or Word (DOCX) file you have just added.", "files");
+}
 export async function addCandidate(c: Ctx, b: Row) {
   hr(c); const opening: string | null = isId(b.opening_id) ? (await c.one("select id from opening where id=$1", [b.opening_id]))?.id || null : null; if (b.opening_id && !opening) throw bad("Choose an opening from the list.", "opening_id");
   const r = await insertCandidate(c, { name: text(b.name, 120, "Their name", "name", true), email: mail(b.email), phone: phone(b.phone), source: text(b.source, 60, "The source", "source"), note: text(b.note, 2000, "The note", "note"), role: text(b.role, 120, "The role", "role"), for_dept: b.for_dept ? await dept(c, b.for_dept, "for_dept") : null, opening_id: opening });
-  if (b.files != null) { if (!Array.isArray(b.files) || b.files.length > 1 || b.files.some((x: any) => !isId(x))) throw bad("Add one resume.", "files"); if (b.files.length && (await c.q("update file set kind='candidate', ref_id=$3 where id=any($1::uuid[]) and uploaded_by=$2 and kind is null and mime in ('application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document') returning id", [b.files, c.me.id, r.id])).length !== 1) throw bad("The resume should be a PDF or Word file you have just added.", "files"); }
+  await addResume(c, r.id, b.files);
   return { id: r.id as string, key: r.key as string, dupe: !!r.dupe_of };
 }
 export async function editCandidate(c: Ctx, id: string, b: Row) {
   hr(c); const r = await lock(c, id), v: Row = {}; if (b.name !== undefined) v.name = text(b.name, 120, "Their name", "name", true); if (b.email !== undefined) v.email = mail(b.email); if (b.phone !== undefined) v.phone = phone(b.phone); if (b.source !== undefined) v.source = text(b.source, 60, "The source", "source") || null; if (b.note !== undefined) v.note = text(b.note, 2000, "The note", "note") || null; if (b.role !== undefined) v.role = text(b.role, 120, "The role", "role", true);
   if (b.dupe === false) v.dupe_of = null;   // HR looked and it is a different person
-  const k = Object.keys(v); if (!k.length) return; await c.q(`update candidate set ${k.map((x, i) => `${x}=$${i + 2}`).join(", ")}, rev=rev+1, updated_at=hq_now() where id=$1`, [r.id, ...k.map((x) => v[x])]); await audit(c, "changed", "candidate", r.id, v.name || r.name, { fields: k }); c.touched.add("candidate");
+  await addResume(c, r.id, b.files); const k = Object.keys(v); if (!k.length) { if (b.files?.length) { await audit(c, "added a resume", "candidate", r.id, r.name); c.touched.add("candidate"); } return; } await c.q(`update candidate set ${k.map((x, i) => `${x}=$${i + 2}`).join(", ")}, rev=rev+1, updated_at=hq_now() where id=$1`, [r.id, ...k.map((x) => v[x])]); await audit(c, "changed", "candidate", r.id, v.name || r.name, { fields: k }); c.touched.add("candidate");
 }
 /** Moves a candidate. What each stage needs is asked for here, and the stages that belong to an offer or to joining are reached only through those acts. */
 export async function moveCandidate(c: Ctx, id: string, to: string, b: Row = {}) {
@@ -93,12 +101,13 @@ export async function bulk(c: Ctx, b: Row) {
   hr(c); const ids: string[] = Array.isArray(b.ids) ? [...new Set(b.ids as string[])] : []; if (!ids.length || ids.length > 200 || ids.some((x) => !isId(x))) throw bad("Choose up to 200 candidates.", "ids"); if (!["screening", "shortlisted", "not_selected", "assign"].includes(b.action)) throw bad("Choose what to do.", "action");
   if (b.action === "not_selected" && !text(b.reason, 500, "The reason", "reason")) throw bad("Say why they are not going ahead.", "reason"); if (b.action === "assign") await who(c, b.interviewers);
   const done: string[] = [], skipped: Row[] = [];
-  for (const id of ids) { await c.q("savepoint one_candidate"); let name = "";
+  for (const id of ids) { await c.q("savepoint one_candidate"); let name = ""; const sent = c.sends.length;
     try { const r = await c.one("select name, stage from candidate where id=$1", [id]); if (!r) throw missing(); name = r.name;
       if (b.action === "screening" && r.stage !== "applied") throw bad(`Already at ${LABEL[r.stage]}.`); if (b.action === "shortlisted" && !["applied", "screening"].includes(r.stage)) throw bad(`Already at ${LABEL[r.stage]}.`);
-      if (b.action === "assign") await schedule(c, { candidate_id: id, interviewers: b.interviewers, at: b.at, mode: b.mode, place: b.place }); else await moveCandidate(c, id, b.action, { reason: b.reason });
+      if (b.action === "assign") await schedule(c, { candidate_id: id, interviewers: b.interviewers, at: b.at, mode: b.mode, place: b.place }, undefined, true); else await moveCandidate(c, id, b.action, { reason: b.reason });
       await c.q("release savepoint one_candidate"); done.push(id);
-    } catch (e) { await c.q("rollback to savepoint one_candidate"); if (!(e instanceof Fail)) throw e; skipped.push({ id, name, why: e.message }); } }
+    } catch (e) { await c.q("rollback to savepoint one_candidate"); c.sends.length = sent; if (!(e instanceof Fail)) throw e; skipped.push({ id, name, why: e.message }); } }
+  if (b.action === "assign" && done.length) for (const p of new Set(b.interviewers as string[])) await notify(c, p, done.length === 1 ? "An interview for you" : `${done.length} interviews for you`, { detail: told(when(b.at)), href: await hrefFor(c, p), level: "act" });   // one notice, not one for each candidate
   return { done: done.length, skipped };
 }
 export async function candidates(q: Q, me: Me) {
@@ -130,13 +139,14 @@ export async function candidate(q: Q, me: Me, id: string) {
 /* ───────── interviews and feedback */
 async function who(c: Ctx, list: any): Promise<string[]> { const ids: string[] = Array.isArray(list) ? [...new Set(list as string[])] : []; if (!ids.length || ids.length > 5 || ids.some((x) => !isId(x))) throw bad("Choose one to five interviewers.", "interviewers"); if ((await c.q("select 1 from person where id=any($1::uuid[]) and status='active'", [ids])).length !== ids.length) throw bad("Choose active people as interviewers.", "interviewers"); return ids; }
 const when = (v: any) => { if (v == null || v === "") return null; const s = String(v), t = Date.parse(/([zZ]|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s.length === 10 ? s + "T10:00" : s}+05:30`); if (!Number.isFinite(t)) throw bad("Check the date and time.", "at"); return new Date(t).toISOString(); };
-const hrefFor = async (q: Q, person: string, id: string) => ((await q.one("select 1 from department where head_id=$1 and code in ('HR','LEAD')", [person])) ? `/w/HR/interview?i=${id}` : `/interviews?i=${id}`);
+/** Where an interview opens. HR and the CEO have the Hiring tab; anyone else has no HR workspace, so their interviews have a page of their own (web/src/apply.tsx). */
+const hrefFor = async (q: Q, person: string, id = "") => ((await q.one("select 1 from department where head_id=$1 and code in ('HR','LEAD')", [person])) ? "/w/HR/interview" : "/apply/interviews") + (id ? `?i=${id}` : "");
 const told = (at: any) => (at ? new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "time to be set");
-export async function schedule(c: Ctx, b: Row, locked?: Row) {
+export async function schedule(c: Ctx, b: Row, locked?: Row, quiet = false) {
   hr(c); const r = locked || (await lock(c, b.candidate_id)); if (![...EARLY, "interview", "selected"].includes(r.stage)) throw bad(`${r.name} is at ${LABEL[r.stage]}, so an interview can't be scheduled.`, "candidate_id");
   const ids = await who(c, b.interviewers), at = when(b.at), mode = b.mode || "In person"; if (!MODES.includes(mode)) throw bad("Choose in person, video or phone.", "mode"); const place = text(b.place, 300, "The place or link", "place");
   const i = (await c.one("insert into hire_interview(candidate_id,round,at,mode,place,created_by,sample) values($1,(select coalesce(max(round),0)+1 from hire_interview where candidate_id=$1 and state<>'cancelled'),$2,$3,$4,$5,$6) returning *", [r.id, at, mode, place, c.sys ? null : c.me.id, c.sample]))!;
-  for (const p of ids) { await c.q("insert into hire_interviewer(interview_id,person_id) values($1,$2)", [i.id, p]); await notify(c, p, `Interview for you: ${r.name}, ${r.role}`, { detail: `Round ${i.round}, ${mode.toLowerCase()}, ${told(at)}`, href: await hrefFor(c, p, i.id), level: "act" }); }
+  for (const p of ids) { await c.q("insert into hire_interviewer(interview_id,person_id) values($1,$2)", [i.id, p]); if (!quiet) await notify(c, p, `Interview for you: ${r.name}, ${r.role}`, { detail: `Round ${i.round}, ${mode.toLowerCase()}, ${told(at)}`, href: await hrefFor(c, p, i.id), level: "act" }); }
   await nextInterview(c, r.id); await audit(c, "scheduled an interview", "candidate", r.id, r.name, { round: i.round }); if (EARLY.includes(r.stage)) await setStage(c, r, "interview"); c.touched.add("candidate"); return { id: i.id as string, round: i.round as number };
 }
 const interviewRow = async (c: Ctx, id: string) => { const i = isId(id) ? await c.one("select i.*, c.name, c.role from hire_interview i join candidate c on c.id=i.candidate_id where i.id=$1 for update of i", [id]) : null; if (!i) throw missing(); return i; };
@@ -199,9 +209,9 @@ export async function approveOffer(c: Ctx, id: string, yes: boolean, why = "") {
   await notify(c, o.drafted_by, `Offer approved: ${r.name}`, { detail: "Issue the letter, then mark the offer sent.", href: `/w/HR/candidate?c=${r.id}`, level: "act" }); c.touched.add("candidate"); return { state: "approved", letter_id: letterId };
 }
 /** Records that the approved offer went to the candidate. Nothing is emailed from here. */
-export async function sendOffer(c: Ctx, id: string) { hr(c); const { o, r } = await offerRow(c, id); if (o.state !== "approved") throw bad(o.state === "waiting" ? "The CEO approves the offer before it is sent." : "Only an approved offer can be marked sent."); await c.q("update hire_offer set state='sent', sent_at=hq_now() where id=$1", [id]); await audit(c, "marked an offer sent", "candidate", r.id, r.name, { version: o.seq }); c.touched.add("candidate"); return { state: "sent" }; }
+export async function sendOffer(c: Ctx, id: string) { hr(c); const { o, r } = await offerRow(c, id); if (r.stage !== "offer") throw bad(`${r.name} is at ${LABEL[r.stage]}. Bring them back to Offer first.`); if (o.state !== "approved") throw bad(o.state === "waiting" ? "The CEO approves the offer before it is sent." : "Only an approved offer can be marked sent."); await c.q("update hire_offer set state='sent', sent_at=hq_now() where id=$1", [id]); await audit(c, "marked an offer sent", "candidate", r.id, r.name, { version: o.seq }); c.touched.add("candidate"); return { state: "sent" }; }
 export async function answerOffer(c: Ctx, id: string, accepted: boolean, note = "") {
-  hr(c); const { o, r } = await offerRow(c, id); if (o.state !== "sent") throw bad("Only an offer that was sent can be answered."); const why = text(note, 500, "The note", "note"); if (!accepted && !why) throw bad("Say what the candidate said.", "note");
+  hr(c); const { o, r } = await offerRow(c, id); if (r.stage !== "offer") throw bad(`${r.name} is at ${LABEL[r.stage]}. Bring them back to Offer first.`); if (o.state !== "sent") throw bad("Only an offer that was sent can be answered."); const why = text(note, 500, "The note", "note"); if (!accepted && !why) throw bad("Say what the candidate said.", "note");
   await c.q("update hire_offer set state=$2, answered_at=hq_now(), returned_why=$3 where id=$1", [id, accepted ? "accepted" : "declined", why || null]); await audit(c, accepted ? "recorded an accepted offer" : "recorded a declined offer", "candidate", r.id, r.name, { version: o.seq }); if (accepted) await setStage(c, r, "accepted", why); c.touched.add("candidate"); return { state: accepted ? "accepted" : "declined" };
 }
 /** The candidate becomes an employee: the same record gains its person, made by the People code from what hiring already knows. Run twice, it answers with the same person. */
@@ -236,8 +246,8 @@ export async function figures(q: Q): Promise<Fig[]> {
     count("total", "Total applications", cs.map((r) => r.id), "Every candidate on record."),
     ...[...PIPE, ...OUT].map((s) => count(`stage_${s}`, LABEL[s], ids(cs, (r) => r.stage === s), `Candidates at ${LABEL[s]} now.`)),
     rate("attendance", "Interview attendance", ids(held, (i) => i.state === "done"), held.map((i) => i.id), "Interviews marked attended ÷ interviews marked attended or no-show.", "interview"),
-    rate("selection", "Selection rate", picked, decided, "Candidates selected ÷ candidates decided (selected or rejected). People still in progress, on hold or withdrawn are left out."),
-    rate("rejection", "Rejection rate", turned, decided, "Candidates rejected ÷ candidates decided (selected or rejected)."),
+    rate("selection", "Selection rate", picked, decided, "Candidates selected ÷ candidates decided (selected or rejected). Selected counts everyone who reached Selected, even if they left later. Others still in progress, on hold or withdrawn are left out."),
+    rate("rejection", "Rejection rate", turned, decided, "Candidates rejected without being selected ÷ candidates decided (selected or rejected)."),
     rate("acceptance", "Offer acceptance", answered.filter((o) => o.state === "accepted").map((o) => o.candidate_id), answered.map((o) => o.candidate_id), "Offers accepted ÷ offers answered (accepted or declined), counting each candidate's latest offer."),
     count("upcoming", "Upcoming interviews", ids(is, (i) => i.state === "scheduled" && i.ahead), "Scheduled interviews from now on.", "interview"),
     count("feedback_due", "Feedback not given", ids(is, (i) => i.owing), "Interviews that were held, or whose time has passed, where an interviewer has not submitted feedback.", "interview"),
@@ -257,7 +267,7 @@ export async function hiringForPerson(q: Q, me: Me, person: string): Promise<Row
 }
 /** Notices for HR, inside HQ only, each once: interviews tomorrow, feedback two days overdue, offers five days without an answer. Nothing is decided or sent. */
 export async function hiringJobs(c: Ctx) {
-  const head = await headOf(c, "HR"), d = today();
+  const head = await headOf(c, "HR"), d = today(); await c.q("delete from hire_apply_log where at<now()-interval '2 days'");   // the form's own limits look back a day at most
   for (const i of await c.q("select i.id, i.at, c.name, c.role, c.id candidate_id from hire_interview i join candidate c on c.id=i.candidate_id where i.state='scheduled' and (i.at at time zone 'Asia/Kolkata')::date=$1", [addDays(d, 1)])) await notify(c, head, `Interview tomorrow: ${i.name}, ${i.role}`, { detail: told(i.at), href: `/w/HR/interview?i=${i.id}`, key: `hi-int:${i.id}:${d}`, self: true });
   for (const i of await c.q("select i.id, c.name, p.name who, w.person_id, c.id candidate_id from hire_interview i join candidate c on c.id=i.candidate_id join hire_interviewer w on w.interview_id=i.id join person p on p.id=w.person_id where i.state in ('scheduled','done') and i.at<hq_now()-interval '2 days' and c.closed_at is null and not exists(select 1 from hire_feedback f where f.interview_id=i.id and f.person_id=w.person_id and f.submitted_at is not null)"))
     await notify(c, head, `Feedback overdue: ${i.name}`, { detail: `${i.who} has not given feedback`, href: `/w/HR/candidate?c=${i.candidate_id}`, level: "warn", key: `hi-fb:${i.id}:${i.person_id}`, self: true });
@@ -265,7 +275,6 @@ export async function hiringJobs(c: Ctx) {
 }
 
 /* ───────── the public application form: no sign-in, so every limit is here */
-const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 /** The contents decide: a PDF starts %PDF-, a Word document is a zip that holds word/. The name and the type the browser gave must agree with it. */
 export function resumeKind(b: Buffer, name: string, type = ""): "pdf" | "docx" | null {
   const ext = name.toLowerCase().split(".").pop() || "", t = type.toLowerCase().split(";")[0].trim(), loose = !t || t === "application/octet-stream";
@@ -274,15 +283,14 @@ export function resumeKind(b: Buffer, name: string, type = ""): "pdf" | "docx" |
   return null;
 }
 const GONE = "This opening is closed or the link is not right.";
-/** Called from api.ts before sign-in is asked for. */
+/** Called from api.ts before sign-in is asked for. "local" is what api.ts answers when it can't tell where a request came from (the hosted copy today): then everyone shares one count, so that count is wider. */
 export function hiringPublic(db: Db, app: any, o: { ip: (c: any) => string; sample?: boolean }) {
   const find = async (token: string) => { const r = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? await db.one("select o.id, o.title, o.description, d.name dept from opening o join department d on d.code=o.dept where o.token=$1 and o.state='open'", [token]) : null; if (!r) throw new Fail(404, GONE); return r; };
   app.get("/apply/:token", async (c: any) => { const r = await find(c.req.param("token")); return c.json({ title: r.title, description: r.description, dept: r.dept }); });
-  app.post("/apply/:token", async (c: any) => {
-    if (Number(c.req.header("content-length") || 0) > MAX_RESUME + 200_000) throw new Fail(413, "The resume can be up to 5 MB.", "resume");
-    const r = await find(c.req.param("token")), ip = createHash("sha256").update("apply:" + o.ip(c)).digest("hex").slice(0, 32), log = (await db.one("insert into hire_apply_log(ip,opening_id) values($1,$2) returning id", [ip, r.id]))!.id;   // counted before anything is checked, so many tries at once are all counted
+  app.post("/apply/:token", bodyLimit({ maxSize: MAX_RESUME + 200_000, onError: (c) => c.json({ error: "The resume can be up to 5 MB.", field: "resume" }, 413) }), async (c: any) => {
+    const r = await find(c.req.param("token")), from = o.ip(c), most = from === "local" ? 100 : 10, ip = createHash("sha256").update("apply:" + from).digest("hex").slice(0, 32), log = (await db.one("insert into hire_apply_log(ip,opening_id) values($1,$2) returning id", [ip, r.id]))!.id;   // counted before anything is checked, so many tries at once are all counted
     const n = (await db.one("select (select count(*) from hire_apply_log where ip=$1 and at>now()-interval '1 hour')::int ip, (select count(*) from hire_apply_log where opening_id=$2 and at>now()-interval '1 day')::int opening, (select coalesce(sum(size),0) from hire_apply_log where at>now()-interval '1 day')::bigint bytes", [ip, r.id]))!;
-    if (n.ip > 5 || n.opening > 300 || Number(n.bytes) > 150_000_000) throw new Fail(429, "Too many applications from here just now. Please try again in an hour.");
+    if (n.ip > most || n.opening > 300 || Number(n.bytes) > 150_000_000) { await db.q("delete from hire_apply_log where id=$1", [log]); throw new Fail(429, "Too many applications just now. Please try again in an hour."); }   // a refused try leaves no row, so hammering the form can't fill the table
     const f = await c.req.parseBody().catch(() => null); if (!f) throw bad("That form wasn't readable. Please try again.");
     if (String(f.website || "").trim()) return c.json({ ok: true });   // a field people never see: whatever fills it is not a person, and is told nothing
     const s = (k: string) => (typeof f[k] === "string" ? f[k] : ""), name = text(s("name"), 120, "Your name", "name", true), email = mail(s("email")), ph = phone(s("phone")), note = text(s("note"), 2000, "Your note", "note"); if (!email) throw bad("Your email address is needed.", "email"); if (!ph) throw bad("Your phone number is needed.", "phone");
@@ -290,7 +298,7 @@ export function hiringPublic(db: Db, app: any, o: { ip: (c: any) => string; samp
     if (!kind) throw bad("Attach your resume as a PDF or Word (DOCX) file. For an older .doc file, save it as PDF first.", "resume");
     const me = (await loadMe(db, await ceoId(db)))!;
     try { await act(db, me, async (x) => { const row = await insertCandidate(x, { name, email, phone: ph, note, opening_id: r.id, source: "Application form", via: "form" }), saved = await addFile(x, `${name.replace(/[^\p{L}\p{N} .-]+/gu, " ").trim().slice(0, 60) || "resume"} resume.${kind}`, bytes);
-      await x.q("update file set kind='candidate', ref_id=$2 where id=$1", [saved.id, row.id]); await x.q("update hire_apply_log set size=$2 where id=$1", [log, bytes.length]);
+      await x.q("update file set kind='candidate', ref_id=$2, uploaded_by=null where id=$1", [saved.id, row.id]); await x.q("update hire_apply_log set size=$2 where id=$1", [log, bytes.length]);
       await notify(x, await headOf(x, "HR"), `New applications: ${r.title}`, { detail: "Open Candidates to screen them.", href: "/w/HR/candidate", level: "act", key: `hi-app:${r.id}:${today()}`, self: true }); }, { sys: true, sample: !!o.sample });
     } catch (e) { console.error("Application form:", (e as Error).message); throw new Fail(503, "We couldn't take your application just now. Please try again in a little while."); }
     return c.json({ ok: true });   // nothing about the application is sent back

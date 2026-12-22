@@ -10,6 +10,9 @@ do $$ declare d text; begin
   end if;
 end $$;
 
+-- a resume sent through the public form was added by nobody at Skilido, so it counts against nobody's daily allowance
+alter table file alter column uploaded_by drop not null;
+
 create table if not exists opening (
   id uuid primary key default gen_random_uuid(), key text not null unique, title text not null, dept text not null references department(code), description text not null default '',
   positions integer not null default 1 check (positions between 1 and 500), state text not null default 'open' check (state in ('open','on_hold','closed','filled')),
@@ -60,7 +63,7 @@ create table if not exists hire_offer (
   returned_why text, sent_at timestamptz, answered_at timestamptz, letter_id uuid, created_at timestamptz not null default hq_now(), unique (candidate_id, seq));
 alter table hire_offer enable row level security;
 
--- the public application form: one row per try, so one address or one opening can't be flooded. The address itself is not kept, only its fingerprint.
+-- the public application form: one row per try, so one address or one opening can't be flooded. The address is kept only as a hash, and the daily follow-ups delete rows after two days.
 create table if not exists hire_apply_log (id bigserial primary key, ip text not null, opening_id uuid, size integer not null default 0, at timestamptz not null default now());
 create index if not exists hire_apply_log_ip on hire_apply_log(ip, at);
 create index if not exists hire_apply_log_opening on hire_apply_log(opening_id, at);

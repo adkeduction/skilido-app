@@ -1,5 +1,5 @@
 // Hiring: from a public application to a joined employee, who may see what, the limits on the public form, bulk acts, the duplicate flag, joining once, and the rates.
-import { after, before, test } from "node:test"; import assert from "node:assert/strict";
+import { readFileSync } from "node:fs"; import { after, before, test } from "node:test"; import assert from "node:assert/strict";
 import { day, refused, world, type World } from "./help.ts"; import { runJobs } from "../server/jobs.ts"; import { setClock } from "../server/util.ts"; import { hooks, hiringForPerson, hiringSample, resumeKind } from "../server/hiring.ts"; import { loadMe } from "../server/ctx.ts";
 let w: World, W: World["who"], opening: any, token = "", n = 0;
 const PDF = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF", DOCX = Buffer.concat([Buffer.from("504b0304", "hex"), Buffer.from("....[Content_Types].xml....word/document.xml....")]), DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -75,6 +75,9 @@ test("Hold, reject and withdraw each need a reason and a person; coming back ret
   refused(await move(id, "selected"), "back to where they were first"); assert.equal((await move(id, "screening")).status, 200); assert.equal((await w.db.one("select reason from candidate where id=$1", [id]))!.reason, null);
   await move(id, "selected"); const o = await W.shabana.post(`/hiring/candidates/${id}/offer`, { designation: "Associate", dept: "OPS", joining_on: "2026-10-10", salary_month: 30_000_00 }); refused(await move(id, "shortlisted"), "an offer is under way"); refused(await move(id, "not_selected"));
   assert.equal((await move(id, "not_selected", { reason: "Budget for the role was withdrawn" })).status, 200); assert.equal((await w.db.one("select state from hire_offer where id=$1", [o.id]))!.state, "withdrawn"); refused(await W.dileep.try("POST", `/hiring/offers/${o.id}/approve`, { yes: true }));
+  // on hold with an offer out: the answer waits until they are brought back, so a hold can't be skipped
+  const h = await add("Hema Held"); await move(h, "selected"); const ho = await W.shabana.post(`/hiring/candidates/${h}/offer`, { designation: "Associate", dept: "OPS", joining_on: "2026-10-10", salary_month: 30_000_00 }); await W.dileep.post(`/hiring/offers/${ho.id}/approve`, { yes: true }); await W.shabana.post(`/hiring/offers/${ho.id}/sent`); await move(h, "on_hold", { reason: "Budget check" });
+  refused(await W.shabana.try("POST", `/hiring/offers/${ho.id}/answer`, { accepted: true })); assert.equal(await stage(h), "on_hold"); await move(h, "offer"); await W.shabana.post(`/hiring/offers/${ho.id}/answer`, { accepted: true }); assert.equal(await stage(h), "accepted");
   c = await W.shabana.get(`/hiring/candidates/${id}`); assert.deepEqual(c.history.map((h: any) => [h.to_stage, h.reason]).slice(-2), [["offer", null], ["not_selected", "Budget for the role was withdrawn"]]); assert.ok(c.history.every((h: any) => h.by_name));
 });
 
@@ -90,7 +93,10 @@ test("The public form takes only what it should: open openings, one PDF or DOCX 
   const bot = await apply({ fields: { website: "http://spam.example" } }); assert.equal(bot.status, 200); assert.deepEqual(await bot.json(), { ok: true }); assert.equal(await count("candidate"), before, "nothing was saved from any of these");
   const good = await apply({ fields: { name: "Word User" }, file: { bytes: DOCX, name: "cv.docx", type: DOCX_TYPE } }); assert.equal(good.status, 200); assert.equal((await w.db.one("select f.mime from file f join candidate c on c.id=f.ref_id where f.kind='candidate' and c.name='Word User'"))!.mime, DOCX_TYPE);
   assert.equal(resumeKind(Buffer.from(PDF), "a.pdf"), "pdf"); assert.equal(resumeKind(Buffer.from(PDF), "a.docx"), null); assert.equal(resumeKind(DOCX, "a.docx", DOCX_TYPE), "docx");
-  for (let i = 0; i < 5; i++) assert.equal((await apply({ ip: "203.0.113.9" })).status, 200); await no(apply({ ip: "203.0.113.9" }), 429); await no(apply({ ip: "203.0.113.9", file: null }), 429); assert.equal((await apply({ ip: "203.0.113.10" })).status, 200, "another address is not held up");
+  for (let i = 0; i < 10; i++) assert.equal((await apply({ ip: "203.0.113.9" })).status, 200); const logged = await count("hire_apply_log"); await no(apply({ ip: "203.0.113.9" }), 429); await no(apply({ ip: "203.0.113.9", file: null }), 429); assert.equal((await apply({ ip: "203.0.113.10" })).status, 200, "another address is not held up"); assert.equal(await count("hire_apply_log"), logged + 1, "a refused try leaves no row, so hammering can't fill the table");
+  assert.equal(await count("file where kind='candidate' and uploaded_by is not null"), 0, "a resume from the form uses up nobody's daily allowance");
+  const odd = await apply({ fields: { name: "Zed\u202e\u0000 Name\u0007" } }); assert.equal(odd.status, 200); assert.equal(await count("candidate where name='Zed Name'"), 1, "hidden characters are dropped");
+  await apply({ fields: { name: "<img src=x onerror=alert(1)>" } }); assert.equal(await count("file where name ~ '[<>]'"), 0, "the file is named by HQ, not by the sender");
   assert.equal(await count("hire_apply_log where ip like '%203.0.113%'"), 0, "the address itself is not kept"); assert.equal(await count("notification where text like 'New applications: School relationship manager'"), 1, "HR is told once a day, not once an application");
 });
 
@@ -109,7 +115,7 @@ test("Bulk acts check each candidate, say how many were done, and leave the rest
   r = await W.shabana.post("/hiring/candidates/bulk", { ids: ids.slice(0, 4), action: "shortlisted" }); assert.equal(r.done, 3); assert.equal(await stage(ids[3]), "shortlisted");
   refused(await W.shabana.try("POST", "/hiring/candidates/bulk", { ids, action: "not_selected" }), "a reason first"); refused(await W.shabana.try("POST", "/hiring/candidates/bulk", { ids, action: "hired" })); refused(await W.shabana.try("POST", "/hiring/candidates/bulk", { ids: [], action: "screening" })); refused(await W.shabana.try("POST", "/hiring/candidates/bulk", { ids, action: "assign", interviewers: [] }));
   r = await W.shabana.post("/hiring/candidates/bulk", { ids: ids.slice(0, 3), action: "assign", interviewers: [W.stores.id], mode: "Phone" }); assert.equal(r.done, 3); assert.equal(await stage(ids[0]), "interview"); assert.equal((await W.stores.get("/hiring/interviews")).mine.filter((x: any) => /^Bulk/.test(x.name)).length, 3);
-  assert.equal((await W.stores.get("/hiring/interviews")).mine[0].at, null, "the time can be set later"); assert.equal(await count("notification where person_id=$1 and text like 'Interview for you: Bulk%'", [W.stores.id]), 3);
+  assert.equal((await W.stores.get("/hiring/interviews")).mine[0].at, null, "the time can be set later"); assert.equal(await count("notification where person_id=$1 and text='3 interviews for you'", [W.stores.id]), 1, "one notice, not one for each candidate"); assert.equal(await count("notification where person_id=$1 and text ilike '%interview%'", [W.stores.id]), 1);
   r = await W.shabana.post("/hiring/candidates/bulk", { ids: ids.slice(3), action: "not_selected", reason: "Role filled from the first round" }); assert.equal(r.done, 3); const rej = (await w.db.one("select stage, reason, decided_by, closed_at from candidate where id=$1", [ids[5]]))!; assert.deepEqual([rej.stage, rej.reason, rej.decided_by, !!rej.closed_at], ["not_selected", "Role filled from the first round", W.shabana.id, true]);
   assert.equal(await count("hire_move where candidate_id=any($1::uuid[]) and to_stage='not_selected' and by_id=$2", [ids, W.shabana.id]), 3);
 });
@@ -134,11 +140,32 @@ test("Rates say how they are worked out and wait for five cases; counts carry th
   } finally { await x.db.close(); day("2026-09-15"); }
 });
 
+test("HR can add a resume later: PDF or Word only, and only a file they have just added", async () => {
+  const id = await add("Resume Later"), up = async (by: World["who"][string], name: string, body: any) => (await (await w.app.request(`/api/files?name=${name}`, { method: "POST", headers: { "x-hq": "1", cookie: by.cookie }, body })).json() as any).id as string;
+  refused(await W.shabana.try("PATCH", `/hiring/candidates/${id}`, { files: [await up(W.shabana, "notes.txt", "plain words")] })); refused(await W.shabana.try("PATCH", `/hiring/candidates/${id}`, { files: [await up(W.ops, "cv.pdf", PDF)] }), "someone else's file");
+  await W.shabana.patch(`/hiring/candidates/${id}`, { files: [await up(W.shabana, "cv.pdf", PDF)] }); assert.equal((await W.shabana.get(`/hiring/candidates/${id}`)).files[0].name, "cv.pdf");
+});
+
+test("Two people pressing Joined at the same moment still make one employee", async () => {
+  const id = await add("Twice Pressed"); await move(id, "selected"); const o = await W.shabana.post(`/hiring/candidates/${id}/offer`, { designation: "Associate", dept: "OPS", joining_on: "2026-10-10", salary_month: 30_000_00 }); await W.dileep.post(`/hiring/offers/${o.id}/approve`, { yes: true }); await W.shabana.post(`/hiring/offers/${o.id}/sent`); await W.shabana.post(`/hiring/offers/${o.id}/answer`, { accepted: true });
+  const r = await Promise.all([W.shabana, W.dileep].map((p) => p.try("POST", `/hiring/candidates/${id}/join`, {}))); assert.deepEqual(r.map((x) => x.body.already).sort(), [false, true]); assert.equal(await count("person where name='Twice Pressed'"), 1);
+});
+
+test("When HQ can't tell where applications come from, they share a wider count instead of locking everyone out after a few", async () => {
+  delete process.env.TRUST_PROXY; try { for (let i = 0; i < 12; i++) assert.equal((await apply()).status, 200); } finally { process.env.TRUST_PROXY = "1"; }
+});
+
+test("The upgrade runs again safely and moves an older candidate's interviewer into an interview", async () => {
+  const c = await W.shabana.post("/r/candidate", { name: "Older Record", role: "Trainer", for_dept: "LND" }); await w.db.q("update candidate set stage='interview', interviewer_id=$2, interview_on='2026-08-01', interview_notes='Good' where id=$1", [c.id, W.ops.id]); const all = await count("candidate");
+  const sql = readFileSync(new URL("../db/019_hiring.sql", import.meta.url), "utf8"); for (let i = 0; i < 2; i++) await w.db.exec(sql);
+  const r = (await w.db.one("select stage, interviewer_id, interview_notes from candidate where id=$1", [c.id]))!; assert.deepEqual([r.stage, r.interviewer_id, r.interview_notes], ["interview", null, "Good"]); assert.equal(await count("candidate"), all); assert.equal(await count("hire_interview i join hire_interviewer x on x.interview_id=i.id where i.candidate_id=$1 and x.person_id=$2", [c.id, W.ops.id]), 1);
+});
+
 test("HR is told once about interviews tomorrow, feedback two days overdue and offers five days unanswered; nothing else happens", async () => {
   const told = (like: string) => count("notification where person_id=$1 and text like $2", [W.shabana.id, like]), a = await add("Jobs Tomorrow"), b = await add("Jobs Overdue"), c = await add("Jobs Offer");
   await W.shabana.post("/hiring/interviews", { candidate_id: a, at: "2026-09-16T10:00", interviewers: [W.ops.id] }); await W.shabana.post("/hiring/interviews", { candidate_id: b, at: "2026-09-12T10:00", interviewers: [W.loader.id] });
   await move(c, "selected"); const o = await W.shabana.post(`/hiring/candidates/${c}/offer`, { designation: "Associate", dept: "OPS", joining_on: "2026-10-20", salary_month: 28_000_00 }); await W.dileep.post(`/hiring/offers/${o.id}/approve`, { yes: true }); await W.shabana.post(`/hiring/offers/${o.id}/sent`);
-  await runJobs(w.db); await runJobs(w.db); assert.equal(await told("Interview tomorrow: Jobs Tomorrow%"), 1); assert.equal(await told("Feedback overdue: Jobs Overdue"), 1); assert.equal(await told("No answer to the offer yet%"), 0, "only after five days");
+  await w.db.q("update hire_apply_log set at=now()-interval '3 days'"); await runJobs(w.db); await runJobs(w.db); assert.equal(await count("hire_apply_log"), 0, "the form's own log is cleared after two days"); assert.equal(await told("Interview tomorrow: Jobs Tomorrow%"), 1); assert.equal(await told("Feedback overdue: Jobs Overdue"), 1); assert.equal(await told("No answer to the offer yet%"), 0, "only after five days");
   day("2026-09-21"); await runJobs(w.db); await runJobs(w.db); assert.equal(await told("No answer to the offer yet: Jobs Offer"), 1); assert.equal(await told("Feedback overdue: Jobs Overdue"), 1); assert.equal(await stage(c), "offer", "the offer is still for a person to answer"); assert.equal((await w.db.one("select state from hire_offer where id=$1", [o.id]))!.state, "sent");
   assert.equal(await count("mail where at>now()-interval '1 hour'"), 0, "no mail is written by any of this");
 });
