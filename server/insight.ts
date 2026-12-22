@@ -7,7 +7,7 @@ import { scopeSql, seesHr, seesMoney } from "./scope.ts";
 import { kpisFor, leads, METRICS } from "./people.ts";
 import { budgetView, forecast, owed, profitLoss } from "./finance.ts";
 import { deptHealth } from "./command.ts"; import { filesOf } from "./files.ts";
-import { workSql } from "./work.ts";
+import { workSql } from "./work.ts"; import { board } from "./board.ts";
 import { addDays, addMonths, days, denied, fyStart, inr, isId, missing, monthEnd, monthName, monthStart, nice, today } from "./util.ts";
 
 const IST = (c: string) => `(${c} at time zone 'Asia/Kolkata')::date`;
@@ -52,7 +52,7 @@ export async function department(q: Q, me: Me, code: string) {
   const months = back(6), flow = kinds.length ? await q.q(`select m, sum(i)::int came, sum(o)::int went from (${kinds.map(({ k, where }) => `select to_char(${IST("r.created_at")},'YYYY-MM') m, 1 i, 0 o from ${k.table} r where ${IST("r.created_at")}>=$1 and ${where} union all select to_char(${IST("r.closed_at")},'YYYY-MM'), 0, 1 from ${k.table} r where r.closed_at is not null and ${IST("r.closed_at")}>=$1 and ${where}`).join(" union all ")}) x group by 1`, [months[0]]) : [];
   const load = await q.q(`select owner_id, count(*)::int open, (count(*) filter (where due<$1))::int late from (${workSql(me)}) w where dept=$2 group by 1`, [d, code]), out = await finished(q, me, people.map((p) => p.id)), seen = new Set(people.filter((p) => leads(me, p.id) || p.id === me.id).map((p) => p.id)), targets = await kpisFor(q, [...seen]);   // targets only of people this person leads
   const late = await q.q(`select w.*, p.name owner, s.name school from (select kind, id, title, due, stage, owner_id, school_id from (${workSql(me)}) x where dept=$2 and due<$1 union all select 'launch', l.id, t.title, t.due_on, 'step', t.owner_id, l.school_id from launch_step t join launch l on l.id=t.launch_id where l.stage='running' and t.done_at is null and t.dept=$2 and t.due_on<$1) w left join person p on p.id=w.owner_id left join school s on s.id=w.school_id order by w.due limit 8`, [d, code]);   // the same late work that a department's health counts
-  return { code, name: h.name, head: h.head, state: h.state, open: h.open, late_n: h.late, very: h.very, kpi: h.kpi, vs: sameDays().to,
+  return { code, board: await board(q, me, code), name: h.name, head: h.head, state: h.state, open: h.open, late_n: h.late, very: h.very, kpi: h.kpi, vs: sameDays().to,
     measures: mine.map((m, i) => { const g = goals.find((x: Row) => x.metric === m.id); return { id: m.id, label: m.label, unit: m.unit, ...figures[i], target: g ? { target: g.target, period: g.period, actual: g.actual, state: g.state } : null }; }),
     flow: months.map((m) => ({ m: m.slice(0, 7), came: 0, went: 0, ...flow.find((f) => f.m === m.slice(0, 7)) })), waits: wait, late,
     people: people.map((p) => { const k = (targets[p.id] || []).filter((x) => x.pct != null); return { ...p, open: 0, late: 0, ...load.find((x) => x.owner_id === p.id), ...out[p.id], may: seen.has(p.id), score: k.length ? Math.round(k.reduce((s, x) => s + Math.min(100, x.pct), 0) / k.length) : null, off: k.filter((x) => x.state === "bad").map((x) => x.label) }; }) };

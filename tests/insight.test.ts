@@ -32,3 +32,14 @@ test("A list sorts by any of its columns, over the whole list, and not by hidden
   assert.deepEqual(up, [...up].sort((a: number, b: number) => a - b)); assert.deepEqual(down, [...down].sort((a: number, b: number) => b - a)); assert.equal(down[0], (await w.db.one("select max(value)::bigint v from deal"))!.v);
   for (const bad of ["nope", "value;drop table deal", "__proto__"]) assert.ok((await ceo.try("GET", `/r/deal?sort=${encodeURIComponent(bad)}&dir=asc`)).status < 500, bad);
 });
+test("Each department's charts agree with its records, and stay with the people who run it", async () => {
+  const n = async (q: string) => (await w.db.one(q))!.n, sum = (l: any[], k = "n") => l.reduce((a, x) => a + Number(x[k] || 0), 0), of = async (d: string) => (await ceo.get("/dept/" + d)).board;
+  const sales = await of("SALES"), ops = await of("OPS"), logi = await of("LOGI"), lnd = await of("LND"), tech = await of("TECH"), mkt = await of("MKT");
+  assert.equal(sum(sales.stages.filter((x: any) => x.id !== "won")), await n("select count(*)::int n from deal where stage not in ('won','lost')"));
+  assert.equal(sum(ops.issues), await n("select count(*)::int n from issue where stage not in ('resolved','closed')"));
+  assert.equal(logi.items.length, Math.min(logi.items.length, await n("select count(*)::int n from item"))); for (const i of logi.items) assert.equal(i.free, i.on_hand - i.held, i.name);
+  assert.equal(sum(lnd.content), await n("select count(*)::int n from content")); assert.equal(tech.systems.length, await n("select count(*)::int n from system"));
+  assert.ok(mkt.campaigns.every((x: any) => x.leads >= x.won)); for (const b of [sales, ops, logi, lnd, tech]) { assert.equal(b.months.length, 12); assert.ok(b.months.every((x: any) => /^\d{4}-\d\d$/.test(x.m))); }
+  assert.equal((await ceo.get("/dept/FIN")).board, null); assert.equal((await ceo.get("/dept/HR")).board, null);
+});
+test("Attendance by day covers whole weeks and never passes a hundred", async () => { const d = (await ceo.get("/hr/home")).daily; assert.equal(new Date(d.from).getUTCDay(), 1); assert.equal((Date.parse(d.to) - Date.parse(d.from)) / 864e5, 34); assert.ok(d.days.length); assert.ok(d.days.every((x: any) => x.n >= 0 && x.n <= 100 && x.d >= d.from && x.d <= d.today)); });

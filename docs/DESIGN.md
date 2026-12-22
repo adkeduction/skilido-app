@@ -16,6 +16,25 @@ The app is called **Skilido HQ** and carries the Skilido logo: the wordmark (`sk
 - Each department shows a different pair, chosen for its work. Don't put the same card on every page.
 - `Stack` (cards on top of each other) is used in one place only: Next renewals on the Finance overview.
 
+## A different overview for each portal (`boards.tsx`, `graphs.tsx`)
+
+Every overview has the same frame: three leading cards (the first is blue), then pairs of cards on a 12-column grid with 16px between them (12px on a phone). What goes in the frame depends on the question that team is run by. Don't copy a chart from one portal to another just to fill a space.
+
+| Portal | Its question | Drawn as |
+|---|---|---|
+| Command | Is the company healthy? | cash line, schools gauge, a tile for each department |
+| Sales | Are deals moving? | funnel, visit calendar, won by month |
+| Marketing | What brings leads? | leads by platform, post calendar, campaign tiles with cost per lead, lead funnel |
+| Operations | Are schools well served? | issues by area and seriousness, feedback scores, promises, onboarding plan |
+| Logistics | Will stock last and arrive on time? | delivery steps, stock against its order level, deliveries by month |
+| Learning | Do people come? | came against expected, session calendar, content by step |
+| Technology | Is it up, what is next? | system tiles, sprint days, roadmap grid, issues and downtime |
+| Finance | Where does the money go? | money in and out by month, income less each cost, account tiles, renewals |
+| HR | Who is here, who is joining? | hiring funnel, attendance calendar, size of the team |
+
+- Funnels count everyone who reached a step or went past it. Month charts mark the current month with stripes, because it isn't finished.
+- The figures come from `server/board.ts`, limited to what the reader may already open.
+
 ## Tables and lists (`rows.tsx`)
 - Every main list has tick boxes, a bar for what is chosen (spreadsheet, print, clear), and rows that slide to their new place after a sort or filter. The spreadsheet holds only what is on screen, so nobody can export more than they may see.
 - Filters are a sliding switch or sliding pills with counts.
@@ -25,7 +44,7 @@ The app is called **Skilido HQ** and carries the Skilido logo: the wordmark (`sk
 - A bill can be shared equally between departments. The odd paisa goes to the first ones, and the approver sees each part.
 
 ## On a phone
-- Scan is the middle button. Amounts are approved by sliding; a tap or a short slide does nothing. A bill page looks like a receipt.
+- The bottom bar changes with the portal (`tabs.tsx`): Today or Command first, the two lists that team opens most, then Chat and More. The scanner belongs to Finance: Scan is the middle button there and appears nowhere else. Other people attach a receipt in the expense claim form. Amounts are approved by sliding; a tap or a short slide does nothing. A bill page looks like a receipt.
 
 ## Words
 - No line under a title that repeats it. Keep one only when it tells something new (who can see documents, the CEO's summary).
