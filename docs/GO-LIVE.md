@@ -105,3 +105,17 @@ Two releases the same day.
 ### Later on 21 Dec 2026: proof on claim payments
 
 Paying back a claim now needs a proof file, the same as a bill payment. The file is kept with the claim, so the person paid can open it. No database change. Back out with `npx wrangler rollback --name skilido-hq` and the saved function in `data/backups/release-before-fin360-2026-12-21`.
+
+## 22 Dec 2026: HR and Finance operations
+
+Hiring, onboarding, letters, reviews and training, work plans, the HR overview, one Books workspace (bank and entries together), the new GST page, printed reports and lists, and payslips on each person's Documents page.
+
+- Database changes `017_letters`, `019_hiring`, `020_onboarding`, `021_growth`, `022_plan` (there is no 018), applied as one change. They add tables. Existing rows change in two places: a candidate's interviewer moves into the new interviews table, and reviews with no type become "Quarterly".
+- Backup before it: `data/backups/hosted-2026-12-22-before-hr-ops` (24,833 rows in 96 tables). Rehearsed on it: every table kept its rows, the books balance. The server as it ran before: `data/backups/release-before-hr-ops-2026-12-22`.
+- Screens `645eda99-b35c-4303-a331-fcf9c93ea585`; before it `a52fc1cd-3375-4a71-9d77-98ca7963a978`.
+- Back out: `npx wrangler rollback a52fc1cd-3375-4a71-9d77-98ca7963a978 --name skilido-hq` and redeploy the saved function. The new tables can stay. The older screens won't show who interviews a candidate, because that now lives in `hire_interview`.
+- The first server deploy was refused: the host can't read a bundle that waits (top-level `await`) while it loads. The new screens were up without their server for a few minutes and were rolled back until it was fixed. `hosting/build.mjs` now refuses such a bundle. Deploy the server first, check a new address answers 401 signed out, then the screens.
+- The sample workspace got sample records for the new pages once, from `addOpsSamples` in `server/sample.ts` (marked in `job_run` as `sample`). It only runs on a sample workspace's timer.
+- Checked live: the pages above as the Finance and HR head, the CEO's company calendar, and an Accounts Associate refused on HR, candidates, letters and finance reports. 382 tests pass.
+
+Before real use: the public application form allows 100 tries for all visitors together, because the screens' worker does not pass on a visitor's address. Give the worker a shared secret so the server can trust the address, then the limit is 10 for each visitor. Letter templates need the CEO's approval and a signatory.
