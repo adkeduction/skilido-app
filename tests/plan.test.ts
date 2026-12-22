@@ -21,6 +21,7 @@ test("Staff see their own and shared work, heads their department, the CEO every
   for (const p of [W.rakesh, W.mkt, W.shabana]) assert.equal((await p.try("GET", "/plan/dept/SALES")).status, 403); assert.equal((await W.dileep.try("GET", "/plan/dept/NOPE")).status, 404); assert.equal((await call(w.app, "GET", "/plan/dept/SALES")).status, 401);
   for (const p of [W.rakesh, W.fellow1]) refused(await p.try("GET", "/plan/company")); const c = await W.dileep.get("/plan/company?month=2026-09"); assert.ok(has(c, mine)); assert.equal(c.company, true); assert.equal(c.depts.length, 8);
   for (const [path, b] of [["", { title: "x" }], ["/state", { to: "done" }], ["/extend", { new_due: "2026-09-30", reason: "because of travel" }]] as [string, any][]) { assert.equal((await W.fellow1.try("POST", `/plan/entry/${other}${path}`, b)).status, 404); assert.equal((await W.rakesh.try("POST", `/plan/entry/${other}${path}`, b)).status, 404); }
+  assert.equal((await W.fellow1.try("GET", `/plan/entry/${other}`)).status, 404); const one = await W.fellow1.get(`/plan/entry/${mine}`); assert.deepEqual([one.can.done, one.can.edit, one.can.cancel, one.can.extend], [true, false, false, true]); assert.ok(f.todo.entries.some((e: any) => e.id === mine) && !f.todo.entries.some((e: any) => e.id === other));
   refused(await W.fellow1.try("POST", `/plan/entry/${all}`, { title: "Changed" })); refused(await W.fellow1.try("POST", `/plan/entry/${all}/state`, { to: "done" }));
 });
 test("Staff plan only their own work, and entries are checked", async () => {
