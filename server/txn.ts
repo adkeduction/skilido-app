@@ -1,6 +1,6 @@
 // One money document told the same way whatever it is: an invoice, a bill, a cash-book entry or a claim. And what the Finance home shows first.
 // Nothing here keeps a figure of its own: every amount is read from the document or from the journal lines it posted.
-import type { Q, Row } from "./db.ts"; import { setting, type Me } from "./ctx.ts"; import { filesOf } from "./files.ts"; import { seesMoney } from "./scope.ts";
+import type { Q, Row } from "./db.ts"; import { setting, type Me } from "./ctx.ts"; import { filesOf } from "./files.ts"; import { seesMoney } from "./scope.ts"; import { equal } from "./finance.ts";
 import { addDays, addMonths, days, denied, inr, isId, missing, monthName, monthStart, today } from "./util.ts";
 export const TXN_KINDS = ["invoice", "bill", "entry", "claim"];
 type Can = { approve: boolean; pay: boolean; receive: boolean; email: boolean; edit: boolean; void: boolean };
@@ -47,6 +47,7 @@ async function bill(q: Q, me: Me, id: string) {
     status: late ? (r.stage === "part_paid" ? "Part paid, late" : "Late") : ({ draft: "To check", waiting: "With the CEO", approved: "To pay", part_paid: "Part paid", paid: "Paid", void: "Void" } as Row)[r.stage], about: r.vendor_ref ? `Their bill number ${r.vendor_ref}` : "", doc_kind: "bill",
     dates: { on: r.on_date, due: r.due_on, created: r.created_at, settled: r.stage === "paid" ? payments.at(-1)?.on || null : null },
     amounts: { before_tax: r.amount, gst: gstOf(0, 0, 0, r.gst), tds: pays.reduce((a, x) => a + x.tds, 0), total: r.total, paid: r.paid, due: r.total - r.paid },
+    shares: r.share_depts?.length > 1 ? equal(r.goods ?? r.amount, r.share_depts.length).map((v, i) => ({ dept: r.share_depts[i], v })) : [],
     lines: [{ description: r.title, qty: 1, rate: r.amount, gst_pct: null, amount: r.amount }], payments, documents: [...files.map((f) => fileDoc(f, "bill")), ...pays.flatMap((x) => ((proofs as any)[x.id] || []).map((f: Row) => fileDoc(f, "proof")))],
     links: [{ label: r.vendor, kind: "vendor", id: r.vendor_id, what: "Supplier" }, { label: r.account_name, kind: "account", id: r.account, what: "Cost" }, ...(r.school_id ? [{ label: r.school, kind: "school", id: r.school_id, what: "School" }] : []), ...(r.campaign_id ? [{ label: r.campaign, kind: "campaign", id: r.campaign_id, what: "Campaign" }] : []), ...(r.po_id ? [{ label: r.po_key, kind: "po", id: r.po_id, what: "Purchase order" }] : []), ...(r.subscription_id ? [{ label: r.subscription, kind: "subscription", id: r.subscription_id, what: "Subscription" }] : []), ...(own ? [{ label: "Money owed to suppliers", kind: "journal", id: own, account: "2000", what: "Ledger entry" }] : [])],
     journal: await journalOf(q, "j.source_id=$1", [id]), trail: await trailOf(q, [id]),

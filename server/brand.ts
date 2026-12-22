@@ -1,6 +1,6 @@
 // The Skilido letterhead. Every formal document (invoices, receipts, payslips, statements, HR letters) is drawn on it, so they all look like one company's paper.
 // Nothing here is invented: the footer prints only the company details that are set in Settings, and the signatory block prints only the name and title it is given.
-import PDF from "pdfkit";
+import { LOGO } from "./logo.ts"; import PDF from "pdfkit";
 import type { Company } from "./finance.ts";
 export const NAVY = "#131b33", INK = "#101828", SOFT = "#667085", RULE = "#E4E7EC", L = 48, R = 547, W = R - L, TOP = 124, END = 752, /** The height the signatory block needs. */ SIGN = 112;
 export const money = (p: number) => (p / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), day = (d: any) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
@@ -39,11 +39,8 @@ export function page(co: Company, head: Head): Page {
   d.sign = (o) => { let y = d.room(SIGN) + 16; if (o.forCo !== false && d.co.name) y = d.t(`For ${d.co.name}`, L, y, { w: 300 }); y += 44; d.moveTo(L, y).lineTo(L + 170, y).lineWidth(0.75).strokeColor(SOFT).stroke(); y = d.t(o.name, L, y + 6, { b: 1, w: 300 }); if (o.title) y = d.t(o.title, L, y, { c: SOFT, w: 300 }); d.y = y + 8; return d.y; };
   d.x = L; d.y = TOP; return d;
 }
-/** The Skilido mark from web/public/icon.svg, drawn as vectors. */
-function mark(d: PDFKit.PDFDocument, x: number, y: number, size: number) {
-  const k = size / 32; d.save().roundedRect(x, y, size, size, 8 * k).fill("#16235a").roundedRect(x, y, size, size, 8 * k).lineWidth(0.6).strokeOpacity(0.35).stroke("#ffffff").strokeOpacity(1);
-  d.lineWidth(3 * k).lineCap("round").strokeColor("#ffffff").moveTo(x + 9 * k, y + 9 * k).lineTo(x + 9 * k, y + 23 * k).moveTo(x + 9 * k, y + 16 * k).lineTo(x + 18 * k, y + 16 * k).moveTo(x + 18 * k, y + 9 * k).lineTo(x + 18 * k, y + 23 * k).stroke(); d.circle(x + 24 * k, y + 21.5 * k, 2.5 * k).fill("#ffc12c").restore();
-}
+/** The Skilido icon, with its corners rounded. */
+function mark(d: PDFKit.PDFDocument, x: number, y: number, size: number) { d.save().roundedRect(x, y, size, size, size / 4).clip().image(LOGO, x, y, { width: size, height: size }).restore(); d.roundedRect(x, y, size, size, size / 4).lineWidth(0.6).strokeOpacity(0.35).stroke("#ffffff").strokeOpacity(1); }
 /** The name at the left and the title at the right, each on one line. The title takes what it needs; a long name is set smaller, and only then cut. */
 function band(d: PDFKit.PDFDocument, title: string, name: string) {
   const put = (s: string, x: number, room: number, right = false) => { s = clean(s); let z = 15; d.font("Helvetica-Bold").fillColor("#ffffff"); while (z > 9 && d.fontSize(z).widthOfString(s) > room) z -= 0.5; if (d.fontSize(z).widthOfString(s) > room) { while (s && d.widthOfString(s + "...") > room) s = s.slice(0, -1); s = s.trimEnd() + "..."; } const w = d.widthOfString(s); d.text(s, right ? R - w : x, 38 - z * 0.36, { lineBreak: false }); return w; };

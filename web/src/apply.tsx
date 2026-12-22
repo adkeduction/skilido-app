@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, typ
 import { api, ApiError, useToast, type Any } from "./lib.tsx"; import { Drawn, Empty, Wait } from "./ui.tsx"; import { Preview } from "./preview.tsx"; import "./hiring.css";
 
 const MyInterviews = lazy(() => import("./hiring.tsx").then((m) => ({ default: m.MyInterviews }))), MOST = 5_000_000;
-const Top = ({ children }: { children?: ReactNode }) => <header className="hi-ptop"><span className="brand"><img src="/icon.svg" alt="" width="28" height="28" />Skilido</span>{children}</header>;
+const Top = ({ children }: { children?: ReactNode }) => <header className="hi-ptop"><span className="brand"><img src="/mark.png" alt="" width="28" height="28" />Skilido</span>{children}</header>;
 const Say = () => { const t = useToast(); return <div className="toasts">{t && <div key={t.n} className={"toast" + (t.bad ? " bad" : "")} role={t.bad ? "alert" : "status"}><Drawn bad={t.bad} />{t.text}</div>}</div>; };
 
 export default function Apply() { const [, p] = useRoute("/apply/:token"), token = p?.token || ""; return token === "interviews" ? <Mine /> : <Opening token={token} />; }

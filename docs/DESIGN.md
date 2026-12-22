@@ -1,13 +1,31 @@
 # How HQ looks, and why
 
-Skilido blue on white. One title on each page, the content straight after it, one strong button.
+The app is called **Skilido HQ** and carries the Skilido logo: the wordmark (`skilido.webp`) in the side menu and phone bar, the icon on devices and printed papers (`mark.png`, `server/logo.ts`). Blue on a pale grey page, white rounded cards, one strong button.
+
+`web/src/look.css` loads after `style.css` and holds the look from December 2026. Change the look there.
 
 ## Colour
-- **Navy** `#1b2d73` to `#121c4a`: the side menu. **Strong blue** `#1f55c4`: what you press, and where you are. **Sky** `#2f95de`: what is expected. **Pale blue** `#e7effd`, `#f0f5fe`: groups, table headings, chosen rows. **Yellow** `#ffc12c`: unread counts on navy.
+- **Ink** `#0d1330`: headings and the open department tab. **Blue** `#1b36d8`: what you press, and where you are. **Pale blue** `#e6ebff`: chosen rows. **Page** `#f1f2f7`. **Yellow** `#ffc12c`: unread counts.
 - **Green** is good: money in, work finished, on track, Approve. **Yellow** is watch: due today, running fast, waiting. **Red** is late, lost, over budget, Decline. Never use these three for decoration.
 - Colour never speaks alone: a word, an arrow or a legend goes with it.
-- Charts: work in `--s1` blue and finished green; income green and expenses red, always in that order with a legend; recorded blue and expected sky, dashed. Run a colour-blind check before changing a pair.
+- Charts: `#2340e0`, `#e39a00`, `#7fb4f5` in that order, always with a legend or label. The month that isn't finished is striped. Run a colour-blind check before changing one.
 - Each department icon has its own blue (`.d-SALES` and so on).
+
+## Overview cards (`cards.tsx`)
+- `Slides`: one card, several views, a switch that slides between them. `Gauge`: up to three parts of a whole. `Blocks`: two or three figures side by side with the change on top. `Goal`: a target and how far along it is. The line chart carries its newest figure in a bubble.
+- Each department shows a different pair, chosen for its work. Don't put the same card on every page.
+- `Stack` (cards on top of each other) is used in one place only: Next renewals on the Finance overview.
+
+## Tables and lists (`rows.tsx`)
+- Every main list has tick boxes, a bar for what is chosen (spreadsheet, print, clear), and rows that slide to their new place after a sort or filter. The spreadsheet holds only what is on screen, so nobody can export more than they may see.
+- Filters are a sliding switch or sliding pills with counts.
+
+## Scan a bill (`scan.tsx`)
+- Camera or upload, up to three pages, then the usual bill form (Finance and the CEO) or expense claim (everyone). HQ does not read the amounts from the picture: the person types them.
+- A bill can be shared equally between departments. The odd paisa goes to the first ones, and the approver sees each part.
+
+## On a phone
+- Scan is the middle button. Amounts are approved by sliding; a tap or a short slide does nothing. A bill page looks like a receipt.
 
 ## Words
 - No line under a title that repeats it. Keep one only when it tells something new (who can see documents, the CEO's summary).
@@ -18,7 +36,7 @@ Skilido blue on white. One title on each page, the content straight after it, on
 - `Kpi`: label, figure, one change line, then target and meter if there is one. `lead` fills one card with blue: one per page. Behind and Watch tint the card.
 - `Due`: late is a red tag, today a yellow one, other dates plain.
 - `.tools`: filters, find, then the button, on one row. `.btn.p` once per view; `.btn.yes` and `.btn.no` for decisions.
-- Tables: pale blue heading, 48 px rows (56 with two lines), numbers right-aligned. On a phone the less needed columns go under the name.
+- Tables: pale heading, 48 px rows (56 with two lines), numbers right-aligned. On a phone the less needed columns go under the name.
 
 ## Motion
 - Things arrive once, under 0.35 s; springs never bounce; a press shrinks to 97% at once.
