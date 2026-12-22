@@ -113,9 +113,10 @@ export async function bulk(c: Ctx, b: Row) {
 export async function candidates(q: Q, me: Me) {
   hrOnly(me); const rows = await q.q(`select c.id, c.key, c.name, c.role, c.for_dept, c.email, c.phone, c.source, c.stage, c.stage_at, c.created_at, c.opening_id, c.via, c.interview_on, c.person_id, c.reason, c.held_from, c.dupe_of is not null dupe, o.title opening,
     (select json_build_object('id',f.id,'name',f.name,'mime',f.mime) from file f where f.kind='candidate' and f.ref_id=c.id order by f.at desc limit 1) resume,
-    (select x.state from hire_offer x where x.candidate_id=c.id order by x.seq desc limit 1) offer,
+    (select x.state from hire_offer x where x.candidate_id=c.id order by x.seq desc limit 1) offer, exists(select 1 from hire_interview i where i.candidate_id=c.id and i.state<>'cancelled') met,
     (select count(*)::int from hire_interview i join hire_interviewer w on w.interview_id=i.id where i.candidate_id=c.id and (i.state='done' or (i.state='scheduled' and i.at<$1)) and not exists(select 1 from hire_feedback f where f.interview_id=i.id and f.person_id=w.person_id and f.submitted_at is not null)) feedback_due
     from candidate c left join opening o on o.id=c.opening_id order by c.created_at desc limit 3000`, [now().toISOString()]);
+  for (const r of rows) r.next = nextFor(me, r, r.offer ? { state: r.offer } : undefined, r.met);
   return { rows, openings: await q.q("select id, key, title, dept, state from opening order by state<>'open', title"), figures: await figures(q), stages: [...PIPE, ...OUT].map((id) => ({ id, label: LABEL[id] })), criteria: CRITERIA, modes: MODES };
 }
 const interviewsOf = (q: Q, where: string, p: any[]) => q.q(`select i.id, i.candidate_id, i.round, i.at, i.mode, i.place, i.state, (select coalesce(json_agg(json_build_object('id',p.id,'name',p.name,'given',exists(select 1 from hire_feedback f where f.interview_id=i.id and f.person_id=p.id and f.submitted_at is not null)) order by p.name),'[]') from hire_interviewer w join person p on p.id=w.person_id where w.interview_id=i.id) interviewers,
