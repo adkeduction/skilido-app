@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skilido HQ redesign</title>
+<meta name="claude:search" content="Design proposal for an internal company app: choose an app name and logo, then try the laptop dashboards, sliding tables and charts, three working phone screens and a bill scanner. Royal blue, white and yellow. Also called a UI mockup, prototype or app concept. All figures are samples.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.2.5/index.css">
+<link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><a class="brand" href="#brand"><i data-mark></i><b data-name></b></a><nav class="seg" id="jump" aria-label="Parts of this preview"><a href="#brand">Name</a><a href="#laptop">Laptop</a><a href="#phone">Phone</a><a href="#scan">Scanner</a></nav></header>
+
+<section class="band" id="brand"><div class="wrap brandgrid">
+  <div class="poster" aria-hidden="true"><div id="big"></div><p id="bigname"></p></div>
+  <div class="choose"><h1>Pick a name and a logo</h1><p class="lead">Tap one of each. The laptop and phone below change with you.</p>
+    <h2>Name</h2><div class="opts" id="names" role="radiogroup" aria-label="Name"></div>
+    <h2>Logo</h2><div class="logos" id="logos" role="radiogroup" aria-label="Logo"></div><p class="why" id="why" aria-live="polite"></p></div>
+</div></section>
+
+<section class="band canvas" id="laptop"><div class="wrap"><div class="sechead"><h2>Laptop</h2><p>Switch the person, slide between the pages, drag along the chart, tap the stacked cards. The figures are samples.</p></div>
+  <div class="mac"><div class="app"><aside><a class="brand"><i data-mark></i><b data-name></b></a><div class="nav" id="nav"></div><p class="tiny">Sample data</p></aside>
+    <main><div class="bar"><div class="find"><svg><use href="#i-find"/></svg>Find or ask</div><div class="seg" id="role" role="tablist" aria-label="Whose dashboard"></div><button class="btn dark" id="barscan"><svg><use href="#i-scan"/></svg>Scan a bill</button></div><div class="slide"><div id="view"></div></div></main>
+    <div class="drawer" id="drawer" aria-hidden="true"></div></div></div></div></section>
+
+<section class="band sky" id="phone"><div class="wrap"><div class="sechead"><h2>Phone</h2><p>All three work. Use the tabs in the first, slide to approve in the second, choose departments in the third.</p></div><div class="phones" tabindex="0" aria-label="Phone screens"><div class="ph" id="p1"></div><div class="ph" id="p2"></div><div class="ph" id="p3"></div></div></div></section>
+
+<section class="band ink" id="scan"><div class="wrap scangrid"><div class="ph cam" id="p4"></div><div><h2>Point, check, send</h2><p class="lead">The bar in the logo becomes the line that reads the bill.</p><ol class="steps" id="steps"></ol>
+  <div class="row"><button class="btn yellow" id="doscan">Scan the sample bill</button><label class="btn ghost" for="file">Upload a photo or PDF</label><input id="file" type="file" accept="image/*,application/pdf" class="vh"></div>
+  <p class="fine">In this preview the sample bill is read for you. Your own file is shown but not read or sent anywhere. In HQ, this opens the phone's camera.</p></div></div></section>
+
+<section class="band" id="done"><div class="wrap donegrid"><div><h2>Your choices</h2><p class="lead" id="pick"></p></div><div class="row"><button class="btn blue" id="copy">Copy my choices</button><span id="copied" role="status"></span></div></div></section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<script src="app.js"></script></body></html>
