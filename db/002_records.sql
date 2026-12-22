@@ -845,7 +845,7 @@ create table paper (
   sample boolean not null default false,
   title text not null,
   person_id uuid not null,
-  type text check (type in ('Offer letter', 'Agreement', 'ID proof', 'Certificate', 'Declaration', 'Policy', 'Employment history', 'Other')),
+  type text check (type in ('Offer letter', 'Appointment letter', 'Agreement', 'ID proof', 'Certificate', 'CV', 'Bank details', 'Declaration', 'Policy', 'Employment history', 'Other')),
   link text,
   issued_on date,
   expires_on date,
