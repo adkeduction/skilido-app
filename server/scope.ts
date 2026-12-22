@@ -35,6 +35,7 @@ export function canEdit(me: Me, k: Kind, r: Row): boolean {
 /** Columns hidden from this person on a row they can otherwise read. */
 export function hide(me: Me, k: Kind, r: Row): Row {
   if (k.id === "review" && r.person_id === me.id && !me.ceo && r.stage !== "shared") return { ...r, manager_note: null, agreed: null };
+  if (k.id === "review" && r.person_id !== me.id && r.stage === "self_view" && r.self_note) return { ...r, self_note: null };   // a draft is the writer's own until it is sent
   if (k.id === "item" && !me.ceo && !me.heads.includes("LOGI") && !me.heads.includes("FIN")) return { ...r, value: null };
   if (k.id === "campaign" && "spent" in r && !me.ceo && !["MKT", "SALES", "FIN"].some((d) => me.heads.includes(d))) return { ...r, spent: null, won_value: null };
   return r;
