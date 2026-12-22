@@ -1,0 +1,29 @@
+/* Reviews, training and concerns. Class names start with gr-. */
+.gr-strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--surface);border-radius:14px;box-shadow:var(--card);margin-bottom:16px;overflow:hidden}
+.gr-strip>*{display:grid;gap:2px;align-content:start;min-width:0;padding:12px 18px 13px;text-align:left;border-left:1px solid var(--line)}.gr-strip>:first-child{border-left:0}
+.gr-strip>button{transition:background .12s}.gr-strip>button:hover{background:#f6f8fc}.gr-strip>button:focus-visible{outline-offset:-2px;border-radius:0}.gr-strip>button[aria-pressed=true]{background:var(--accent-soft)}
+.gr-strip span{font-size:12.5px;color:var(--ink2);font-weight:540}.gr-strip b{font-size:20px;font-weight:640;letter-spacing:-.02em;line-height:1.3;font-variant-numeric:tabular-nums}.gr-strip .bad b{color:var(--bad)}.gr-strip .warn b{color:var(--warn)}
+.gr-top{margin-bottom:14px}.gr-name{display:grid;gap:1px;min-width:0;padding:6px 0}.gr-name>:first-child{font-weight:560}.gr-basis{max-width:60ch;line-height:1.45}.gr-under{margin:10px 2px 0;max-width:86ch}
+/* the panel */
+.panel:has(.gr-two){width:min(980px,calc(100vw - 20px))}
+.gr-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0 28px;align-items:start}.gr-main{min-width:0}
+.gr-meta{display:flex;flex-wrap:wrap;gap:2px 14px;margin:6px 0 16px;color:var(--ink2);font-size:13px}
+.gr-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px 0;padding:0;margin:0 0 20px;font-size:13px;color:var(--ink3)}.gr-steps li{display:flex;align-items:center;gap:7px}.gr-steps li+li::before{content:"";width:18px;height:1px;background:var(--line2);margin:0 9px}
+.gr-steps i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2)}.gr-steps .past{color:var(--ink2)}.gr-steps .past i{background:var(--ok-dot);box-shadow:none}.gr-steps .now{color:var(--accent-ink);font-weight:600}.gr-steps .now i{background:var(--accent);box-shadow:none}
+.gr-part{padding:16px 0;border-top:1px solid var(--line)}.gr-part>header{display:flex;align-items:center;gap:8px;min-height:28px;margin-bottom:8px}.gr-part h2{font-size:15px}.gr-part .pre{max-width:70ch}.gr-part textarea.in{min-height:92px}
+.gr-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.gr-acts .err{flex:1 1 100%}
+.gr-rate{display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--line)}.gr-rate>.row{justify-content:space-between;flex-wrap:wrap;gap:6px 12px}.gr-rate .t{font-weight:560;font-size:13.5px}
+.gr-five{display:flex;gap:4px}.gr-five button{width:34px;height:32px;border-radius:9px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--line2);transition:background .12s,color .12s}.gr-five button:hover{background:var(--fill)}.gr-five button[aria-checked=true]{background:var(--accent);color:#fff;box-shadow:none}
+.gr-said{display:grid;gap:10px;margin:12px 0 0}.gr-said>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:2px 14px;font-size:13.5px}.gr-said dt{font-weight:560}.gr-said dd{overflow-wrap:anywhere}.gr-said dd b{font-weight:600}
+/* evidence: read from the records, so it looks like a printout beside the form */
+.gr-ev{position:sticky;top:0;background:var(--accent-soft);border-radius:14px;padding:14px 16px;font-size:13px}.gr-ev h2{font-size:14px}.gr-ev h3{margin:14px 0 4px;font-size:12.5px}
+.gr-ev dl{display:grid;gap:5px;margin:0}.gr-ev dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.gr-ev dt{color:var(--ink2);min-width:0}.gr-ev dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.gr-ev dd small{font-weight:400;color:var(--ink2);font-size:12px}.gr-ev .past{grid-column:1/-1;color:var(--ink2);font-size:12px}
+.gr-log{list-style:none;display:grid;gap:0;padding:0;margin:0}.gr-log li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.gr-log li:first-child{border-top:0}.gr-log time{color:var(--ink3);font-size:12px;white-space:nowrap}.gr-log .pre{grid-column:1/-1;font-size:14px}.gr-log .ev{color:var(--ink2)}
+.gr-item{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.gr-item:first-child{border-top:0}.gr-item .tick{margin-top:1px;flex:none}
+.gr-exp{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) 32px;gap:8px;align-items:center;margin-bottom:8px}.gr-exp.h{font-size:12.5px;color:var(--ink2);margin-bottom:4px}
+.gr-pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.gr-pick button{height:30px;padding:0 11px;border-radius:15px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;font-weight:540}.gr-pick button:hover{background:var(--fill)}
+.gr-lock{display:flex;gap:9px;align-items:flex-start;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px;line-height:1.5}.gr-lock svg{width:16px;height:16px;flex:none;margin-top:2px}
+.gr-why{white-space:normal;line-height:1.45;max-width:72ch}
+@media (max-width:900px){.gr-two{grid-template-columns:minmax(0,1fr)}.gr-ev{position:static;margin:16px 0 4px}.gr-strip{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.gr-strip>*{padding:10px 14px;border-left:0}.gr-strip>:nth-child(even){border-left:1px solid var(--line)}.gr-strip>:nth-child(n+3){border-top:1px solid var(--line)}
+  .gr-five button{width:44px;height:40px}.gr-said>div{grid-template-columns:minmax(0,1fr)}.gr-exp{grid-template-columns:1fr 1fr 32px}.gr-exp.h{display:none}.gr-exp>:nth-child(3){grid-column:1}.gr-steps li+li::before{width:10px;margin:0 6px}}
+@media (prefers-reduced-motion:reduce){.gr-strip>button,.gr-five button{transition:none}}
