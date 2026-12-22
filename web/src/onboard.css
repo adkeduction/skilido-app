@@ -1,0 +1,67 @@
+/* Onboarding, the document checklist and the person panel (web/src/onboard.tsx, web/src/profile.tsx). Colours and parts come from style.css. */
+.ob-rows{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.ob-row{display:flex;align-items:flex-start;gap:11px;padding:11px 12px;min-width:0}
+.ob-row+.ob-row{border-top:1px solid var(--line)}
+.ob-row.off .ob-name{color:var(--ink2)}
+.ob-dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--fill2);box-shadow:inset 0 0 0 1.5px var(--ink3)}
+.ob-dot.ok{background:var(--ok-dot);box-shadow:none}
+.ob-dot.accent{background:var(--s1);box-shadow:none}
+.ob-dot.bad{background:var(--bad-dot);box-shadow:none}
+.ob-dot.na{background:none;box-shadow:inset 0 0 0 1.5px var(--line2)}
+.ob-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ob-name{font-size:14px;font-weight:540;overflow-wrap:anywhere}
+.ob-sub{font-size:13px;color:var(--ink2)}
+.ob-main .files{justify-content:flex-start;margin-top:3px}
+.ob-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:56%}
+.ob-row .tick{margin-top:1px}
+.ob-prog{display:flex;flex-direction:column;gap:7px;margin:2px 0 14px}
+.ob-prog b{font-size:22px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ob-h3{padding:0;margin:16px 0 8px;font-size:13px;font-weight:620;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.ob-h3 .n{color:var(--ink3);font-weight:500;font-variant-numeric:tabular-nums}
+.ob-h3 .acts{margin-left:auto}
+.ob-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--ink2)}
+.ob-log b{color:var(--ink);font-weight:560}
+.ob-none{font-size:13.5px;color:var(--ink2);padding:14px;border:1px dashed var(--line2);border-radius:12px;text-align:center}
+/* the page */
+.ob-tile{text-align:left;gap:7px}
+.ob-tile b{font-size:14px;font-weight:540}
+.ob-tile .ob-line{display:flex;justify-content:space-between;gap:8px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.ob-cell{display:flex;align-items:center;gap:8px}
+.ob-cell .meter{width:74px;flex:none;margin:0}
+.ob-set{display:grid;gap:8px}
+.ob-set-row{display:grid;grid-template-columns:minmax(150px,2fr) minmax(130px,1.2fr) minmax(130px,1.1fr) auto auto;gap:8px;align-items:center}
+.ob-set-row.t3{grid-template-columns:minmax(150px,2fr) minmax(130px,1.2fr) 92px auto}
+.ob-set-row label{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.ob-set-head{font-size:12.5px;color:var(--ink3)}
+.ob-days{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ob-days .in{width:76px}
+/* the person panel */
+.ob-head{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.ob-head b{font-size:17px;font-weight:650;letter-spacing:-.014em;display:block}
+.ob-head span.sub{font-size:13px;color:var(--ink2)}
+.ob-tabs{display:flex;gap:4px;overflow-x:auto;padding:0 20px 10px;scrollbar-width:none;border-bottom:1px solid var(--line);flex:none}
+.ob-tabs::-webkit-scrollbar{display:none}
+.ob-tabs button{height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:540;color:var(--ink2);white-space:nowrap;flex:none;transition:background .12s,color .12s}
+.ob-tabs button:hover{background:var(--fill)}
+.ob-tabs button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink)}
+.ob-tabs i{font-style:normal;margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}
+.ob-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:6px}
+.ob-facts>div{background:var(--surface);padding:11px 13px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ob-facts span{font-size:12.5px;color:var(--ink2)}
+.ob-facts b{font-size:19px;font-weight:640;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ob-facts small{font-size:12.5px;color:var(--ink2)}
+.ob-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.ob-table th{text-align:right;font-weight:540;color:var(--ink2);font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ob-table td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
+.ob-table th:first-child,.ob-table td:first-child{text-align:left;padding-left:0}
+.ob-table tr:last-child td{border-bottom:0}
+.ob-kpi{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.ob-kpi+.ob-kpi{margin-top:8px}
+.ob-kpi header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ob-kpi header b{font-weight:560;flex:1;min-width:0}
+.ob-kpi .spark{width:120px;height:34px;flex:none}
+.ob-kpi .fig1{font-size:19px;font-weight:640;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ob-still{cursor:default}
+.ob-still:hover{background:none}
+.ob-foot{flex-wrap:wrap}
+@media (max-width:640px){.ob-acts{max-width:100%;justify-content:flex-start}.ob-row{flex-wrap:wrap}.ob-row .ob-acts{flex-basis:100%;padding-left:20px}.ob-set-row,.ob-set-row.t3{grid-template-columns:1fr 1fr}.ob-set-head{display:none}.ob-tabs{padding:0 14px 10px}}
