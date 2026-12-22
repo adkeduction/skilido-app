@@ -104,7 +104,7 @@ export async function queue(q: Q) {
     row("bills_late", "Bill past its due date", "Bills past their due date", "/w/FIN/bills?show=late", await one("select total-paid v, true late from bill where stage in ('approved','part_paid') and due_on<$1", [t]), "bad"),
     row("bills_due", "Bill due in the next 7 days", "Bills due in the next 7 days", "/w/FIN/bills?show=due", await one("select total-paid v, false late from bill where stage in ('approved','part_paid') and due_on between $1 and $2", [t, addDays(t, 7)]), "warn"),
     row("claims_pay", "Claim to pay back", "Claims to pay back", "/w/FIN/claims", await one("select amount v, false late from request where type='expense' and stage in ('approved','awaiting')"), "warn"),
-    row("bank_match", "Bank line to match", "Bank lines to match", "/w/FIN/bank", await one("select abs(amount) v, false late from bank_txn where line_id is null"), "warn"),
+    row("bank_match", "Bank line to match", "Bank lines to match", "/w/FIN/ledger?v=reconcile", await one("select abs(amount) v, false late from bank_txn where line_id is null"), "warn"),
     row("filings_due", "Filing due within a week", "Filings due within a week", "/w/FIN/filing", await one("select 0 v, due_on<$1 late from filing where stage<>'filed' and due_on<=$2", [t, addDays(t, 7)]), "warn", false),
     row("subscriptions_renew", "Subscription renewing in 14 days", "Subscriptions renewing in 14 days", "/w/FIN/subscription", await one("select amount v, false late from subscription where stage='active' and next_on<=$1", [addDays(t, 14)]), "ok"),
   ];
