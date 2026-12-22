@@ -809,7 +809,7 @@ create index on filing(created_at desc);
 create table candidate (
   id uuid primary key default gen_random_uuid(),
   key text not null unique,
-  stage text not null default 'applied' check (stage in ('applied', 'screening', 'interview', 'offer', 'hired', 'not_selected')),
+  stage text not null default 'applied' check (stage in ('applied', 'screening', 'shortlisted', 'interview', 'selected', 'offer', 'accepted', 'hired', 'on_hold', 'not_selected', 'withdrawn')),
   owner_id uuid references person(id),
   created_by uuid references person(id),
   created_at timestamptz not null default hq_now(),
