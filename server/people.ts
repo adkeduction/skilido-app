@@ -11,12 +11,13 @@ const scrypt = promisify(scryptCb) as (p: string, s: Buffer, n: number, o: any) 
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function hashPass(p: string) { const s = randomBytes(16); return `${s.toString("base64")}.${(await scrypt(p, s, 32, COST)).toString("base64")}`; }
 async function passOk(p: string, h: string) { const [s, k] = h.split(".").map((x) => Buffer.from(x, "base64")); return timingSafeEqual(await scrypt(p, s, 32, COST), k); }
-const DUMMY = await hashPass(randomBytes(8).toString("hex")), tries = new Map<string, { n: number; until: number }>();
+/** Checked when the name is unknown, so a wrong name takes as long as a wrong password. Not awaited here: the host can't read a file that waits while it loads. */
+const DUMMY = hashPass(randomBytes(8).toString("hex")), tries = new Map<string, { n: number; until: number }>();
 /** Eight wrong tries for one name from one place. The same name from anywhere has a far higher limit, so a stranger can't lock someone out by guessing. */
 function slow(keys: string[]) { const t = Date.now(); if (tries.size > 5000) for (const [k, v] of tries) if (v.until < t) tries.delete(k); for (const k of keys) { const x = tries.get(k); if (x && x.until > t && x.n >= (k.startsWith("ip:") ? 40 : k.startsWith("n:") ? 200 : 8)) throw new Fail(429, "Too many tries. Wait 15 minutes, or ask HR for a new link."); } for (const k of keys) { const x = tries.get(k); tries.set(k, x && x.until > t ? { n: x.n + 1, until: x.until } : { n: 1, until: t + 15 * 60_000 }); } return () => { for (const k of keys) { const x = tries.get(k); if (k.startsWith("u:")) tries.delete(k); else if (x) x.n--; } }; }   // counted before checking, so many tries at once are all counted
 export async function startSession(q: Q, person: string) { const t = randomBytes(32).toString("base64url"); await q.q("delete from signin where until < now()"); await q.q("insert into signin(hash,person_id,until) values($1,$2,now()+interval '30 days')", [sha(t), person]); return t; }
 export async function login(db: Db, user: string, pass: string, ip: string) {
-  const u = String(user || "").trim().toLowerCase(), good = slow([`u:${u}|${ip}`, `n:${u}`, `ip:${ip}`]), p = await db.one("select * from person where (username=$1 or lower(email)=$1) and status='active'", [u]), ok = await passOk(String(pass || "").slice(0, 200), p?.pass_hash || DUMMY);
+  const u = String(user || "").trim().toLowerCase(), good = slow([`u:${u}|${ip}`, `n:${u}`, `ip:${ip}`]), p = await db.one("select * from person where (username=$1 or lower(email)=$1) and status='active'", [u]), ok = await passOk(String(pass || "").slice(0, 200), p?.pass_hash || (await DUMMY));
   if (!p?.pass_hash || !ok) throw new Fail(401, "That name and password don't match."); good(); await db.q("insert into audit(actor_id,action,kind,record_id,label) values($1,'signed in','person',$1,$2)", [p.id, p.name]); return startSession(db, p.id);
 }
 const USED = "This link has expired or was already used. Ask HR for a new one.";
