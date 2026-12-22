@@ -129,3 +129,12 @@ The Skilido logo and new colours, overview cards and charts, tables with tick bo
 - Screens `cd15777c-9b70-4dd7-8f4d-3696770d0d84`; before it `645eda99-b35c-4303-a331-fcf9c93ea585`.
 - Back out: `npx wrangler rollback 645eda99-b35c-4303-a331-fcf9c93ea585 --name skilido-hq` and redeploy the saved function. The column can stay. If a shared bill is still unapproved, approve it before going back: the older server would put its whole cost on the first department.
 - Checked live as the CEO, reading only: every department overview, Schools, bills, a bill page on a phone. The camera itself was not tried on a real phone; upload and a stand-in camera were tested locally.
+
+## 22 Dec 2026, evening: a different overview for each portal
+
+Each portal has its own overview, the bottom bar on a phone changes with the portal, and the bill scanner is in Finance only (docs/DESIGN.md).
+
+- No database change. The server as it ran before: `data/backups/release-before-portals-2026-12-22`.
+- Screens `1d095494-4b53-44e0-b289-897f819f99c3`; before it `cd15777c-9b70-4dd7-8f4d-3696770d0d84`.
+- Back out: `npx wrangler rollback cd15777c-9b70-4dd7-8f4d-3696770d0d84 --name skilido-hq`. The older screens work with the new server; redeploy the saved function only if the server itself is at fault.
+- Checked live as the CEO, reading only: all nine overviews and their bottom bars at phone size, Finance at laptop size. 386 tests pass. The camera was not tried on a real phone.
