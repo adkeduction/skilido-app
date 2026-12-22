@@ -46,3 +46,5 @@ const seenKey = (me: string) => "hq:schools:" + me;
 export const recentSchools = (me: string): { id: string; name: string; city?: string }[] => { try { return JSON.parse(localStorage.getItem(seenKey(me)) || "[]"); } catch { return []; } };
 export const sawSchool = (me: string, r: Any) => { try { localStorage.setItem(seenKey(me), JSON.stringify([{ id: r.id, name: r.name, city: r.city }, ...recentSchools(me).filter((x) => x.id !== r.id)].slice(0, 6))); } catch {} };
 export const forgetSchools = (me: string) => { try { localStorage.removeItem(seenKey(me)); } catch {} };
+/** A filing's period in words: "2026-11" is "Nov 2026"; anything else (a quarter, a year) is shown as it is. */
+export const period = (p: any) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p || "")) ? new Date(p + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }) : String(p || ""));

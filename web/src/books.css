@@ -33,3 +33,6 @@
   .bk-sug{margin-left:12px;flex-wrap:wrap}.bk-head{padding:8px 12px;gap:8px}.bk-ph{display:grid;gap:2px;justify-items:start;font-size:12.5px;margin-top:2px}.bk-state{flex-wrap:wrap}.bk-df .btn{margin-left:0}.bk-gst td,.bk-led td{height:auto;padding-top:8px;padding-bottom:8px}}
 @media (max-width:560px){.bk-dues{grid-template-columns:minmax(0,1fr)}.bk-due{border-left:0;border-top:1px solid var(--line)}.bk-due:first-child{border-top:0}}
 @media (prefers-reduced-motion:reduce){.bk-strip>button,.bk-stale,button.bk-free{transition:none}}
+/* an amount is never cut short: the figure sizes to the strip it sits in */
+.bk-strip{container-type:inline-size}.bk-strip>*{padding-inline:14px}.bk-strip b{font-size:clamp(16px,2.2cqi,20px);overflow:visible;text-overflow:clip}
+@media (max-width:900px){.bk-strip b{font-size:clamp(14px,4.5cqi,20px)}}
