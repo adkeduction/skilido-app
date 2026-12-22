@@ -77,7 +77,7 @@ test("A letter can't be approved or issued from a template the CEO has not appro
 });
 
 test("An offer goes to a candidate, other modules start letters with draftLetter, and the daily job only reminds", async () => {
-  const k = await W.shabana.post("/r/candidate", { name: "Kiran Candidate", role: "Trainer", for_dept: "LND", email: "kiran@example.com", start_on: "2026-11-02" }), me = (await loadMe(w.db, W.shabana.id))!;
+  const k = await W.shabana.post("/r/candidate", { name: "Kiran Candidate", role: "Trainer", for_dept: "LND", email: "kiran@example.com", start_on: "2026-11-02" }), me = (await loadMe(w.db, W.shabana.id))!; await w.db.q("update candidate set start_on='2026-11-02' where id=$1", [k.id]);   // the date hiring records when an offer is accepted
   const { id } = await act(w.db, me, (c) => draftLetter(c, { type: "offer", candidate_id: k.id, fields: { salary_month: "Rs. 28,000" } })); let d = await W.shabana.get(`/letters/${id}`); assert.equal(d.to_name, "Kiran Candidate"); assert.deepEqual([d.fields.designation, d.fields.department, d.fields.joining_date], ["Trainer", "Learning & Development", "2026-11-02"]);
   await assert.rejects(act(w.db, (await loadMe(w.db, W.fellow1.id))!, (c) => draftLetter(c, { type: "offer", candidate_id: k.id })), /HR and the CEO/);
   await W.dileep.post(`/letters/templates/${tpl["offer:draft"].id}/approve`); await W.shabana.post(`/letters/${id}/send`); setClock(() => Date.parse("2026-09-19T11:00:00+05:30")); await runJobs(w.db, true); await runJobs(w.db, true);

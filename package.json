@@ -11,7 +11,7 @@
   "build": "vite build web",
   "start": "npm run build && node server/main.ts",
   "schema": "node server/schema.ts",
-  "test": "node --test --test-concurrency=1 tests/*.test.ts",
+  "test": "node --test --test-concurrency=3 tests/*.test.ts",
   "types": "tsc --noEmit",
   "demo": "npm run build && node server/main.ts --demo",
   "link": "node server/main.ts --link",
