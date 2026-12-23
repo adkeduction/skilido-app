@@ -176,3 +176,12 @@ Super Admins work in every department (finance and HR records included); the Com
 Released 2026-12-23 (migrations 025+026, bucket skilido-hq-files, shared key set, worker and function; upload to R2 checked live). Still sample data with sample sign-in. Left: BREVO_API_KEY / HQ_MAIL_FROM for sign-in codes, then the switch with HQ_TEAM=data/team.json. Install page: /install (QR from hosting/qr.py).
 
 Switched to the real team 2026-12-23 (go-live SQL with HQ_TEAM; sample area kept as hq_sample; go back with data/backups/go-live-real/go-back.sql and a function redeploy). HQ_MAIL_FROM=no-reply@skilido.com set; first sign-in code delivered. Operations is under the CEO until a separate Operations login is given; Prashanth heads Logistics.
+
+## Trial records (23 Dec 2026, three days of testing)
+
+`hosting/trial-sql.mts` builds the real team with invented work in every department, in its own schema. The real records are
+renamed aside while the trial runs (`hq` to `hq_real`) and are not changed.
+
+To go back to the real records: run `data/backups/trial/swap-out.sql`, then redeploy the `hq` function. Everything entered
+during the trial stays in `hq_trial_done` and does not come across. Everyone signs in with a new code after each swap.
+Never run `swap-in.sql` twice, and never run the go-live or sample SQL while the trial is on.

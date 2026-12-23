@@ -1,5 +1,5 @@
 // Sign in: a code to your Skilido email trusts this device for 30 days; each day after that it asks for your PIN, or your fingerprint or face.
-import { useEffect, useRef, useState } from "react"; import { Delete, Fingerprint } from "lucide-react";
+import { useEffect, useRef, useState } from "react"; import { ArrowRight, Delete, Fingerprint, Smartphone } from "lucide-react";
 import { api, qc, type Any } from "./lib.tsx"; import "./gate.css";
 
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), text = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -16,6 +16,9 @@ async function useBio() {
   await api("/signin/bio", { clientDataJSON: text(r.clientDataJSON), authenticatorData: text(r.authenticatorData), signature: text(r.signature) });
 }
 const enter = () => { sessionStorage.removeItem("hq:signin"); history.replaceState(null, "", "/"); return qc.resetQueries({ queryKey: ["boot"] }); };
+
+/** The soft blue sweeps behind the sign-in card. */
+const Sweep = ({ at }: { at: "top" | "foot" }) => <svg className={"sweep " + at} viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden><path d="M120 0H400V210C360 120 270 45 120 0Z" /><path d="M230 0H400V150C385 85 330 35 230 0Z" /><path d="M335 0H400V92C390 55 368 24 335 0Z" /></svg>;
 
 /** Six boxes over one real field, so pasting, autofill from Mail and a keyboard all work. */
 function Six({ v, set, label, secret, keys, disabled, bad }: { v: string; set: (v: string) => void; label: string; secret?: boolean; keys?: boolean; disabled?: boolean; bad?: boolean }) {
@@ -45,12 +48,12 @@ export function EmailGate({ start }: { start: Any }) {
   }, [n]);
   const other = () => { void api("/signin/forget", {}).catch(() => {}); setReset(false); setEmail(""); go("email"); };
   const said = <div aria-live="polite">{e && <p className="gate-err">{e}</p>}{note && <p className="soft">{note}</p>}</div>;
-  return <div className="gate"><div className="door"><div className="brand"><img src="/skilido.webp" alt="Skilido" width="134" height="40" /><b>HQ</b></div>
-    {step === "email" && <form onSubmit={(x) => { x.preventDefault(); void send(); }}><h1>{reset ? "Reset your PIN" : "Sign in"}</h1><p>We'll email a 6-digit code to your Skilido address.</p><label className="field"><span>Skilido email</span><input className="in" type="email" name="email" autoComplete="email" autoCapitalize="none" autoFocus={!touch()} required placeholder={`name@${start.email}`} value={email} onChange={(x) => setEmail(x.target.value)} /></label>{said}<button className="btn p" disabled={busy}>{busy ? "Sending…" : "Email me a code"}</button>{reset && start.device && <button type="button" className="link" onClick={() => { setReset(false); go("pin"); }}>Back to PIN</button>}</form>}
-    {step === "code" && <div><h1>Check your email</h1><p>Enter the code sent to <b>{email}</b>. It works for 10 minutes.</p><Six v={n} set={setN} label="Code from your email" disabled={busy} bad={!!e} />{said}<p className="soft small">Nothing yet? Look in Junk and choose “Not junk”.</p><div className="pair"><button type="button" className="link" disabled={busy} onClick={() => void send()}>Send a new code</button><button type="button" className="link" onClick={() => go("email")}>Use another email</button></div></div>}
+  return <div className="gate art"><Sweep at="top" /><Sweep at="foot" /><div className="door"><div className="card"><div className="brand"><img src="/skilido.webp" alt="Skilido" width="134" height="40" /><b>HQ</b></div>
+    {step === "email" && <form onSubmit={(x) => { x.preventDefault(); void send(); }}><h1>{reset ? "Reset your PIN" : "Welcome to HQ"}</h1><p>We'll email a 6-digit code to your Skilido address.</p><label className="field"><span>Skilido email</span><input className="in" type="email" name="email" autoComplete="email" autoCapitalize="none" autoFocus={!touch()} required placeholder={`name@${start.email}`} value={email} onChange={(x) => setEmail(x.target.value)} /></label>{said}<button className="btn p go" disabled={busy}>{busy ? "Sending…" : "Send verification code"}<ArrowRight aria-hidden /></button>{reset && start.device && <button type="button" className="link" onClick={() => { setReset(false); go("pin"); }}>Back to PIN</button>}</form>}
+    {step === "code" && <div><h1>Check your email</h1><p>Enter the code sent to <b>{email}</b>. It works for 10 minutes.</p><Six v={n} set={setN} label="Code from your email" disabled={busy} bad={!!e} />{said}<button type="button" className="btn p go" disabled={busy || n.length !== 6} onClick={() => void run(async () => { const r = await api("/signin/verify", { email, code: n, reset }); if (r.step === "in") await enter(); else go("new"); })}>Verify & sign in<ArrowRight aria-hidden /></button><div className="pair"><button type="button" className="link" disabled={busy} onClick={() => void send()}>Send a new code</button><button type="button" className="link" onClick={() => go("email")}>Use another email</button></div></div>}
     {(step === "new" || step === "again") && <div><h1>{step === "new" ? "Choose a 6-digit PIN" : "Enter it once more"}</h1><p>You'll use this PIN each day, on your phone and your laptop.</p><Six v={n} set={setN} label={step === "new" ? "New PIN" : "New PIN again"} secret keys disabled={busy} bad={!!e} />{said}</div>}
     {step === "bio" && <div><span className="finger"><Fingerprint aria-hidden /></span><h1>Skip the PIN on this phone?</h1><p>Open HQ with your fingerprint or face. Your PIN still works.</p>{said}<button type="button" className="btn p" disabled={busy} onClick={() => void run(async () => { await enrolBio(); await enter(); })}>Turn it on</button><button type="button" className="link" onClick={() => void enter()}>Not now</button></div>}
     {step === "pin" && <div><h1>{start.device ? `Hello, ${start.device.name}` : "Enter your PIN"}</h1><p>Enter your 6-digit PIN.</p><Six v={n} set={setN} label="Your PIN" secret keys disabled={busy} bad={!!e} />{said}{start.device?.bio && bio && <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => { await useBio(); await enter(); })}><Fingerprint aria-hidden />Use fingerprint or face</button>}<div className="pair"><button type="button" className="link" onClick={() => { setReset(true); go("email"); }}>Forgot PIN</button><button type="button" className="link" onClick={other}>Not you?</button></div></div>}
-    <a className="link" href="/install">Install the app on your phone</a>
-  </div></div>;
+    {!touch() && <a className="install" href="/install"><Smartphone aria-hidden />Install the app on your phone</a>}
+  </div></div></div>;
 }

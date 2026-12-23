@@ -9,7 +9,7 @@ type Tab = { to: string; l: string; I: LucideIcon; n?: number; match?: RegExp };
 export function TabBar({ b, path, talk, scan }: { b: Any; path: string; talk: number; scan: () => void }) {
   const code = portalOf(b, path), cap = code === "FIN";
   const first: Tab = b.me.ceo ? { to: "/", l: "Command", I: Compass } : { to: "/", l: "Today", I: LayoutList };
-  const dept: Tab = code ? { to: `/hub/${code}`, l: SHORT[code] || "My team", I: DEPT[code] || Boxes, match: new RegExp(`^/(w|hub)/${code}(/|$)`) } : b.work.length ? { to: "/hub", l: "Teams", I: Boxes, match: /^\/(w|hub)(\/|$)/ } : { to: "/schools", l: "Schools", I: Building2 };
+  const dept: Tab = code ? { to: `/w/${code}`, l: SHORT[code] || "My team", I: DEPT[code] || Boxes, match: new RegExp(`^/(w|hub)/${code}(/|$)`) } : b.work.length ? { to: "/hub", l: "Teams", I: Boxes, match: /^\/(w|hub)(\/|$)/ } : { to: "/schools", l: "Schools", I: Building2 };
   const third: Tab = !b.punches ? { to: "/requests", l: "Requests", I: Inbox } : { to: "/me/attendance", l: "Punch", I: CalendarCheck };
   const chat: Tab = { to: "/chat", l: "Chat", I: MessagesSquare, n: talk };
   const mid = cap ? [dept] : [dept, third];

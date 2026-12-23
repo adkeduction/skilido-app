@@ -67,3 +67,14 @@
 /* phone tables: with the tick column in front, a name may run to two lines */
 @media (max-width:700px){.tbl td.pk+td .trunc:not(.sub2 .trunc){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;max-width:38vw}.tbl .schools td.pk+td .trunc{max-width:50vw}}
 @media (max-width:900px){.mo-head:not(:has(>.acts>:nth-child(2)))>.acts{width:auto}}
+/* main sections as a list, and the way back */
+.sections{display:flex;flex-direction:column;gap:10px;width:100%;max-width:860px}
+.sections a{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;background:var(--surface);border-radius:20px;box-shadow:var(--card)}
+.sections a:hover .chevron,.sections a:hover>svg{color:var(--accent)}
+.sections-i{width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.sections-i svg{width:22px;height:22px}
+.sections .grow{display:flex;flex-direction:column;min-width:0}.sections .grow b{font-size:16px}.sections .grow span{font-size:13px;color:var(--ink3)}
+.sections>a>svg{width:20px;height:20px;color:var(--ink3);flex:none}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px 0 8px;margin-bottom:10px;border-radius:14px;background:var(--surface);box-shadow:var(--card);font-weight:600;color:var(--accent-ink);align-self:flex-start;width:max-content}
+.back svg{width:19px;height:19px}
+.head.sect-head{display:block}

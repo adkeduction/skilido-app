@@ -1,4 +1,5 @@
 // The shared parts every screen is built from.
+import { Link } from "wouter"; import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react"; import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ChevronsUpDown, Banknote, BookOpen, Boxes, Check, ChevronDown, CircleCheckBig, Code, Megaphone, MoreHorizontal, Printer, TrendingUp, UserRound, X } from "lucide-react"; import { ghost, Glide, growFrom } from "./flow.tsx"; import { useChosen, useMoves } from "./rows.tsx"; import { FileField } from "./files.tsx"; import { useLocation, useSearch } from "wouter";
 import { api, day, due, gap, inr, initials, useBoot, useGet, type Any, ApiError } from "./lib.tsx";
@@ -96,3 +97,6 @@ export const Show = ({ f, v, names }: { f: Any; v: any; names: Any }) => { const
 export { api };
 
 export const Pager = ({ page, size, total, one, set }: { page: number; size: number; total: number; one: string; set: (n: number) => void }) => { const last = Math.max(1, Math.ceil(total / size)); return <nav className="pager" aria-label="Pages"><span className="soft small num">{last > 1 ? `${((page - 1) * size + 1).toLocaleString("en-IN")} to ${Math.min(total, page * size).toLocaleString("en-IN")} of ` : ""}{total.toLocaleString("en-IN")} {total === 1 ? one : one + "s"}</span>{last > 1 && <span className="row"><button className="btn" disabled={page <= 1} onClick={() => set(page - 1)}>Previous</button><button className="btn" disabled={page >= last} onClick={() => set(page + 1)}>Next</button></span>}</nav>; };
+/** A department's or a profile's main sections, one under another. */
+export const Sections = ({ label, rows }: { label: string; rows: { to: string; l: string; sub?: string; I: LucideIcon }[] }) => <nav className="sections" aria-label={label}>{rows.map(({ to, l, sub, I }) => <Link key={to} href={to}><span className="sections-i"><I aria-hidden /></span><span className="grow"><b>{l}</b>{sub && <span>{sub}</span>}</span><ChevronRight aria-hidden /></Link>)}</nav>;
+export const Back = ({ to, children }: { to: string; children: ReactNode }) => <Link className="back" href={to}><ChevronLeft aria-hidden />{children}</Link>;

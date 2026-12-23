@@ -4,7 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import { CalendarCheck, Download, Eye, FileText, IdCard, LogOut, Pencil, Plane, ReceiptText, Settings as Gear } from "lucide-react";
 import { Link, Redirect } from "wouter";
 import { api, day, forgetSchools, inr, month, refresh, toast, useBoot, useGet, type Any } from "./lib.tsx";
-import { Ava, Empty, FormModal, Load, Sect } from "./ui.tsx";
+import { Ava, Back, Empty, FormModal, Load, Sect, Sections } from "./ui.tsx";
 import { PushButton, stopPush } from "./push.tsx";
 import { useOpenDoc, type Doc } from "./preview.tsx";
 import { useEffect } from "react";
@@ -13,15 +13,16 @@ import { canBio, enrolBio } from "./gate.tsx";
 import { Folder, MyCalendar, MyLeave } from "./hr.tsx";
 
 const Company = lazy(() => import("./places.tsx").then((m: any) => ({ default: m.Settings as React.ComponentType<any> })));
-const TABS = [["", "Details", IdCard], ["attendance", "Attendance", CalendarCheck], ["leave", "Leave", Plane], ["payslips", "Payslips", ReceiptText], ["documents", "Documents", FileText], ["settings", "Settings", Gear]] as const;
+const TABS = [["details", "Details", IdCard, "Phone, address and work details"], ["attendance", "Attendance", CalendarCheck, "Punch in and out, and your month"], ["leave", "Leave", Plane, "Ask for leave and see what is left"], ["payslips", "Payslips", ReceiptText, "View and download each month"], ["documents", "Documents", FileText, "Your papers and what is missing"], ["settings", "Settings", Gear, "Notifications, this device and sign out"]] as const;
 
-export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "payslips" | "documents" | "settings" }) {
+export default function Profile({ tab }: { tab: "" | "details" | "attendance" | "leave" | "payslips" | "documents" | "settings" }) {
   const b = useBoot(), q = useGet("/me"), tabs = TABS.filter(([k]) => b.punches || (k !== "attendance" && k !== "leave"));
   if (!b.punches && (tab === "attendance" || tab === "leave")) return <Redirect to="/me" />;
   return <Load q={q}>{(d: Any) => <div className="me">
-    <header className="me-head"><Ava l name={d.person.name} /><div className="grow"><h1>{d.person.name}</h1><p className="soft">{[d.person.title, d.person.employee_code].filter(Boolean).join(", ")}</p></div></header>
-    <nav className="me-tabs" aria-label="Profile" style={{ "--tabs": tabs.length } as React.CSSProperties}>{tabs.map(([k, l, I]) => <Link key={k} href={k ? `/me/${k}` : "/me"} replace aria-current={tab === k ? "page" : undefined}><I aria-hidden /><span>{l}</span></Link>)}</nav>
-    {tab === "" && <Details d={d} />}
+    {tab === "" ? <><header className="me-head"><Ava l name={d.person.name} /><div className="grow"><h1>{d.person.name}</h1><p className="soft">{[d.person.title, d.person.employee_code].filter(Boolean).join(", ")}</p></div></header>
+      <Sections label="Profile" rows={tabs.map(([k, l, I, sub]) => ({ to: `/me/${k}`, l, I, sub }))} /></>
+      : <><Back to="/me">My profile</Back><div className="head"><h1>{tabs.find(([k]) => k === tab)?.[1]}</h1></div></>}
+    {tab === "details" && <Details d={d} />}
     {tab === "attendance" && <><PunchCard /><MyCalendar /></>}
     {tab === "leave" && <MyLeave />}
     {tab === "payslips" && <Payslips id={b.me.id} />}
@@ -31,16 +32,18 @@ export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "p
 }
 
 function Details({ d }: { d: Any }) {
-  const b = useBoot(), [edit, set] = useState(false), x = d.private || {}, p = d.person;
+  const b = useBoot(), [edit, set] = useState(false), [work, setWork] = useState(false), x = d.private || {}, p = d.person;
   const row = (l: string, v: any) => <div><dt>{l}</dt><dd>{v || <span className="faint">Not added</span>}</dd></div>;
   return <>
     <Sect title="My details" act={<button type="button" className="btn s" onClick={() => set(true)}><Pencil />Edit</button>}>
       <dl className="me-dl">{row("Phone", x.phone)}{row("Home address", x.address)}{row("Emergency contact", x.emergency)}</dl>
     </Sect>
-    <Sect title="Work">
+    <Sect title="Work" act={b.hr ? <button type="button" className="btn s" onClick={() => setWork(true)}><Pencil />Edit</button> : undefined}>
       <dl className="me-dl">{row("Email", p.email)}{row("Reports to", p.manager)}{row("Joined", p.joined_on && day(p.joined_on, true))}{row("Date of birth", x.born_on && day(x.born_on, true))}{row("PAN ending", x.pan_last4)}{row("Bank account ending", x.bank_last4)}</dl>
-      <p className="soft small" style={{ marginTop: 8 }}>To change anything here, ask HR.</p>
+      {!b.hr && <p className="soft small" style={{ marginTop: 8 }}>To change anything here, ask HR.</p>}
     </Sect>
+    {work && <FormModal title="Edit work details" fields={{ joined_on: { t: "date", label: "Joined", big: true }, born_on: { t: "date", label: "Date of birth", big: true }, pan_last4: { t: "text", label: "PAN, last four", big: true }, bank_last4: { t: "text", label: "Bank account, last four", big: true } }} init={{ joined_on: p.joined_on || "", born_on: x.born_on || "", pan_last4: x.pan_last4 || "", bank_last4: x.bank_last4 || "" }}
+      close={() => setWork(false)} send={async ({ joined_on, ...rest }: Any) => { if (joined_on) await api(`/people/${p.id}`, { joined_on }, "PATCH"); await api(`/people/${p.id}/pay`, rest); refresh(); toast("Saved"); }} />}
     {edit && <FormModal title="Edit my details" fields={{ phone: { t: "text", label: "Phone", big: true }, address: { t: "long", label: "Home address" }, emergency: { t: "text", label: "Emergency contact", hint: "Name and phone number", big: true } }} init={{ phone: x.phone || "", address: x.address || "", emergency: x.emergency || "" }} close={() => set(false)} send={async (v) => { await api("/me/details", v); refresh(); toast("Saved"); }} />}
   </>;
 }
