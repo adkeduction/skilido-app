@@ -2,22 +2,25 @@
 import "./me.css";
 import { lazy, Suspense, useState } from "react";
 import { CalendarCheck, Download, Eye, FileText, IdCard, LogOut, Pencil, Plane, ReceiptText, Settings as Gear } from "lucide-react";
-import { Link } from "wouter";
+import { Link, Redirect } from "wouter";
 import { api, day, forgetSchools, inr, month, refresh, toast, useBoot, useGet, type Any } from "./lib.tsx";
 import { Ava, Empty, FormModal, Load, Sect } from "./ui.tsx";
 import { PushButton, stopPush } from "./push.tsx";
 import { useOpenDoc, type Doc } from "./preview.tsx";
+import { useEffect } from "react";
 import { PunchCard } from "./punch.tsx";
+import { canBio, enrolBio } from "./gate.tsx";
 import { Folder, MyCalendar, MyLeave } from "./hr.tsx";
 
 const Company = lazy(() => import("./places.tsx").then((m: any) => ({ default: m.Settings as React.ComponentType<any> })));
 const TABS = [["", "Details", IdCard], ["attendance", "Attendance", CalendarCheck], ["leave", "Leave", Plane], ["payslips", "Payslips", ReceiptText], ["documents", "Documents", FileText], ["settings", "Settings", Gear]] as const;
 
 export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "payslips" | "documents" | "settings" }) {
-  const b = useBoot(), q = useGet("/me");
+  const b = useBoot(), q = useGet("/me"), tabs = TABS.filter(([k]) => b.punches || (k !== "attendance" && k !== "leave"));
+  if (!b.punches && (tab === "attendance" || tab === "leave")) return <Redirect to="/me" />;
   return <Load q={q}>{(d: Any) => <div className="me">
     <header className="me-head"><Ava l name={d.person.name} /><div className="grow"><h1>{d.person.name}</h1><p className="soft">{[d.person.title, d.person.employee_code].filter(Boolean).join(", ")}</p></div></header>
-    <nav className="me-tabs" aria-label="Profile">{TABS.map(([k, l, I]) => <Link key={k} href={k ? `/me/${k}` : "/me"} replace aria-current={tab === k ? "page" : undefined}><I aria-hidden /><span>{l}</span></Link>)}</nav>
+    <nav className="me-tabs" aria-label="Profile" style={{ "--tabs": tabs.length } as React.CSSProperties}>{tabs.map(([k, l, I]) => <Link key={k} href={k ? `/me/${k}` : "/me"} replace aria-current={tab === k ? "page" : undefined}><I aria-hidden /><span>{l}</span></Link>)}</nav>
     {tab === "" && <Details d={d} />}
     {tab === "attendance" && <><PunchCard /><MyCalendar /></>}
     {tab === "leave" && <MyLeave />}
@@ -43,10 +46,11 @@ function Details({ d }: { d: Any }) {
 }
 
 function ThisDevice() {
-  const b = useBoot();
+  const b = useBoot(), [phone, setPhone] = useState(false);
+  useEffect(() => { void canBio().then(setPhone); }, []);
   return <>
     <Sect title="This device">
-      <div className="list"><div className="item wrap"><span className="grow" style={{ minWidth: 200 }}><b>Notifications</b><br /><span className="sub">Approvals, holidays and announcements when HQ is closed</span></span><PushButton /></div></div>
+      <div className="list"><div className="item wrap"><span className="grow" style={{ minWidth: 200 }}><b>Notifications</b><br /><span className="sub">Approvals, holidays and announcements when HQ is closed</span></span><PushButton /></div>{b.emailSignin && phone && <div className="item wrap"><span className="grow" style={{ minWidth: 200 }}><b>Fingerprint or face</b><br /><span className="sub">Open HQ on this phone without typing your PIN</span></span><button type="button" className="btn" onClick={() => void enrolBio().then(() => toast("Fingerprint or face is on")).catch((e: any) => { if (e.name !== "NotAllowedError") toast(e.message, true); })}>Turn on</button></div>}</div>
       <button type="button" className="btn me-out" onClick={() => (forgetSchools(b.me.id), stopPush()).then(() => api("/logout", {})).then(() => location.assign("/"))}><LogOut />Sign out</button>
     </Sect>
   </>;

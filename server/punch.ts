@@ -1,6 +1,6 @@
 // Punch in and out: a photo and the place, the late rule, HR's entry when the network was down, and holidays told to everyone.
 // The rule: the day starts at 9:30 with 5 minutes' grace. In a month, three late arrivals are let go and the fourth costs half a day's pay; then the count starts again.
-import { audit, headOf, notify, setting, type Ctx, type Me } from "./ctx.ts"; import type { Q, Row } from "./db.ts"; import { attach, fileReaders } from "./files.ts"; import { create, onCreate } from "./records.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { source } from "./time.ts";
+import { audit, headOf, noAttendance, notify, setting, type Ctx, type Me } from "./ctx.ts"; import type { Q, Row } from "./db.ts"; import { attach, fileReaders } from "./files.ts"; import { create, onCreate } from "./records.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { source } from "./time.ts";
 import { addDays, bad, denied, isDate, isId, missing, monthEnd, monthStart, nice, now, today } from "./util.ts";
 
 export type Office = { lat: number; lng: number; radius: number; accuracy: number; away: boolean };
@@ -82,7 +82,7 @@ export async function myPunch(q: Q, me: Me) {
 /** A month for HR and Accounts: who was late how often, what that costs, and today's punches. Photos and places go to HR and the CEO only. */
 export async function punchReport(q: Q, me: Me, month: string) {
   if (!seesHr(me) && !seesMoney(me)) throw denied("HR and Accounts see this report.");
-  const from = monthStart(month), to = monthEnd(month), people = await q.q("select id, name, title from person where status='active' order by name"), rows = await q.q("select person_id, on_date, status, in_at, out_at, late_min from attendance where on_date between $1 and $2", [from, to]);
+  const from = monthStart(month), to = monthEnd(month), people = await q.q("select id, name, title from person where status='active' and not (depts || array(select code from department where head_id=person.id) && $1::text[]) order by name", [await noAttendance(q)]), rows = await q.q("select person_id, on_date, status, in_at, out_at, late_min from attendance where on_date between $1 and $2", [from, to]);
   const list = people.map((p) => { const m = rows.filter((r) => r.person_id === p.id), lates = m.filter((r) => r.late_min > 0 && r.status !== "leave"); return { ...(p as { id: string; name: string; title: string }), days: m.filter((r) => ["present", "remote"].includes(r.status)).length, late: lates.length, late_min: lates.reduce((a, r) => a + r.late_min, 0), half_days: halfDays(lates.length), open: m.filter((r) => r.in_at && !r.out_at && r.on_date < today()).length, leave: m.filter((r) => r.status === "leave").length, dates: lates.map((r) => r.on_date).sort() }; });
   const punches = seesHr(me) ? await q.q("select x.id, x.person_id, p.name, x.kind, x.at, x.place, x.distance_m, x.accuracy_m, x.source, x.file_id, x.reason, b.name by_name from punch x join person p on p.id=x.person_id left join person b on b.id=x.by_id where x.on_date=$1 order by x.at desc", [today()]) : [];
   return { from, to, rows: list, punches, out: seesHr(me) ? people.filter((p) => !punches.some((x) => x.person_id === p.id)).map((p) => ({ id: p.id, name: p.name })) : [], can: { hr: seesHr(me) }, work_day: await workDay(q), office: await office(q) };

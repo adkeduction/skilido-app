@@ -13,8 +13,7 @@ export function AddMenu({ close, pick }: { close: () => void; pick: (x: string) 
   const b = useBoot(), [t, set] = useState(""), [i, at] = useState(0);
   const dept = (c: string) => b.depts.find((d: Any) => d.code === c)?.name || "Other";
   const mine: Item[] = [
-    { id: "punch", l: "Punch in or out", I: Camera, words: "attendance check in clock", group: "For me" },
-    { id: "q:leave", l: "Ask for leave", I: CalendarPlus, words: "holiday vacation sick casual off", group: "For me" },
+    ...(b.punches ? [{ id: "punch", l: "Punch in or out", I: Camera, words: "attendance check in clock", group: "For me" }, { id: "q:leave", l: "Ask for leave", I: CalendarPlus, words: "holiday vacation sick casual off", group: "For me" }] : []),
     { id: "q:expense", l: "Expense claim", I: IndianRupee, words: "reimbursement money spent travel receipt", group: "For me" },
     { id: "k:task", l: "Task", I: ClipboardCheck, words: WORDS.task, group: "For me" },
     { id: "q:help", l: "Ask another team", I: CircleHelp, words: "request help department support", group: "For me" },

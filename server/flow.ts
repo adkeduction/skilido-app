@@ -1,5 +1,5 @@
 // How departments connect. Finished work in one place starts the next piece of work somewhere else.
-import { AREA } from "./kinds.ts"; import { pickSql, seesHr } from "./scope.ts";
+import { AREA } from "./kinds.ts"; import { pickSql, seesHr  } from "./scope.ts";
 import { create, guard, move as moveRecord, onCreate, onStage } from "./records.ts";
 import { filesOf, attach } from "./files.ts"; import { fromFeed } from "./time.ts"; import { audit, ceoId, headOf, leadOf, nextKey, notify, setting, type Ctx } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";

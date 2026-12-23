@@ -10,7 +10,7 @@ export function TabBar({ b, path, talk, scan }: { b: Any; path: string; talk: nu
   const code = portalOf(b, path), cap = code === "FIN";
   const first: Tab = b.me.ceo ? { to: "/", l: "Command", I: Compass } : { to: "/", l: "Today", I: LayoutList };
   const dept: Tab = code ? { to: `/hub/${code}`, l: SHORT[code] || "My team", I: DEPT[code] || Boxes, match: new RegExp(`^/(w|hub)/${code}(/|$)`) } : b.work.length ? { to: "/hub", l: "Teams", I: Boxes, match: /^\/(w|hub)(\/|$)/ } : { to: "/schools", l: "Schools", I: Building2 };
-  const third: Tab = b.me.ceo ? { to: "/requests", l: "Requests", I: Inbox } : { to: "/me/attendance", l: "Punch", I: CalendarCheck };
+  const third: Tab = !b.punches ? { to: "/requests", l: "Requests", I: Inbox } : { to: "/me/attendance", l: "Punch", I: CalendarCheck };
   const chat: Tab = { to: "/chat", l: "Chat", I: MessagesSquare, n: talk };
   const mid = cap ? [dept] : [dept, third];
   const on = (t: Tab) => (t.to === "/" ? path === "/" : t.match ? t.match.test(path) : path === t.to || path.startsWith(t.to + "/")), any = [first, ...mid, chat].some(on);

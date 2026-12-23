@@ -27,7 +27,7 @@ export function client(app: World["app"], id: string, token: string): Person {
 /** Heads for Operations (ops) and Logistics (stores), two sales fellows, and one staff member in each department that has none. */
 export const STAFF: [string, string, string, string?][] = [["ops", "Omar Ops", "OPS", "head"], ["stores", "Stella Stores", "LOGI", "head"], ["fellow1", "Farah Fellow", "SALES"], ["fellow2", "Gopal Fellow", "SALES"], ["mkt", "Mira Marketing", "MKT"], ["opsstaff", "Ojas Operations", "OPS"], ["loader", "Lalit Loader", "LOGI"], ["clerk", "Firoz Clerk", "FIN"], ["hrstaff", "Hema Records", "HR"]];
 export async function world(on = "2026-09-15", staff = STAFF): Promise<World> {
-  day(on); const db = await openDb(); await migrate(db); await seedOrg(db); const app = makeApi(db, { demo: false }), who: World["who"] = {};
+  day(on); const db = await openDb(); await migrate(db); await seedOrg(db); await db.q("insert into setting(key,value) values('no_attendance','[]')"); const app = makeApi(db, { demo: false }), who: World["who"] = {};
   const sign = async (id: string) => client(app, id, await startSession(db, id));
   for (const p of await db.q("select id, username from person")) who[p.username] = await sign(p.id);
   for (const [username, name, dept, head] of staff) { const { id } = await who.dileep.post("/people", { username, name, depts: [dept] }); if (head) await who.dileep.post(`/heads/${dept}`, { person_id: id }); who[username] = await sign(id); }

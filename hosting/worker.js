@@ -6,15 +6,24 @@ async function backend(env, path, init) {
   if (r.headers.get("x-hq-live") !== "1") return { r };
   const { body, live } = await r.json(), h = new Headers(r.headers); h.delete("x-hq-live"); h.delete("content-length"); h.delete("content-encoding"); return { r: new Response(JSON.stringify(body), { status: r.status, headers: h }), live };
 }
-const ask = (req, env) => { const h = new Headers(); for (const k of ["accept", "content-type", "cookie", "x-hq", "user-agent"]) if (req.headers.get(k)) h.set(k, req.headers.get(k)); h.set("x-hq-relay", "1"); const from = req.headers.get("cf-connecting-ip"); if (env.RELAY_KEY && from) { h.set("x-hq-ip", from); h.set("x-hq-key", env.RELAY_KEY); } h.set("x-region", "ap-south-1"); return h; };
+const ask = (req, env) => { const h = new Headers(); for (const k of ["accept", "content-type", "cookie", "x-hq", "user-agent"]) if (req.headers.get(k)) h.set(k, req.headers.get(k)); h.set("x-hq-relay", "1"); const from = req.headers.get("cf-connecting-ip"); if (env.RELAY_KEY) { h.set("x-hq-key", env.RELAY_KEY); if (from) h.set("x-hq-ip", from); } h.set("x-region", "ap-south-1"); return h; };
+/** Sealed files in R2. Only the HQ function, which holds the shared key, can reach them. */
+async function files(req, env, key) {
+  const no = (status) => new Response(null, { status }); if (!env.FILES || !env.RELAY_KEY || req.headers.get("x-hq-key") !== env.RELAY_KEY || !/^[0-9a-f-]{36}$/.test(key)) return no(404);
+  if (req.method === "PUT") { await env.FILES.put(key, req.body); return no(204); }
+  if (req.method === "DELETE") { await env.FILES.delete(key); return no(204); }
+  const f = req.method === "GET" && (await env.FILES.get(key)); return f ? new Response(f.body, { headers: { "Cache-Control": "no-store" } }) : no(404);
+}
 export default {
   async fetch(req, env, ctx) {
-    const u = new URL(req.url); if (u.pathname !== "/api" && !u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req); if (u.pathname === "/api/tick" || u.pathname === "/api/live-who") return Response.json({ error: "Not found." }, { status: 404 });
+    const u = new URL(req.url); if (u.pathname.startsWith("/_files/")) return files(req, env, u.pathname.slice(8));
+    if (/^\/api\/(signin|login|join)/.test(u.pathname) && env.SIGNIN && !(await env.SIGNIN.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return Response.json({ error: "Too many tries. Wait a minute." }, { status: 429 });
+    if (u.pathname !== "/api" && !u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req); if (u.pathname === "/api/tick" || u.pathname === "/api/live-who") return Response.json({ error: "Not found." }, { status: 404 });
     if (u.pathname === "/api/live") { const { r } = await backend(env, "/api/live-who", { headers: ask(req, env) }); return r.ok ? hub(env).fetch("https://live/open", { method: "POST", body: await r.text(), signal: req.signal }) : new Response(r.body, r); }
     const { r, live } = await backend(env, u.pathname + u.search, { method: req.method, headers: ask(req, env), body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body }); if (live) ctx.waitUntil(hub(env).send(live));
     const h = new Headers(r.headers); for (const k of [...h.keys()]) if (/^(x-sb-|sb-|x-served-by|x-deno|access-control-|server$|alt-svc$|cf-|strict-transport)/.test(k)) h.delete(k); h.set("Strict-Transport-Security", "max-age=31536000"); return new Response(r.body, { status: r.status, headers: h });
   },
-  async scheduled(_e, env, ctx) { ctx.waitUntil((async () => { const { r, live } = await backend(env, "/api/tick", { method: "POST", headers: { "x-hq": "1", "x-hq-relay": "1", "x-region": "ap-south-1" } }); if (!r.ok) console.error("Timed jobs answered", r.status); if (live) await hub(env).send(live); })()); },
+  async scheduled(_e, env, ctx) { ctx.waitUntil((async () => { const { r, live } = await backend(env, "/api/tick", { method: "POST", headers: { "x-hq": "1", "x-hq-relay": "1", "x-region": "ap-south-1", "x-hq-key": env.RELAY_KEY || "" } }); if (!r.ok) console.error("Timed jobs answered", r.status); if (live) await hub(env).send(live); })()); },
 };
 export class Live extends DurableObject {
   open = new Set();

@@ -5,7 +5,7 @@ export type Any = Record<string, any>;
 export class ApiError extends Error { status: number; field?: string; constructor(s: number, m: string, f?: string) { super(m); this.status = s; this.field = f; } }
 export async function api<T = any>(path: string, body?: Any, method = body ? "POST" : "GET"): Promise<T> {
   let r: Response; try { r = await fetch("/api" + path, { method, headers: method === "GET" ? {} : { "content-type": "application/json", "x-hq": "1" }, body: body ? JSON.stringify(body) : undefined }); } catch { throw new ApiError(0, "HQ can't be reached. Check your connection and try again."); }
-  const j = await r.json().catch(() => null); if (!r.ok) { if (r.status === 401 && !["/login", "/join", "/boot"].includes(path)) qc.invalidateQueries({ queryKey: ["boot"] }); throw new ApiError(r.status, j?.error || "Something went wrong. Try again.", j?.field); } return j;
+  const j = await r.json().catch(() => null); if (!r.ok) { if (r.status === 401 && !["/login", "/join", "/boot"].includes(path) && !path.startsWith("/signin")) qc.invalidateQueries({ queryKey: ["boot"] }); throw new ApiError(r.status, j?.error || "Something went wrong. Try again.", j?.field); } return j;
 }
 export const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 30 * 60_000, retry: (n, e) => n < 2 && !((e as ApiError).status >= 400), refetchOnWindowFocus: true } } });
 const pathOf = (key: any[]) => key.join("");

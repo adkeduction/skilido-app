@@ -1,6 +1,7 @@
 // Writes the change from the sample workspace to the real one, as one file. No record is removed: the sample area is renamed "hq_sample"
 // and a new "hq" is made beside it, holding only the company, its departments and its people. See docs/GO-LIVE.md.
-//   HQ_FILE_KEY=<key> node hosting/go-live-sql.mts <out folder>
+//   HQ_FILE_KEY=<key> HQ_EMAILS="dileep=name@skilido.com,shabana=name@skilido.com" node hosting/go-live-sql.mts <out folder>
+// HQ_EMAILS sets the addresses sign-in codes go to. The CEO's is needed: without it nobody could get in once codes are on.
 // Also writes the CEO's first sign-in link to <out>/ceo-link.txt (good for three days). Keep that folder private.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"; import path from "node:path";
 import { openDb, migrate } from "../server/db.ts"; import { seedOrg } from "../server/org.ts"; import { useFileKey } from "../server/files.ts"; import { syncChats } from "../server/chat.ts"; import { vapid } from "../server/push.ts"; import { makeInvite } from "../server/people.ts";
@@ -11,6 +12,8 @@ const OFFICE = { lat: 13.6154555, lng: 79.4150701, radius: 15, accuracy: 50, awa
 const db = await openDb({}); await migrate(db); await useFileKey(db, ""); await seedOrg(db); await db.tx((t) => syncChats(t)); await vapid(db);
 await db.q("update setting set value = value || $1::jsonb where key='company'", [JSON.stringify({ address: ADDRESS, state: "Andhra Pradesh" })]);
 await db.q("insert into setting(key,value) values('office',$1) on conflict(key) do update set value=excluded.value", [JSON.stringify(OFFICE)]);
+for (const x of (process.env.HQ_EMAILS || "").split(",").map((s) => s.trim()).filter(Boolean)) { const [who, mail] = x.split("="); if (!/^\S+@skilido\.com$/i.test(mail || "") || !(await db.one("update person set email=$2 where username=$1 returning 1 x", [who, mail.toLowerCase()]))) { console.error(`Check this address: ${x}`); process.exit(1); } }
+if (!(await db.one("select 1 from person where username='dileep' and email is not null"))) console.warn("No address for the CEO yet. Set HQ_EMAILS before running this on the live site.");
 const ceo = (await db.one("select id from person where username='dileep'"))!.id, link = `https://hq.skilido.com/join#${await makeInvite(db, ceo)}`;
 const dir = path.join(import.meta.dirname, "../db"), files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
 const tables = (await db.q("select tablename t from pg_tables where schemaname='public' and tablename<>'migration' order by 1")).map((r) => r.t as string), rows: string[] = [], count: Record<string, number> = {};

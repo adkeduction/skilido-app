@@ -1,7 +1,7 @@
 // One unit of work: who is acting, the open transaction, and what changed (sent to open screens after commit).
 import type { Db, Q, Row } from "./db.ts";
 import { Fail, clockSet, now } from "./util.ts";
-export type Me = { id: string; name: string; username: string; title: string; depts: string[]; heads: string[]; ceo: boolean; admin: boolean; reports: string[] };   // admin: the CEO and Super Admins. reports: for a head, the people in their department; for the CEO, everyone
+export type Me = { punches: boolean; id: string; name: string; username: string; title: string; depts: string[]; heads: string[]; ceo: boolean; admin: boolean; reports: string[] };   // admin: the CEO and Super Admins. reports: for a head, the people in their department; for the CEO, everyone
 export type Ctx = Q & { me: Me; sys: boolean; touched: Set<string>; people: Set<string>; sends: Send[]; sample: boolean };
 /** Something to show at once on the open screens of some people, or on their phones. It leaves only after the change is saved. */
 export type Send = { to: string[]; event: "chat" | "push"; data: any };
@@ -14,10 +14,13 @@ export async function act<T>(db: Db, me: Me, f: (c: Ctx) => Promise<T>, o: { sys
   if (c.touched.size || c.people.size || c.sends.length) for (const l of listeners) l([...c.touched], [...c.people], c.sends);
   return r;
 }
+/** Teams that neither punch in nor ask for leave. LEAD is the CEO. Changing the setting changes it, with no new release. */
+export const noAttendance = async (q: Q): Promise<string[]> => (await setting<string[]>(q, "no_attendance")) ?? ["LEAD", "SALES", "MKT"];
 export async function loadMe(q: Q, id: string): Promise<Me | null> {
   const p = await q.one("select id, name, username, title, depts, status, super_admin from person where id=$1", [id]); if (!p || p.status !== "active") return null;
   const heads = (await q.q("select code from department where head_id=$1", [id])).map((r) => r.code), reports = heads.includes("LEAD") ? (await q.q("select id from person where manager_id=$1", [id])).map((r) => r.id) : heads.length ? (await q.q("select id from person p where status='active' and id<>$1 and depts && $2::text[] and not exists(select 1 from department where head_id=p.id)", [id, heads])).map((r) => r.id) : [];
-  return { id: p.id, name: p.name, username: p.username, title: p.title, depts: [...new Set([...p.depts, ...heads])] as string[], heads, ceo: heads.includes("LEAD"), admin: heads.includes("LEAD") || p.super_admin, reports };
+  const depts = [...new Set([...p.depts, ...heads])] as string[], off = await noAttendance(q);
+  return { punches: !depts.some((d) => off.includes(d)), id: p.id, name: p.name, username: p.username, title: p.title, depts, heads, ceo: heads.includes("LEAD"), admin: heads.includes("LEAD") || p.super_admin, reports };
 }
 /** Who looks after a person's daily work: their department head, or the CEO. Formally everyone reports to the CEO. */
 export const leadOf = async (q: Q, person: string) => (await q.one("select lead_of($1) id", [person]))?.id as string;

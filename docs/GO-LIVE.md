@@ -151,3 +151,22 @@ The server now opens a database marked as sample data with the one-click sign-in
 6. Standing in the office, HR opens Attendance and presses "Use where I am now" if punches are refused: the pin comes from the map listing.
 
 Going back: run `go-back.sql` and redeploy the function. Real records entered meanwhile stay in `hq_real_kept`.
+
+## Email-code sign-in, PIN, file storage (built 23 Dec 2026, not yet released)
+
+Sign-in turns to email codes only when `BREVO_API_KEY` and `MAIL_FROM` are both set and the workspace is not the sample one. From then on passwords and sign-in links are refused, so every person needs their @skilido.com address on their record first (CEO at least: `HQ_EMAILS` in go-live-sql).
+
+Release in this order (migrations 025 and 026 first, through the usual release flow):
+
+1. `npx wrangler r2 bucket create skilido-hq-files`
+2. Make one random value (`openssl rand -hex 32`), kept out of files and chat. Set it on the worker first: `npx wrangler secret put RELAY_KEY -c hosting/wrangler.jsonc`.
+3. Deploy the worker and screens.
+4. Set on the Supabase function: `HQ_RELAY_KEY` (same value), `HQ_BLOB_URL=https://hq.skilido.com/_files`, then deploy the function. From now the function answers only the worker.
+5. The owner of the Brevo account creates an API key and sets `BREVO_API_KEY` and `MAIL_FROM=no-reply@skilido.com` on the function. In Brevo, Security, Authorised IPs: blocking for API keys must be off, because the function has no fixed address.
+6. Ask for a code from a phone and a laptop. Check it lands in the Inbox; if it lands in Junk, mark "Not junk" and allow no-reply@skilido.com in Microsoft 365.
+
+Mail set-up checked on 23 Dec: skilido.com is authenticated in Brevo (DKIM) and has DMARC `p=quarantine`, so codes sent from it pass. 
+
+Files: new ones go to R2 already sealed with `HQ_FILE_KEY`; older ones stay in the database and still open. The database backup does not include R2.
+
+Teams without punching and leave: CEO, Sales, Marketing (setting `no_attendance`, default `["LEAD","SALES","MKT"]`).

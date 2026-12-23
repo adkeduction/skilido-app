@@ -1,6 +1,10 @@
 // Files people add: receipts, documents, chat and announcement attachments. Encrypted before they reach the database, and opened only by people who may see the record they belong to.
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"; import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"; import path from "node:path";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto"; import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"; import path from "node:path";
 import { audit, type Ctx, type Me } from "./ctx.ts"; import type { Db, Q, Row } from "./db.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { bad, isId, missing } from "./util.ts";
+export type Blobs = { put: (key: string, b: Buffer) => Promise<void>; get: (key: string) => Promise<Buffer>; del: (key: string) => Promise<void> };
+let blobs: Blobs | null = null;
+/** Where new files are kept, already sealed. Without it they stay in the database, and older ones are read from there either way. */
+export const useBlobs = (b: Blobs | null) => { blobs = b; };
 export const MAX = 10_000_000; let key = randomBytes(32);   // tests keep this random key; main.ts always sets the kept one
 /** The key lives beside the database, never inside it, so a copy of the database alone shows nobody's documents. */
 export async function useFileKey(db: Db, file: string) {
@@ -16,7 +20,8 @@ export const cleanName = (n: string) => n.replace(/[\\/\u0000-\u001f"<>|:*?â€ª-â
 export async function addFile(c: Ctx, name: string, b: Buffer) {
   if (!b.length) throw bad("That file is empty."); if (b.length > MAX) throw bad("Files can be up to 10 MB."); name = cleanName(name); const mime = typeOf(b, name); if (!mime) throw bad("Use a PDF, photo (JPG, PNG, WebP), Word, Excel, PowerPoint, text or CSV file.");
   if (Number((await c.one("select coalesce(sum(size),0) n from file where uploaded_by=$1 and at>hq_now()-interval '1 day'", [c.me.id]))!.n) > 200_000_000) throw bad("You've added 200 MB today. Try again tomorrow.");
-  return (await c.one("insert into file(name,mime,size,sha,data,uploaded_by,sample) values($1,$2,$3,$4,$5,$6,$7) returning id, name, mime, size", [name, mime, b.length, createHash("sha256").update(b).digest("hex"), seal(b), c.me.id, c.sample]))!;
+  const stored = blobs ? randomUUID() : null; if (stored) await blobs!.put(stored, seal(b));
+  return (await c.one("insert into file(name,mime,size,sha,data,stored,uploaded_by,sample) values($1,$2,$3,$4,$5,$6,$7,$8) returning id, name, mime, size", [name, mime, b.length, createHash("sha256").update(b).digest("hex"), stored ? Buffer.alloc(0) : seal(b), stored, c.me.id, c.sample]))!;
 }
 /** Ties files this person has just added to a record. Nobody can tie a file they didn't add, or one already in use. */
 export async function attach(c: Ctx, ids: any, kind: "request" | "paper" | "chat" | "announcement" | "entry" | "bill" | "punch", ref: string, most = 5) { if (ids == null) return []; if (!Array.isArray(ids) || ids.length > most || ids.some((x) => !isId(x))) throw bad(`Add up to ${most} files.`, "files"); if (!ids.length) return []; const r = await c.q("update file set kind=$3, ref_id=$4 where id=any($1::uuid[]) and uploaded_by=$2 and kind is null returning id, name, mime, size, sha", [ids, c.me.id, kind, ref]); if (r.length !== new Set(ids).size) throw bad("One of the files is no longer there. Add it again.", "files"); return r; }
@@ -32,7 +37,8 @@ async function may(q: Q, me: Me, f: Row) {
   if (f.kind === "announcement") return me.admin || !!(await q.one("select 1 from announcement_to t join announcement a on a.id=t.announcement_id where a.id=$1 and t.person_id=$2 and a.stage='published'", [f.ref_id, me.id]));
   const m = await q.one("select g.id, g.removed_at, exists(select 1 from chat_member x where x.chat_id=g.chat_id and x.person_id=$2) inside, exists(select 1 from chat_report r join chat_msg y on y.id=r.msg_id where y.tag=g.tag and r.state='open') reported from chat_msg g where g.tag=$1", [f.ref_id, me.id]); return !!m && !m.removed_at && (m.inside || (me.admin && m.reported));
 }
-export async function readFile(c: Ctx, id: string) { const f = isId(id) && (await c.one("select * from file where id=$1", [id])); if (!f || !(await may(c, c.me, f))) throw missing("This file doesn't exist or isn't yours to see."); if (f.kind === "paper") { const p = await c.one("select person_id, title from paper where id=$1", [f.ref_id]); if (p && p.person_id !== c.me.id) await audit(c, "opened a document", "paper", f.ref_id, p.title, { file: f.name }); } return { name: f.name as string, mime: f.mime as string, body: open(Buffer.from(f.data)) }; }
-export const dropFile = (c: Ctx, id: string) => c.q("delete from file where id=$1 and uploaded_by=$2 and kind is null", [isId(id) ? id : null, c.me.id]);
+export async function readFile(c: Ctx, id: string) { const f = isId(id) && (await c.one("select * from file where id=$1", [id])); if (!f || !(await may(c, c.me, f))) throw missing("This file doesn't exist or isn't yours to see."); if (f.kind === "paper") { const p = await c.one("select person_id, title from paper where id=$1", [f.ref_id]); if (p && p.person_id !== c.me.id) await audit(c, "opened a document", "paper", f.ref_id, p.title, { file: f.name }); } if (f.stored && !blobs) throw new Error("This file is in file storage, which isn't set up here."); return { name: f.name as string, mime: f.mime as string, body: open(f.stored ? await blobs!.get(f.stored) : Buffer.from(f.data)) }; }
+const unstore = async (rows: Row[]) => { for (const r of rows) if (r.stored && blobs) await blobs.del(r.stored).catch((e) => console.error("File storage:", e.message)); };
+export const dropFile = async (c: Ctx, id: string) => unstore(await c.q("delete from file where id=$1 and uploaded_by=$2 and kind is null returning stored", [isId(id) ? id : null, c.me.id]));
 /** Files added but never sent are removed after a day. */
-export const sweepFiles = (q: Q) => q.q("delete from file where kind is null and at<hq_now()-interval '1 day'");
+export const sweepFiles = async (q: Q) => unstore(await q.q("delete from file where kind is null and at<hq_now()-interval '1 day' returning stored"));
