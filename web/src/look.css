@@ -78,3 +78,8 @@
 .back{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px 0 8px;margin-bottom:10px;border-radius:14px;background:var(--surface);box-shadow:var(--card);font-weight:600;color:var(--accent-ink);align-self:flex-start;width:max-content}
 .back svg{width:19px;height:19px}
 .head.sect-head{display:block}
+/* looking at someone else's screens */
+.viewing{position:fixed;z-index:60;right:16px;bottom:16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 8px 8px 14px;border-radius:16px;background:var(--ink);color:var(--surface);box-shadow:0 10px 30px rgba(20,33,92,.25);font-size:14px}
+.viewing svg{width:18px;height:18px;flex:none}
+.viewing .btn{color:var(--ink);background:var(--surface)}
+@media (max-width:900px){.viewing{left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));justify-content:space-between}}

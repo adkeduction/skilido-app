@@ -5,7 +5,7 @@ import * as S from "./signin.ts";
 import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
-import { act, listen, setting, audit, type Ctx, type Me } from "./ctx.ts";
+import { act, listen, loadMe, setting, audit, type Ctx, type Me } from "./ctx.ts";
 import type { Db, Row } from "./db.ts";
 import { Fail, addDays, bad, denied, fyStart, isDate, isId, missing, monthStart, today, whole } from "./util.ts";
 import { KINDS } from "./kinds.ts";
@@ -17,7 +17,7 @@ import * as S2 from "./sales2.ts"; import * as TX from "./tax.ts"; import * as M
 import * as T from "./time.ts"; import * as Pu from "./punch.ts"; import * as D from "./docs.ts"; import * as C from "./chat.ts"; import * as A from "./announce.ts"; import { addFile, dropFile, readFile } from "./files.ts"; import { linkPerson, syncNow } from "./salarybox.ts"; import { subscribe, unsubscribe, vapid } from "./push.ts"; import { cleanWords } from "./words.ts";
 import * as X from "./txn.ts"; import { activity, command } from "./command.ts"; import * as I from "./insight.ts"; import { ask, suggestions } from "./ask.ts"; import { invoicePdf, quotePdf } from "./pdf.ts"; import { sendMail, mailReady } from "./mail.ts";
 
-type Env = { Variables: { me: Me } };
+type Env = { Variables: { me: Me; real?: Me } };   // real: who is signed in, while they look at someone else's screens
 const TABS: Record<string, [string, string][]> = {   // what each workspace shows, in order; heads see all, staff see the ones marked with *
   SALES: [["overview", "Overview"], ["desk*", "My day"], ["team", "Teams"], ["deal*", "Pipeline"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"], ["plan*", "Work plan"]],
   MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"], ["plan*", "Work plan"]],
@@ -34,6 +34,7 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   app.use("*", async (c, next) => { c.header("Cache-Control", "no-store"); if (o.demo && !o.open && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(c.req.header("host") || "")) return c.json({ error: "The sample workspace only opens on this computer." }, 403); if (c.req.method !== "GET" && c.req.header("x-hq") !== "1") return c.json({ error: "Refused." }, 403); await next(); });   // a header other sites cannot send
   const ip = (c: Context) => (process.env.HQ_RELAY_KEY && c.req.header("x-hq-from")) || (process.env.TRUST_PROXY ? c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() : (c.env as any)?.incoming?.socket?.remoteAddress) || "local", body = async (c: Context): Promise<Row> => { const b = await c.req.json().catch(() => ({})); if (!b || typeof b !== "object" || Array.isArray(b)) return {}; for (const k of Object.keys(b)) if (isId(b[k])) b[k] = b[k].toLowerCase(); return b; };
   app.get("/health", async (c) => c.json({ ok: !!(await db.one("select 1 x")) }));
+  const vcookie = o.secure ? "__Host-hqv" : "hqv";
   const dcookie = o.secure ? "__Host-hqd" : "hqd", device = (c: Context) => getCookie(c, dcookie), trust = (c: Context, v: string) => setCookie(c, dcookie, v, { httpOnly: true, sameSite: "Lax", secure: !!o.secure, path: "/", maxAge: 30 * 86400 }), site = (c: Context) => o.site || c.req.header("origin") || new URL(c.req.url).origin;
   const byEmail = () => { if (!S.emailSignin(o.demo)) throw missing(); }, byPassword = () => { if (S.emailSignin(o.demo)) throw bad("Sign in with your Skilido email and a code."); };
   app.get("/start", async (c) => c.json({ demo: !!o.demo, people: o.demo ? await db.q("select id, name, title from person where status='active' order by (select min(pos) from department where head_id=person.id) nulls last, name") : [], ...(S.emailSignin(o.demo) ? { email: S.mailDomain(), device: await S.deviceHint(db, device(c)) } : {}) }));
@@ -48,17 +49,36 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   app.post("/join", async (c) => { byPassword(); const b = await body(c); keep(c, await P.join(db, b.token, b.password, ip(c))); return c.json({ ok: true }); });
   hiringPublic(db, app, { ip, sample: o.demo });   // the job application form: open to anyone holding an opening's link, so it sits above the sign-in check and keeps its own limits, size included (hiring.ts)
   app.post("/as", async (c) => { if (!o.demo) throw missing(); const b = await body(c); if (!isId(b.id) || !(await db.one("select 1 from person where id=$1 and status='active'", [b.id]))) throw missing(); keep(c, await P.startSession(db, b.id)); return c.json({ ok: true }); });
-  app.post("/logout", async (c) => { const t = getCookie(c, cookie); if (t) await db.q("delete from signin where hash=$1", [P.sha(t)]); deleteCookie(c, cookie, { path: "/", secure: !!o.secure }); return c.json({ ok: true }); });
-  app.use("*", async (c, next) => { const me = await P.whoIs(db, getCookie(c, cookie)); if (!me) return c.json({ error: "Please sign in." }, 401); c.set("me", me); await next(); });
+  app.post("/logout", async (c) => { const t = getCookie(c, cookie); if (t) await db.q("delete from signin where hash=$1", [P.sha(t)]); deleteCookie(c, cookie, { path: "/", secure: !!o.secure }); deleteCookie(c, vcookie, { path: "/", secure: !!o.secure }); return c.json({ ok: true }); });
+  // The CEO and Super Admins can open another person's HQ to see what they see. It only looks: nothing can be saved, so no record ever carries a name that didn't make it.
+  // Chats and concerns stay private, and live messages stay the signed-in person's own.
+  app.use("*", async (c, next) => {
+    const me = await P.whoIs(db, getCookie(c, cookie)); if (!me) return c.json({ error: "Please sign in." }, 401); c.set("me", me);
+    const as = me.admin ? getCookie(c, vcookie) : undefined, at = c.req.path.replace(/^\/api/, "");
+    if (as && isId(as) && as !== me.id && !/^\/(view|logout|live)/.test(at)) {
+      const them = await loadMe(db, as);
+      if (them && (me.ceo || !them.ceo)) {
+        if (c.req.method !== "GET") return c.json({ error: `You are looking at ${them.name}'s screens. Nothing can be changed from here.` }, 403);
+        if (/^\/(chat|growth\/concerns)/.test(at)) return c.json({ error: "Chats and concerns are private." }, 403);
+        c.set("me", them); c.set("real", me);
+      }
+    }
+    await next();
+  });
+  app.get("/view", async (c) => { const me = c.get("me"); if (!me.admin) throw denied(); const ceo = (await db.one("select head_id from department where code='LEAD'"))?.head_id;
+    return c.json({ people: await db.q("select p.id, p.name, p.title, coalesce((select json_agg(d.name order by d.pos) from department d where d.head_id=p.id), '[]') heads from person p where p.status='active' and p.id<>$1 and ($2 or p.id is distinct from $3) order by p.name", [me.id, me.ceo, ceo]) }); });
+  app.post("/view", async (c) => { const me = c.get("me"); if (!me.admin) throw denied(); const b = await body(c), them = isId(b.id) && b.id !== me.id ? await loadMe(db, b.id) : null; if (!them) throw missing(); if (them.ceo && !me.ceo) throw denied("The CEO's screens are theirs alone.");
+    await act(db, me, (x) => audit(x, "looked at their screens", "person", them.id, them.name)); setCookie(c, vcookie, them.id, { httpOnly: true, sameSite: "Lax", secure: !!o.secure, path: "/", maxAge: 3600 }); return c.json({ ok: true }); });
+  app.post("/view/stop", async (c) => { deleteCookie(c, vcookie, { path: "/", secure: !!o.secure }); return c.json({ ok: true }); });
   app.post("/me/bio/start", async (c) => { byEmail(); return c.json(await S.bioEnrol(db, c.get("me"), device(c))); });
   app.post("/me/bio", async (c) => { byEmail(); await S.bioSave(db, c.get("me"), device(c), await body(c), site(c)); return c.json({ ok: true }); });
   const get = (path: string, f: (me: Me, c: Context<Env>) => Promise<any>) => app.get(path, async (c) => c.json((await f(c.get("me"), c)) ?? null)), p = (c: Context, k: string) => { const v = c.req.param(k) as string; return isId(v) ? v.toLowerCase() : v; }, shown = (x: Ctx, kind: string, r: Row) => hide(x.me, R.kindOf(kind), r);
   const post = (path: string, f: (x: Ctx, b: Row, c: Context<Env>) => Promise<any>, m: "post" | "patch" = "post") => app[m](path, async (c) => { const b = await body(c); return c.json((await act(db, c.get("me"), (x) => f(x, b, c), { sample: o.demo })) ?? { ok: true }); });
 
-  get("/boot", async (me) => {
+  get("/boot", async (me, c) => {
     const work = (await db.q("select code, name, head_id from department where code<>'LEAD' order by pos")).filter((d) => inDept(me, d.code)).map((d) => ({ code: d.code, name: d.name, head: me.ceo || me.heads.includes(d.code), tabs: TABS[d.code].filter(([t]) => me.ceo || me.heads.includes(d.code) || t.endsWith("*")).filter(([t]) => !(d.code === "FIN" && t === "payroll" && seesHr(me))).map(([id, label]) => ({ id: id.replace("*", ""), label })) })).filter((d) => d.tabs.length);
     const got: any[] = await Promise.all([db.one(`select 1 from school r where ${scopeSql(me, KINDS.school)} limit 1`), db.q("select code, name from department order by pos"), db.q("select id, name from person where status='active' and ($1 or id=any($2::uuid[])) order by name", [me.ceo, [me.id, ...me.reports]]), db.q("select id, name from person where status='active' order by name"), db.q("select code, name, type, behaves from account order by code"), setting(db, "limit"), db.one("select count(*)::int n from notification where person_id=$1 and read_at is null", [me.id]), C.unread(db, me.id), db.one("select a.id, a.title, a.level, a.needs_ack from announcement_to t join announcement a on a.id=t.announcement_id where t.person_id=$1 and a.stage='published' and ((a.needs_ack and t.ack_at is null) or (a.level='urgent' and t.read_at is null)) order by a.level='urgent' desc, a.published_at desc limit 1", [me.id]), vapid(db), db.one("select p.name from department d join person p on p.id=d.head_id where d.code='LEAD'")]);
-    return { me, ceo: String(got[10]?.name || "the CEO").split(" ")[0], schools: !!(got[0]) || canCreate(me, KINDS.school), demo: !!o.demo, emailSignin: S.emailSignin(o.demo), punches: me.punches, today: today(), fy: fyStart(), work, kinds: Object.fromEntries(kindsFor(me).map((k) => [k.id, { id: k.id, one: k.one, label: k.label, title: k.title, f: k.f, stages: k.stages, list: k.list, due: k.due, dept: k.dept, create: canCreate(me, k) }])), depts: got[1], assign: got[2], everyone: got[3], accounts: got[4], metrics: P.METRICS.map(({ id, label, unit, dept }) => ({ id, label, unit, dept })), limit: got[5], money: seesMoney(me), hr: seesHr(me), asks: suggestions(me), unread: (got[6])!.n, chat: got[7], notice: got[8], push: (got[9]).pub, mail: mailReady() };
+    return { me, viewing: c.get("real") ? { name: me.name, title: me.title } : null, canView: me.admin && !c.get("real"), ceo: String(got[10]?.name || "the CEO").split(" ")[0], schools: !!(got[0]) || canCreate(me, KINDS.school), demo: !!o.demo, emailSignin: S.emailSignin(o.demo), punches: me.punches, today: today(), fy: fyStart(), work, kinds: Object.fromEntries(kindsFor(me).map((k) => [k.id, { id: k.id, one: k.one, label: k.label, title: k.title, f: k.f, stages: k.stages, list: k.list, due: k.due, dept: k.dept, create: canCreate(me, k) }])), depts: got[1], assign: got[2], everyone: got[3], accounts: got[4], metrics: P.METRICS.map(({ id, label, unit, dept }) => ({ id, label, unit, dept })), limit: got[5], money: seesMoney(me), hr: seesHr(me), asks: suggestions(me), unread: (got[6])!.n, chat: got[7], notice: got[8], push: (got[9]).pub, mail: mailReady() };
   });
   /** For the hosted version, where another program keeps the live connections: who is asking, and what they may not hear. */
   get("/live-who", async (me) => ({ id: me.id, deaf: [...Object.keys(KINDS), "ledger", "invoice", "bill", "bank", "payroll", "safety", "po"].filter((t) => !mayHear(me, t)) }));
