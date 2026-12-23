@@ -172,3 +172,5 @@ Files: new ones go to R2 already sealed with `HQ_FILE_KEY`; older ones stay in t
 Teams without punching and leave: CEO, Sales, Marketing (setting `no_attendance`, default `["LEAD","SALES","MKT"]`).
 
 Super Admins work in every department (finance and HR records included); the Command Centre and CEO decisions stay with the CEO. The real team is in `data/team.json` (not in the repository): `HQ_TEAM=data/team.json` for go-live-sql.
+
+Released 2026-12-23 (migrations 025+026, bucket skilido-hq-files, shared key set, worker and function; upload to R2 checked live). Still sample data with sample sign-in. Left: BREVO_API_KEY / HQ_MAIL_FROM for sign-in codes, then the switch with HQ_TEAM=data/team.json. Install page: /install (QR from hosting/qr.py).
