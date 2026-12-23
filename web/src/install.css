@@ -1,0 +1,28 @@
+.get{max-width:860px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 18px 40px;display:flex;flex-direction:column;gap:22px}
+.get .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.get .brand{display:flex;align-items:center;gap:8px}.get .brand img{height:32px;width:auto}
+.get h1{font-size:clamp(26px,5vw,38px);line-height:1.12;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.get h2{font-size:21px;margin:0}
+.get p{margin:0;color:var(--ink2)}
+.get .hero{display:flex;align-items:center;justify-content:space-between;gap:28px;background:var(--surface);border-radius:28px;box-shadow:var(--card);padding:28px}
+.get .qr{margin:0;text-align:center;flex:none}
+.get .qr span{position:relative;display:block;padding:6px;background:#fff;border-radius:20px;box-shadow:inset 0 0 0 1px var(--line2)}
+.get .qr img{display:block;width:208px;height:208px}
+.get .qr img.mark{position:absolute;top:50%;left:50%;translate:-50% -50%;width:44px;height:44px;object-fit:contain;background:#fff;border-radius:11px;padding:4px}
+.get figcaption{margin-top:8px;font-size:13px;font-weight:600;color:var(--ink2)}
+.get .kinds{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.get .kind{display:flex;flex-direction:column;gap:16px;background:var(--surface);border-radius:28px;box-shadow:var(--card);padding:24px}
+.get .kind header{text-align:center}.get .kind header p{font-size:14px}
+.ph{width:176px;align-self:center;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ph .body{fill:#fff;stroke:#14215c;stroke-width:4}.ph .island{fill:#14215c}.ph .line{fill:var(--fill2,#e6e9f2)}.ph .bar{fill:var(--fill,#f1f2f7)}
+.ph .ring{fill:var(--accent)}.ph .icon{stroke:#fff;stroke-width:2.2}.ph .dots{stroke:#fff;stroke-width:4.5}
+.ph .arrow{stroke:#f08a1d;stroke-width:5;animation:nudge 1.4s ease-in-out 3}
+@keyframes nudge{50%{translate:0 6px}}
+@media (prefers-reduced-motion:reduce){.ph .arrow{animation:none}}
+.get ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:n}
+.get li{counter-increment:n;display:flex;gap:12px;align-items:flex-start;line-height:1.45}
+.get li::before{content:counter(n);flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font-weight:700;display:grid;place-items:center;font-size:14px}
+.get li span{padding-top:3px}
+.get .btn{justify-content:center}
+.get .ok{text-align:center;padding:60px 0}
+@media (max-width:700px){.get .hero{flex-direction:column;text-align:center;padding:22px}.get .kinds{grid-template-columns:1fr}.get:has(.kinds.mine) .qr{display:none}}
