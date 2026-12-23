@@ -1,0 +1,26 @@
+.dlg.cmd.add{width:min(720px,calc(100vw - 24px));margin-top:8vh;max-height:min(84dvh,760px)}
+.add .inner{display:flex;flex-direction:column;min-height:0;flex:1}
+.add-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 4px}
+.add-head h2{font-size:22px}
+.add-find{display:flex;align-items:center;gap:10px;margin:8px 18px 10px;padding:0 14px;height:52px;border-radius:16px;background:var(--fill);box-shadow:inset 0 0 0 1.5px transparent;flex:none}
+.add-find:focus-within{background:var(--surface);box-shadow:inset 0 0 0 2px var(--accent)}
+.add-find svg{width:19px;color:var(--ink2);flex:none}
+.add-find input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font-size:16px}
+.add-find button{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--fill2)}
+.add-list.res{padding:2px 18px 18px;max-height:none;flex:1;min-height:0;overflow:auto}
+.add-list h3{margin:14px 2px 8px;color:var(--ink2)}
+.add-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.add-grid button{display:flex;align-items:center;gap:11px;min-height:60px;padding:10px 12px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-weight:560;line-height:1.3;min-width:0}
+.add-grid button[aria-selected=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.add-i{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:var(--accent-soft);color:var(--accent-ink);flex:none}
+.add-grid button[aria-selected=true] .add-i{background:var(--accent);color:#fff}
+.add-i svg{width:19px}
+.add-none{display:flex;gap:10px;align-items:center;color:var(--ink2);padding:24px 6px}.add-none svg{width:18px}
+.add-hint{display:flex;gap:4px;align-items:center;padding:9px 18px;border-top:1px solid var(--line);color:var(--ink3);font-size:12px}.add-hint svg{width:13px}
+@media (max-width:760px){
+  .dlg.cmd.add{margin:auto auto 0;width:100%;height:92dvh;max-height:92dvh}
+  .add-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .add-grid button{flex-direction:column;justify-content:flex-start;text-align:center;gap:8px;padding:12px 6px;min-height:96px;font-size:12.5px}
+  .add-i{width:44px;height:44px;border-radius:15px}
+}
+@media (max-width:359px){.add-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

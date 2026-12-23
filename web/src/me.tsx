@@ -1,0 +1,55 @@
+// The profile: a person's details, attendance, leave, payslips and documents. Work, targets and responsibilities live in the main tabs, not here.
+import "./me.css";
+import { useState } from "react";
+import { CalendarCheck, Download, Eye, FileText, IdCard, LogOut, Pencil, Plane, ReceiptText } from "lucide-react";
+import { Link } from "wouter";
+import { api, day, forgetSchools, inr, month, refresh, toast, useBoot, useGet, type Any } from "./lib.tsx";
+import { Ava, Empty, FormModal, Load, Sect } from "./ui.tsx";
+import { PushButton, stopPush } from "./push.tsx";
+import { useOpenDoc, type Doc } from "./preview.tsx";
+import { PunchCard } from "./punch.tsx";
+import { Folder, MyCalendar, MyLeave } from "./hr.tsx";
+
+const TABS = [["", "Details", IdCard], ["attendance", "Attendance", CalendarCheck], ["leave", "Leave", Plane], ["payslips", "Payslips", ReceiptText], ["documents", "Documents", FileText]] as const;
+
+export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "payslips" | "documents" }) {
+  const b = useBoot(), q = useGet("/me");
+  return <Load q={q}>{(d: Any) => <div className="me">
+    <header className="me-head"><Ava l name={d.person.name} /><div className="grow"><h1>{d.person.name}</h1><p className="soft">{[d.person.title, d.person.employee_code].filter(Boolean).join(", ")}</p></div></header>
+    <nav className="me-tabs" aria-label="Profile">{TABS.map(([k, l, I]) => <Link key={k} href={k ? `/me/${k}` : "/me"} replace aria-current={tab === k ? "page" : undefined}><I aria-hidden /><span>{l}</span></Link>)}</nav>
+    {tab === "" && <Details d={d} />}
+    {tab === "attendance" && <><PunchCard /><MyCalendar /></>}
+    {tab === "leave" && <MyLeave />}
+    {tab === "payslips" && <Payslips id={b.me.id} />}
+    {tab === "documents" && <Folder id="me" me={b.me.id} />}
+  </div>}</Load>;
+}
+
+function Details({ d }: { d: Any }) {
+  const b = useBoot(), [edit, set] = useState(false), x = d.private || {}, p = d.person;
+  const row = (l: string, v: any) => <div><dt>{l}</dt><dd>{v || <span className="faint">Not added</span>}</dd></div>;
+  return <>
+    <Sect title="My details" act={<button type="button" className="btn s" onClick={() => set(true)}><Pencil />Edit</button>}>
+      <dl className="me-dl">{row("Phone", x.phone)}{row("Home address", x.address)}{row("Emergency contact", x.emergency)}</dl>
+    </Sect>
+    <Sect title="Work">
+      <dl className="me-dl">{row("Email", p.email)}{row("Reports to", p.manager)}{row("Joined", p.joined_on && day(p.joined_on, true))}{row("Date of birth", x.born_on && day(x.born_on, true))}{row("PAN ending", x.pan_last4)}{row("Bank account ending", x.bank_last4)}</dl>
+      <p className="soft small" style={{ marginTop: 8 }}>To change anything here, ask HR.</p>
+    </Sect>
+    <Sect title="This device">
+      <div className="list"><div className="item wrap"><span className="grow" style={{ minWidth: 200 }}><b>Notifications</b><br /><span className="sub">Approvals, holidays and announcements when HQ is closed</span></span><PushButton /></div></div>
+      <button type="button" className="btn me-out" onClick={() => (forgetSchools(b.me.id), stopPush()).then(() => api("/logout", {})).then(() => location.assign("/"))}><LogOut />Sign out</button>
+    </Sect>
+    {edit && <FormModal title="Edit my details" fields={{ phone: { t: "text", label: "Phone", big: true }, address: { t: "long", label: "Home address" }, emergency: { t: "text", label: "Emergency contact", hint: "Name and phone number", big: true } }} init={{ phone: x.phone || "", address: x.address || "", emergency: x.emergency || "" }} close={() => set(false)} send={async (v) => { await api("/me/details", v); refresh(); toast("Saved"); }} />}
+  </>;
+}
+
+function Payslips({ id }: { id: string }) {
+  const q = useGet("/doc/payslips/", id), open = useOpenDoc();
+  return <Load q={q} n={3}>{(d: Any) => d.docs.length ? <ul className="slips">{d.docs.map((x: Doc & { net: number; month: string; label: string }) => <li key={x.src}>
+    <span className="slip-m"><b>{x.month ? month(x.month) : x.label}</b><span className="num">{x.month ? x.month.slice(0, 4) : ""}</span></span>
+    <span className="grow"><b className="num">{inr(x.net)}</b><br /><span className="sub">Net pay</span></span>
+    <button type="button" className="btn i" aria-label={`View ${x.name}`} onClick={() => open(x)}><Eye /></button>
+    <a className="btn p i" aria-label={`Download ${x.name}`} href={x.save} download><Download /></a>
+  </li>)}</ul> : <div className="list"><Empty>Each month's payslip appears here once the salary is paid.</Empty></div>}</Load>;
+}

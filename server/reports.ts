@@ -1,8 +1,8 @@
 // Reports and lists on the Skilido letterhead: expense report, profit and loss, cash flow, trial balance, and printed lists. Every figure comes from the same function the screen uses, so paper and screen agree.
 import type { Db, Q } from "./db.ts"; import { setting, type Me } from "./ctx.ts"; import { bad, denied, fyStart, isDate, missing, nice, today } from "./util.ts"; import { seesHr, seesMoney } from "./scope.ts";
-import { finish, money, page, sendPdf, SOFT, W, type Col, type Page } from "./brand.ts"; import * as F from "./finance.ts"; import { people } from "./people.ts"; import { candidates } from "./hiring.ts";
+import { finish, money, page, sendPdf, SOFT, type Col, type Page } from "./brand.ts"; import * as F from "./finance.ts"; import { people } from "./people.ts"; import { candidates } from "./hiring.ts";
 type Row = Record<string, any>; type Made = { file: Buffer; name: string };
-const NOTE = "Prepared from the entries in Skilido HQ. Not audited.", head = (d: Page, x: string) => { d.y += 6; d.t(x, d.page.margins.left, d.room(60), { b: 1, s: 11, w: W }); d.y += 6; }, amount: Col[] = [{ h: "Particulars", w: 379 }, { h: "Amount (Rs.)", w: 120, a: "right" }], neg = (v: number) => (v < 0 ? `(${money(-v)})` : money(v));
+const NOTE = "Prepared from the entries in Skilido HQ. Not audited.", head = (d: Page, x: string) => { d.section(x); }, amount: Col[] = [{ h: "Particulars", w: 379 }, { h: "Amount (Rs.)", w: 120, a: "right" }], neg = (v: number) => (v < 0 ? `(${money(-v)})` : money(v));
 const co = async (q: Q) => (await setting(q, "company")) as F.Company;
 async function report(q: Q, me: Me, title: string, sub: [string, string][], body: (d: Page) => Promise<void> | void, name: string, note = NOTE): Promise<Made> { const d = page(await co(q), { title, date: today() }); d.kv([...sub, ["Prepared for", me.name]]); d.y += 6; await body(d); d.y += 8; d.para(note, { c: SOFT, s: 9 }); return { file: await finish(d), name: `${name}.pdf` }; }
 

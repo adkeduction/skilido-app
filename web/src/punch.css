@@ -1,0 +1,43 @@
+/* The punch card: the one dark block on a light page, because it is the first thing people look for each morning. */
+.pc{position:relative;overflow:hidden;background:var(--navy);color:#fff;border-radius:24px;padding:20px 20px 18px;margin-bottom:22px;box-shadow:0 14px 30px -18px rgba(22,35,90,.7);isolation:isolate}
+.pc::after{content:"";position:absolute;z-index:-1;width:260px;height:260px;border-radius:50%;right:-110px;top:-130px;background:radial-gradient(closest-side,rgba(47,149,222,.55),transparent)}
+.pc.wait{min-height:230px;opacity:.5}
+.pc-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pc-time{font-size:44px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.pc-hours{font-size:13px;color:#b9c6ee}
+.pc-line{margin-top:8px;color:#e3e9fa;font-size:14px;min-height:21px}
+.pc-track{position:relative;height:8px;margin-top:16px;border-radius:4px;background:rgba(255,255,255,.14)}
+.pc-track i{position:absolute;top:0;bottom:0;border-radius:4px}
+.pc-track .grace{left:0;background:rgba(255,193,44,.42)}
+.pc-track .done{background:#54d08a;min-width:8px}
+.pc-track .done.late{background:var(--sun)}
+.pc-track .nowmark{width:14px;height:14px;top:-3px;margin-left:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.22)}
+.pc-ends{display:flex;justify-content:space-between;margin-top:5px;font-size:11.5px;color:#9fb0e4}
+.pc-go{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:56px;margin-top:14px;border-radius:18px;background:var(--sun);color:#2b1f00;font-size:17px;font-weight:700;transition:transform .2s var(--ease)}
+.pc-go:active{transform:scale(.975)}.pc-go svg{width:20px}
+.pc-alt{width:100%;margin-top:14px;height:42px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;text-align:center;font-weight:560}
+.pc :focus-visible{outline-color:#fff}
+.pc-late{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12.5px;color:#c6d1f2;flex-wrap:wrap}
+.pc-dots{display:inline-flex;gap:5px;align-items:center}
+.pc-dots i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);font-style:normal}
+.pc-dots i.on{background:var(--sun);box-shadow:none}
+.pc-dots i.cut{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.pc-dots i.cut.on{background:#e5533f}
+.pc.compact{padding:16px}.pc.compact .pc-time{font-size:34px}.pc.compact .pc-go{height:50px}
+@media (min-width:901px){.pc-go{max-width:340px}.pc-alt{max-width:340px}}
+
+.ps-body{display:grid;gap:12px}
+.ps-cam{position:relative;aspect-ratio:1;width:min(100%,330px,46dvh);margin:0 auto;border-radius:28px;overflow:hidden;background:var(--navy);display:grid;place-items:center}
+.ps-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.ps-cam p{position:relative;color:#dbe3fb;text-align:center;padding:0 26px;font-size:14px}
+.ps-ring{position:absolute;inset:9% 17% 6%;border:2px dashed rgba(255,255,255,.7);border-radius:50%/46%;pointer-events:none}
+.ps-loc{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:14px;background:var(--fill);font-size:13.5px}
+.ps-loc svg{width:17px;flex:none;margin-top:1px}
+.ps-loc.ok{background:var(--ok-soft);color:var(--ok)}.ps-loc.warn{background:var(--warn-soft);color:var(--warn)}
+.ps-away{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.ps-away input{width:19px;height:19px;accent-color:var(--accent);flex:none}
+.ps-foot .ps-go{width:100%;height:52px;border-radius:18px;font-size:16px}
+.ps-body .err{color:var(--bad);font-size:13.5px}
+.pc-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pc-thumb{width:44px;height:44px;border-radius:14px;overflow:hidden;background:var(--fill);display:grid;place-items:center;flex:none;color:var(--ink2)}
+.pc-thumb img{width:100%;height:100%;object-fit:cover}
+.pc-thumb svg{width:18px}

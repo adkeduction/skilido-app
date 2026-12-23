@@ -4,13 +4,6 @@ import { addDays, bad, denied, isDate, isId, missing, monthEnd, monthStart, nice
 export type Day = { person_id: string; on_date: string; status: "present" | "half" | "leave" | "absent" | "week_off" | "holiday"; label?: string; in_at?: string | null; out_at?: string | null; hours?: number | null; late_min?: number; early_min?: number; over_min?: number; shift?: string | null };
 const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5), clock = (d: Date) => { const x = new Date(d.getTime() + 330 * 60_000); return x.getUTCHours() * 60 + x.getUTCMinutes(); };
 export const source = async (q: Q) => ((await setting<string>(q, "attendance_source")) === "hq" ? "hq" : "salarybox") as "hq" | "salarybox";
-export async function punch(c: Ctx, b: Row) {
-  if ((await source(c)) === "salarybox") throw bad("Attendance is marked in SalaryBox. HQ brings it in, so there is nothing to mark here."); const d = today(), s = b.status || "present", w = (await setting<Row>(c, "work_day")) || { start: "09:30", end: "18:30", grace: 10 }, t = now(); if (!["present", "remote", "half"].includes(s)) throw bad("Choose present, remote or half day.");
-  const r = await c.one("select * from attendance where person_id=$1 and on_date=$2", [c.me.id, d]);
-  if (b.out) { if (!r || r.status === "leave") throw bad("Check in first."); const h = r.in_at ? Math.max(0, (t.getTime() - new Date(r.in_at).getTime()) / 36e5) : null, early = r.status === "half" ? 0 : Math.max(0, mins(w.end) - clock(t)); await c.q("update attendance set out_at=$3, hours=$4, early_min=$5, over_min=$6 where person_id=$1 and on_date=$2", [c.me.id, d, t, h == null ? null : Math.round(h * 100) / 100, early, Math.max(0, clock(t) - mins(w.end))]); }
-  else { if (r?.status === "leave") throw bad("You are on leave today."); const late = clock(t) - mins(w.start); await c.q("insert into attendance(person_id,on_date,status,in_at,source,late_min) values($1,$2,$3,$4,'hq',$5) on conflict(person_id,on_date) do update set status=excluded.status", [c.me.id, d, s, t, s !== "half" && late > Number(w.grace) ? late : 0]); }
-  c.touched.add("attendance");
-}
 /** Takes days from SalaryBox or a file. Running it again with the same days changes nothing. */
 export async function takeDays(c: Ctx, rows: Day[], from: "salarybox" | "file") {
   const t = today(), joined = Object.fromEntries((await c.q("select id, joined_on from person")).map((p) => [p.id, p.joined_on])); let changed = 0;
