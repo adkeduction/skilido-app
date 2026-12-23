@@ -1,7 +1,7 @@
 // One unit of work: who is acting, the open transaction, and what changed (sent to open screens after commit).
 import type { Db, Q, Row } from "./db.ts";
 import { Fail, clockSet, now } from "./util.ts";
-export type Me = { punches: boolean; id: string; name: string; username: string; title: string; depts: string[]; heads: string[]; ceo: boolean; admin: boolean; reports: string[] };   // admin: the CEO and Super Admins. reports: for a head, the people in their department; for the CEO, everyone
+export type Me = { punches: boolean; id: string; name: string; username: string; title: string; depts: string[]; heads: string[]; ceo: boolean; admin: boolean; superAdmin?: boolean; reports: string[] };   // admin: the CEO and Super Admins. reports: for a head, the people in their department; for the CEO, everyone
 export type Ctx = Q & { me: Me; sys: boolean; touched: Set<string>; people: Set<string>; sends: Send[]; sample: boolean };
 /** Something to show at once on the open screens of some people, or on their phones. It leaves only after the change is saved. */
 export type Send = { to: string[]; event: "chat" | "push"; data: any };
@@ -18,12 +18,12 @@ export async function act<T>(db: Db, me: Me, f: (c: Ctx) => Promise<T>, o: { sys
 export const noAttendance = async (q: Q): Promise<string[]> => (await setting<string[]>(q, "no_attendance")) ?? ["LEAD", "SALES", "MKT"];
 export async function loadMe(q: Q, id: string): Promise<Me | null> {
   const p = await q.one("select id, name, username, title, depts, status, super_admin from person where id=$1", [id]); if (!p || p.status !== "active") return null;
-  const heads = (await q.q("select code from department where head_id=$1", [id])).map((r) => r.code), reports = heads.includes("LEAD") ? (await q.q("select id from person where manager_id=$1", [id])).map((r) => r.id) : heads.length ? (await q.q("select id from person p where status='active' and id<>$1 and depts && $2::text[] and not exists(select 1 from department where head_id=p.id)", [id, heads])).map((r) => r.id) : [];
+  const heads = (await q.q("select code from department where head_id=$1", [id])).map((r) => r.code), all = heads.includes("LEAD") || p.super_admin, reports = all ? (await q.q("select id from person where id<>$1 and manager_id=(select head_id from department where code='LEAD')", [id])).map((r) => r.id) : heads.length ? (await q.q("select id from person p where status='active' and id<>$1 and depts && $2::text[] and not exists(select 1 from department where head_id=p.id)", [id, heads])).map((r) => r.id) : [];
   const own = [...new Set([...p.depts, ...heads])] as string[], off = await noAttendance(q), punches = !own.some((d) => off.includes(d));
-  // A Super Admin works in every department, to change and improve it. What only the CEO decides (KPIs, approvals that wait for the CEO) stays with the CEO.
-  if (p.super_admin && !heads.includes("LEAD")) { const all = (await q.q("select code from department where code<>'LEAD'")).map((r) => r.code as string); heads.push(...all.filter((d) => !heads.includes(d))); }
+  // A Super Admin has every portal, the CEO's included, to test and change HQ. What they do is recorded under their own name; the CEO stays the CEO.
+  if (p.super_admin) { const every = (await q.q("select code from department")).map((r) => r.code as string); heads.push(...every.filter((d) => !heads.includes(d))); }
   const depts = [...new Set([...p.depts, ...heads])] as string[];
-  return { punches, id: p.id, name: p.name, username: p.username, title: p.title, depts, heads, ceo: heads.includes("LEAD"), admin: heads.includes("LEAD") || p.super_admin, reports };
+  return { punches, id: p.id, name: p.name, username: p.username, title: p.title, depts, heads, ceo: heads.includes("LEAD"), admin: heads.includes("LEAD") || p.super_admin, superAdmin: !!p.super_admin, reports };
 }
 /** Who looks after a person's daily work: their department head, or the CEO. Formally everyone reports to the CEO. */
 export const leadOf = async (q: Q, person: string) => (await q.one("select lead_of($1) id", [person]))?.id as string;

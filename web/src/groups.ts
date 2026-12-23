@@ -20,7 +20,7 @@ export function movedTo(b: Any, dept: string, tab: string) {
 }
 export type Group = { label: string; parts: { id: string; label: string }[] };
 export function groupsOf(b: Any, d: Any): Group[] {
-  const left = new Map<string, Any>(d.tabs.filter((t: Any) => !movedTo(b, d.code, t.id) && !(b.me.ceo && t.id === "desk")).map((t: Any) => [t.id, t])), out: Group[] = [];
+  const left = new Map<string, Any>(d.tabs.filter((t: Any) => !movedTo(b, d.code, t.id) && !(b.me.ceo && !b.me.superAdmin && t.id === "desk")).map((t: Any) => [t.id, t])), out: Group[] = [];
   for (const [label, ids] of G[d.code] || []) { const parts = ids.filter((i) => left.has(i)).map((i) => { const t = left.get(i)!; left.delete(i); return { id: i, label: CALL[`${d.code}/${i}`] || t.label }; }); if (parts.length) out.push({ label: parts.length === 1 && parts[0].id !== "overview" ? d.tabs.find((t: Any) => t.id === parts[0].id).label : label, parts }); }
   for (const t of left.values()) out.push({ label: t.label, parts: [{ id: t.id, label: t.label }] });   // anything new on the server still shows
   // someone without the summary starts on their own day

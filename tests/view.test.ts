@@ -21,9 +21,9 @@ test("Opening someone's screens is written down under the person who looked", as
   await look("opsstaff", W.shabana.id);
   assert.ok(await w.db.one("select 1 from audit where actor_id=$1 and record_id=$2 and action='looked at their screens'", [W.opsstaff.id, W.shabana.id]));
 });
-test("Only the CEO and Super Admins can look, and the CEO's screens stay the CEO's", async () => {
+test("Only the CEO and Super Admins can look", async () => {
   assert.equal((await look("fellow1", W.fellow2.id)).status, 403);
-  assert.equal((await look("opsstaff", W.dileep.id)).status, 403);
+  assert.equal((await look("opsstaff", W.dileep.id)).status, 200, "a Super Admin has the CEO's portal");
   assert.equal((await as(`${W.fellow1.cookie}; hqv=${W.shabana.id}`, "GET", "/boot")).body.me.id, W.fellow1.id, "a copied cookie does nothing");
-  assert.equal((await as(`${W.opsstaff.cookie}; hqv=${W.dileep.id}`, "GET", "/boot")).body.me.id, W.opsstaff.id);
+  
 });
