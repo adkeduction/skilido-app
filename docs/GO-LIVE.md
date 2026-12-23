@@ -170,3 +170,5 @@ Mail set-up checked on 23 Dec: skilido.com is authenticated in Brevo (DKIM) and 
 Files: new ones go to R2 already sealed with `HQ_FILE_KEY`; older ones stay in the database and still open. The database backup does not include R2.
 
 Teams without punching and leave: CEO, Sales, Marketing (setting `no_attendance`, default `["LEAD","SALES","MKT"]`).
+
+Super Admins work in every department (finance and HR records included); the Command Centre and CEO decisions stay with the CEO. The real team is in `data/team.json` (not in the repository): `HQ_TEAM=data/team.json` for go-live-sql.

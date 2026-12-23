@@ -1,6 +1,7 @@
 // Writes the change from the sample workspace to the real one, as one file. No record is removed: the sample area is renamed "hq_sample"
 // and a new "hq" is made beside it, holding only the company, its departments and its people. See docs/GO-LIVE.md.
 //   HQ_FILE_KEY=<key> HQ_EMAILS="dileep=name@skilido.com,shabana=name@skilido.com" node hosting/go-live-sql.mts <out folder>
+// HQ_TEAM=<file.json> gives the real team { people, heads } (see Member in server/org.ts). Keep that file out of the repository.
 // HQ_EMAILS sets the addresses sign-in codes go to. The CEO's is needed: without it nobody could get in once codes are on.
 // Also writes the CEO's first sign-in link to <out>/ceo-link.txt (good for three days). Keep that folder private.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"; import path from "node:path";
@@ -9,7 +10,7 @@ const out = process.argv[2]; if (!out || !process.env.HQ_FILE_KEY) { console.err
 // The office, from its Google Maps listing. HR can correct the pin from Attendance, standing in the office.
 const ADDRESS = "6-144, 1st Floor, SD Plaza, Avilala, Vaikuntapuram Arch Road, near MR Palli Road, Dhanalakshmi Nagar, Tirupati, Andhra Pradesh 517502";
 const OFFICE = { lat: 13.6154555, lng: 79.4150701, radius: 15, accuracy: 50, away: true };
-const db = await openDb({}); await migrate(db); await useFileKey(db, ""); await seedOrg(db); await db.tx((t) => syncChats(t)); await vapid(db);
+const db = await openDb({}); await migrate(db); await useFileKey(db, ""); await seedOrg(db, process.env.HQ_TEAM ? JSON.parse(readFileSync(process.env.HQ_TEAM, "utf8")) : undefined); await db.tx((t) => syncChats(t)); await vapid(db);
 await db.q("update setting set value = value || $1::jsonb where key='company'", [JSON.stringify({ address: ADDRESS, state: "Andhra Pradesh" })]);
 await db.q("insert into setting(key,value) values('office',$1) on conflict(key) do update set value=excluded.value", [JSON.stringify(OFFICE)]);
 for (const x of (process.env.HQ_EMAILS || "").split(",").map((s) => s.trim()).filter(Boolean)) { const [who, mail] = x.split("="); if (!/^\S+@skilido\.com$/i.test(mail || "") || !(await db.one("update person set email=$2 where username=$1 returning 1 x", [who, mail.toLowerCase()]))) { console.error(`Check this address: ${x}`); process.exit(1); } }

@@ -29,6 +29,6 @@ export function codeMail(name: string, code: string, address: string) {
 }
 /** Sent straight away and never kept: the code must not sit in the database. */
 export async function sendCode(to: string, m: ReturnType<typeof codeMail>) {
-  try { const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json" }, body: JSON.stringify({ sender: { email: process.env.MAIL_FROM, name: "Skilido HQ" }, to: [{ email: to }], subject: m.subject, textContent: m.text, htmlContent: m.html, tags: ["sign-in"] }), signal: AbortSignal.timeout(15_000) }); if (!r.ok) console.error("Sign-in email: Brevo answered", r.status); return r.ok; }
+  try { const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json" }, body: JSON.stringify({ sender: { email: process.env.HQ_MAIL_FROM || process.env.MAIL_FROM, name: "Skilido HQ" }, to: [{ email: to }], subject: m.subject, textContent: m.text, htmlContent: m.html, tags: ["sign-in"] }), signal: AbortSignal.timeout(15_000) }); if (!r.ok) console.error("Sign-in email: Brevo answered", r.status); return r.ok; }
   catch (e: any) { console.error("Sign-in email:", e.message); return false; }
 }
