@@ -6,12 +6,12 @@ async function backend(env, path, init) {
   if (r.headers.get("x-hq-live") !== "1") return { r };
   const { body, live } = await r.json(), h = new Headers(r.headers); h.delete("x-hq-live"); h.delete("content-length"); h.delete("content-encoding"); return { r: new Response(JSON.stringify(body), { status: r.status, headers: h }), live };
 }
-const ask = (req, extra = {}) => { const h = new Headers(); for (const k of ["accept", "content-type", "cookie", "x-hq", "user-agent"]) if (req.headers.get(k)) h.set(k, req.headers.get(k)); h.set("x-hq-relay", "1"); h.set("x-region", "ap-south-1"); for (const k in extra) h.set(k, extra[k]); return h; };
+const ask = (req, env) => { const h = new Headers(); for (const k of ["accept", "content-type", "cookie", "x-hq", "user-agent"]) if (req.headers.get(k)) h.set(k, req.headers.get(k)); h.set("x-hq-relay", "1"); const from = req.headers.get("cf-connecting-ip"); if (env.RELAY_KEY && from) { h.set("x-hq-ip", from); h.set("x-hq-key", env.RELAY_KEY); } h.set("x-region", "ap-south-1"); return h; };
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url); if (u.pathname !== "/api" && !u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req); if (u.pathname === "/api/tick" || u.pathname === "/api/live-who") return Response.json({ error: "Not found." }, { status: 404 });
-    if (u.pathname === "/api/live") { const { r } = await backend(env, "/api/live-who", { headers: ask(req) }); return r.ok ? hub(env).fetch("https://live/open", { method: "POST", body: await r.text(), signal: req.signal }) : new Response(r.body, r); }
-    const { r, live } = await backend(env, u.pathname + u.search, { method: req.method, headers: ask(req), body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body }); if (live) ctx.waitUntil(hub(env).send(live));
+    if (u.pathname === "/api/live") { const { r } = await backend(env, "/api/live-who", { headers: ask(req, env) }); return r.ok ? hub(env).fetch("https://live/open", { method: "POST", body: await r.text(), signal: req.signal }) : new Response(r.body, r); }
+    const { r, live } = await backend(env, u.pathname + u.search, { method: req.method, headers: ask(req, env), body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body }); if (live) ctx.waitUntil(hub(env).send(live));
     const h = new Headers(r.headers); for (const k of [...h.keys()]) if (/^(x-sb-|sb-|x-served-by|x-deno|access-control-|server$|alt-svc$|cf-|strict-transport)/.test(k)) h.delete(k); h.set("Strict-Transport-Security", "max-age=31536000"); return new Response(r.body, { status: r.status, headers: h });
   },
   async scheduled(_e, env, ctx) { ctx.waitUntil((async () => { const { r, live } = await backend(env, "/api/tick", { method: "POST", headers: { "x-hq": "1", "x-hq-relay": "1", "x-region": "ap-south-1" } }); if (!r.ok) console.error("Timed jobs answered", r.status); if (live) await hub(env).send(live); })()); },

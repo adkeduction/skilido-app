@@ -1,7 +1,7 @@
 // The profile: a person's details, attendance, leave, payslips and documents. Work, targets and responsibilities live in the main tabs, not here.
 import "./me.css";
-import { useState } from "react";
-import { CalendarCheck, Download, Eye, FileText, IdCard, LogOut, Pencil, Plane, ReceiptText } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { CalendarCheck, Download, Eye, FileText, IdCard, LogOut, Pencil, Plane, ReceiptText, Settings as Gear } from "lucide-react";
 import { Link } from "wouter";
 import { api, day, forgetSchools, inr, month, refresh, toast, useBoot, useGet, type Any } from "./lib.tsx";
 import { Ava, Empty, FormModal, Load, Sect } from "./ui.tsx";
@@ -10,9 +10,10 @@ import { useOpenDoc, type Doc } from "./preview.tsx";
 import { PunchCard } from "./punch.tsx";
 import { Folder, MyCalendar, MyLeave } from "./hr.tsx";
 
-const TABS = [["", "Details", IdCard], ["attendance", "Attendance", CalendarCheck], ["leave", "Leave", Plane], ["payslips", "Payslips", ReceiptText], ["documents", "Documents", FileText]] as const;
+const Company = lazy(() => import("./places.tsx").then((m: any) => ({ default: m.Settings as React.ComponentType<any> })));
+const TABS = [["", "Details", IdCard], ["attendance", "Attendance", CalendarCheck], ["leave", "Leave", Plane], ["payslips", "Payslips", ReceiptText], ["documents", "Documents", FileText], ["settings", "Settings", Gear]] as const;
 
-export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "payslips" | "documents" }) {
+export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "payslips" | "documents" | "settings" }) {
   const b = useBoot(), q = useGet("/me");
   return <Load q={q}>{(d: Any) => <div className="me">
     <header className="me-head"><Ava l name={d.person.name} /><div className="grow"><h1>{d.person.name}</h1><p className="soft">{[d.person.title, d.person.employee_code].filter(Boolean).join(", ")}</p></div></header>
@@ -22,6 +23,7 @@ export default function Profile({ tab }: { tab: "" | "attendance" | "leave" | "p
     {tab === "leave" && <MyLeave />}
     {tab === "payslips" && <Payslips id={b.me.id} />}
     {tab === "documents" && <Folder id="me" me={b.me.id} />}
+    {tab === "settings" && <><ThisDevice />{(b.me.ceo || b.money || b.hr || b.me.admin) && <Suspense fallback={null}><Company inside /></Suspense>}</>}
   </div>}</Load>;
 }
 
@@ -36,11 +38,17 @@ function Details({ d }: { d: Any }) {
       <dl className="me-dl">{row("Email", p.email)}{row("Reports to", p.manager)}{row("Joined", p.joined_on && day(p.joined_on, true))}{row("Date of birth", x.born_on && day(x.born_on, true))}{row("PAN ending", x.pan_last4)}{row("Bank account ending", x.bank_last4)}</dl>
       <p className="soft small" style={{ marginTop: 8 }}>To change anything here, ask HR.</p>
     </Sect>
+    {edit && <FormModal title="Edit my details" fields={{ phone: { t: "text", label: "Phone", big: true }, address: { t: "long", label: "Home address" }, emergency: { t: "text", label: "Emergency contact", hint: "Name and phone number", big: true } }} init={{ phone: x.phone || "", address: x.address || "", emergency: x.emergency || "" }} close={() => set(false)} send={async (v) => { await api("/me/details", v); refresh(); toast("Saved"); }} />}
+  </>;
+}
+
+function ThisDevice() {
+  const b = useBoot();
+  return <>
     <Sect title="This device">
       <div className="list"><div className="item wrap"><span className="grow" style={{ minWidth: 200 }}><b>Notifications</b><br /><span className="sub">Approvals, holidays and announcements when HQ is closed</span></span><PushButton /></div></div>
       <button type="button" className="btn me-out" onClick={() => (forgetSchools(b.me.id), stopPush()).then(() => api("/logout", {})).then(() => location.assign("/"))}><LogOut />Sign out</button>
     </Sect>
-    {edit && <FormModal title="Edit my details" fields={{ phone: { t: "text", label: "Phone", big: true }, address: { t: "long", label: "Home address" }, emergency: { t: "text", label: "Emergency contact", hint: "Name and phone number", big: true } }} init={{ phone: x.phone || "", address: x.address || "", emergency: x.emergency || "" }} close={() => set(false)} send={async (v) => { await api("/me/details", v); refresh(); toast("Saved"); }} />}
   </>;
 }
 

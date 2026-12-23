@@ -138,3 +138,16 @@ Each portal has its own overview, the bottom bar on a phone changes with the por
 - Screens `1d095494-4b53-44e0-b289-897f819f99c3`; before it `cd15777c-9b70-4dd7-8f4d-3696770d0d84`.
 - Back out: `npx wrangler rollback cd15777c-9b70-4dd7-8f4d-3696770d0d84 --name skilido-hq`. The older screens work with the new server; redeploy the saved function only if the server itself is at fault.
 - Checked live as the CEO, reading only: all nine overviews and their bottom bars at phone size, Finance at laptop size. 386 tests pass. The camera was not tried on a real phone.
+
+## The switch to real records (prepared 23 Dec 2026, not yet run)
+
+The server now opens a database marked as sample data with the one-click sign-in, and any other with names and passwords only. The sample workspace is kept, not removed: it is renamed `hq_sample`.
+
+1. Release the code first, the usual way (`plan`, backup, `rehearse`, `apply` for `025_bank.sql`, function, screens).
+2. Set one new secret in both places, the same random value: `HQ_RELAY_KEY` on the Supabase function and `RELAY_KEY` on the Cloudflare worker. It lets sign-in limits count each visitor separately.
+3. `HQ_FILE_KEY=$(cat data/hosted.key) node hosting/go-live-sql.mts data/backups/go-live`, then run `go-live.sql` on Skilido One with `supabase db query`. It is one change: all of it or none of it.
+4. Redeploy the function so it starts on the new area. Check `/api/start` says `"demo": false` and no people.
+5. Send the CEO the link in `data/backups/go-live/ceo-link.txt` (three days). The CEO then sends each department head theirs from the Team page; HR sends the rest.
+6. Standing in the office, HR opens Attendance and presses "Use where I am now" if punches are refused: the pin comes from the map listing.
+
+Going back: run `go-back.sql` and redeploy the function. Real records entered meanwhile stay in `hq_real_kept`.

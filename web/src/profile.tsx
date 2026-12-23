@@ -36,7 +36,7 @@ function Body({ d, close }: { d: Any; close: () => void }) {
       {tab === "onboarding" && <Sec title="Onboarding">{o ? <Checklist d={o} /> : <None>{c.hr ? <>Onboarding has not been started for {p.name}. <button type="button" className="btn s" style={{ marginLeft: 8 }} onClick={start}>Start onboarding</button></> : "Onboarding has not been started."}</None>}</Sec>}
       {tab === "attendance" && <Attendance a={d.attendance} />}
       {(tab === "pay" || tab === "claims") && <Pay d={d} />}
-      {tab === "performance" && <><Sec title="Targets" n={d.kpis.length || undefined}>{d.kpis.length ? d.kpis.map((k: Any) => <Kpi key={k.id} k={k} />) : <None>No targets are set for {p.name}.{c.kpi && !c.self ? " Set them from the team page." : ""}</None>}</Sec><Slot name="Reviews and training" v={d.reviews} go={go} /></>}
+      {tab === "performance" && <><Sec title="Targets" n={d.kpis.length || undefined}>{d.kpis.length ? d.kpis.map((k: Any) => <Kpi key={k.id} k={k} />) : <None>No targets are set for {p.name}.{c.kpi && !c.self ? " Set them from the team page." : ""}</None>}</Sec></>}
       {tab === "work" && <Work w={d.work} go={go} plan={d.plan} />}
       {tab === "documents" && <Documents rows={d.letters} formal={d.formal} go={go} />}
       {tab === "activity" && <Sec title="Activity" n={d.timeline.length || undefined}>{d.timeline.length ? <ul className="tx-trail">{d.timeline.map((a: Any) => <li key={a.id}><b>{a.actor || "HQ"}</b> {a.action}{a.label ? `: ${a.label}` : ""}<span className="tx-note">{when(a.at)}</span></li>)}</ul> : <None>Nothing recorded yet.</None>}</Sec>}
