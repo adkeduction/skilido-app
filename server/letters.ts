@@ -2,7 +2,7 @@
 // Finance documents are printed from the record they belong to and open for whoever may open that record. HR letters are written from a template the CEO approved,
 // approved by the CEO one by one, and frozen as a PDF when issued, so a later change to a template never alters a letter that has gone out. Nothing here approves, issues or emails by itself.
 import { act, audit, ceoId, headOf, nextKey, notify, setting, type Ctx, type Me } from "./ctx.ts"; import type { Db, Q, Row } from "./db.ts"; import type { Get, Post } from "./mod.ts";
-import { addFile, fileReaders, readFile } from "./files.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { mailReady, sendMail } from "./mail.ts"; import type { Company } from "./finance.ts";
+import { addFile, fileReaders, openText, readFile } from "./files.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { mailReady, sendMail } from "./mail.ts"; import type { Company } from "./finance.ts";
 import { invoicePdf, words } from "./pdf.ts"; import { leaveLeft } from "./flow.ts"; import { INK, L, NAVY, SIGN, SOFT, TINT, W, finish, money, page, pagesOf, sendPdf, type Page } from "./brand.ts";
 import { bad, denied, inr, isDate, isId, missing, monthName, monthStart, nice, span, today } from "./util.ts";
 
@@ -28,10 +28,12 @@ const tplOf = async (q: Q, root: string) => q.one("select * from letter_template
 
 /* ───────── what goes into a letter */
 /** What HQ already knows about the person or candidate a letter is for. Pay is read only for someone who may see it. */
-async function known(q: Q, me: Me, o: { person_id?: string | null; candidate_id?: string | null }, sys = false) {
-  if (o.person_id) { const p = isId(o.person_id) && (await q.one("select p.id, p.name, p.title, p.email, p.joined_on, p.left_on, p.employee_code, (select string_agg(d.name, ', ' order by d.pos) from department d where d.code=any(p.depts) and d.code<>'LEAD') dept from person p where p.id=$1", [o.person_id])); if (!p) throw bad("Choose the person this letter is for.", "person_id");
+/** Letters about leaving go to the personal address, because the work one is closed when someone leaves. */
+const LEAVING = ["relieving", "experience", "relieving_experience"];
+async function known(q: Q, me: Me, o: { person_id?: string | null; candidate_id?: string | null; type?: string }, sys = false) {
+  if (o.person_id) { const p = isId(o.person_id) && (await q.one("select p.id, p.name, p.title, p.email, p.joined_on, p.left_on, p.status, p.employee_code, (select personal_email from person_private where person_id=p.id) personal_email, (select string_agg(d.name, ', ' order by d.pos) from department d where d.code=any(p.depts) and d.code<>'LEAD') dept from person p where p.id=$1", [o.person_id])); if (!p) throw bad("Choose the person this letter is for.", "person_id");
     const pay = sys || seesHr(me) ? (await q.one("select salary_month from person_private where person_id=$1", [p.id]))?.salary_month : null;
-    return { to_name: p.name as string, to_email: (p.email || null) as string | null, fields: { name: p.name, designation: p.title || "", department: p.dept || "", joining_date: p.joined_on || "", last_working_date: p.left_on || "", employee_code: p.employee_code || "", salary_month: pay > 0 ? rupees(pay) : "" } as Row }; }
+    return { to_name: p.name as string, to_email: ((p.status !== "active" || LEAVING.includes(o.type || "") ? p.personal_email || p.email : p.email) || null) as string | null, fields: { name: p.name, designation: p.title || "", department: p.dept || "", joining_date: p.joined_on || "", last_working_date: p.left_on || "", employee_code: p.employee_code || "", salary_month: pay > 0 ? rupees(pay) : "" } as Row }; }
   const k = isId(o.candidate_id) && (await q.one("select k.id, k.name, k.role, k.email, k.start_on, (select name from department where code=k.for_dept) dept from candidate k where k.id=$1", [o.candidate_id])); if (!k) throw bad("Choose the person this letter is for.", "person_id");
   return { to_name: k.name as string, to_email: (k.email || null) as string | null, fields: { name: k.name, designation: k.role || "", department: k.dept || "", joining_date: k.start_on || "" } as Row };
 }
@@ -45,17 +47,24 @@ async function blockers(q: Q, l: Row): Promise<string[]> {
   if (!a.company_name) out.push("The company name is not set in Settings."); if (!a.signatory_name) out.push("No signatory is set. The CEO sets the signatory's name and title under Templates.");
   return out;
 }
+/** These are written to the person, so they carry who it is and where they live. The others are certificates for whoever reads them. */
+const ADDRESSED = ["offer", "revised_offer", "appointment", "confirmation", "increment", "promotion", "probation", "relieving"];
+async function addressee(q: Q, l: Row, d: Page) {
+  const p = l.person_id ? await q.one("select p.employee_code, x.address from person p left join person_private x on x.person_id=p.id where p.id=$1", [l.person_id]) : null;
+  if (ADDRESSED.includes(l.type)) { if (l.to_name) d.cards([{ label: "To", name: l.to_name, lines: [p?.employee_code && `Employee ID ${p.employee_code}`, p?.address] }]); }
+  else if (p?.employee_code) d.kv([["Employee ID", p.employee_code]]);
+}
 /** The letter as a PDF. Until it is issued it carries a DRAFT mark, and anything not filled in is shown in square brackets. */
 async function letterPdf(q: Q, l: Row, final = false) {
   const t = await wording(q, l), a = await autoOf(q, l), d = page(await company(q), { title: LETTERS[l.type], ref: l.ref || "Given when issued", date: a.date, confidential: "Confidential. Meant only for the person named in this letter.", stamp: final ? undefined : "DRAFT" });
-  d.para(fill(t?.body || "", { ...l.fields, ...a }, (k) => `[${label(k)}]`), { keep: SIGN }); d.sign({ name: a.signatory_name || "[Signatory not set]", title: a.signatory_title }); return finish(d);
+  await addressee(q, l, d); d.para(fill(t?.body || "", { ...l.fields, ...a }, (k) => `[${label(k)}]`), { keep: SIGN }); d.sign({ name: a.signatory_name || "[Signatory not set]", title: a.signatory_title }); return finish(d);
 }
 
 /* ───────── letters */
 /** Starts a letter as a draft. Other modules call this (an offer from Hiring, an increment from Growth, exit letters); HR finishes it on the Letters page. */
 export async function draftLetter(c: Ctx, o: { type: string; person_id?: string | null; candidate_id?: string | null; fields?: Row; template?: string; replaces_id?: string | null }): Promise<{ id: string }> {
   const who = { person_id: o.person_id || null, candidate_id: o.person_id ? null : o.candidate_id || null }; hrFor(c, who); if (!Object.hasOwn(LETTERS, o.type)) throw bad("Choose the kind of letter.", "type");
-  const k = await known(c, c.me, who, c.sys), t = o.template ? isId(o.template) && (await tplOf(c, o.template)) : await c.one("select * from letter_template where type=$1 and state in ('approved','draft') order by state='approved' desc, created_at, version desc limit 1", [o.type]);
+  const k = await known(c, c.me, { ...who, type: o.type }, c.sys), t = o.template ? isId(o.template) && (await tplOf(c, o.template)) : await c.one("select * from letter_template where type=$1 and state in ('approved','draft') order by state='approved' desc, created_at, version desc limit 1", [o.type]);
   if (!t || t.type !== o.type) throw bad(`There is no template for this kind of letter (${LETTERS[o.type].toLowerCase()}). Add one under Templates.`, "template");
   if (o.replaces_id) { const old = await row(c, o.replaces_id, true); if (old.state !== "issued" || old.person_id !== who.person_id || old.candidate_id !== who.candidate_id) throw bad("Only an issued letter to the same person can be replaced."); const going = await c.one("select key from letter where replaces_id=$1 and state in ('draft','review','approved')", [old.id]); if (going) throw bad(`${going.key} is already being written to replace this letter.`); }
   const r = (await c.one("insert into letter(key,type,person_id,candidate_id,to_name,to_email,template_root,fields,replaces_id,created_by,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, key", [await nextKey(c, "LT"), o.type, who.person_id, who.candidate_id, k.to_name, k.to_email, t.root_id, JSON.stringify({ ...k.fields, ...tidy(o.fields) }), o.replaces_id || null, c.me.id, c.sample]))!;
@@ -161,15 +170,22 @@ async function claimPdf(q: Q, me: Me, id: string) {
 /** How a month's salary is shown as income, in parts per thousand. From the company's own salary slip; basic takes what rounding leaves. */
 const SPLIT: [string, number][] = [["HRA", 75], ["Special allowance", 25], ["Conveyance", 25], ["Medical", 25]];
 /** The body of the salary slip: who and which month, the days and leave behind it, then income beside deductions. */
+async function paidInto(q: Q, person: string, on: string | null) {
+  const at = "(coalesce(decided_at, sent_at) at time zone 'Asia/Kolkata')::date";
+  // the account approved by the day it was paid; if the first one was added later, that first one
+  const b = await q.one(`select sealed, bank_name, ifsc, account_last4, pan_last4 from pay_detail where person_id=$1 and state in ('current','replaced') order by ($2::date is null or ${at}<=$2::date) desc, case when $2::date is null or ${at}<=$2::date then coalesce(decided_at, sent_at) end desc nulls last, coalesce(decided_at, sent_at) limit 1`, [person, on]);
+  return b ? { bank_name: b.bank_name, bank_last4: b.account_last4, pan_last4: b.pan_last4, ifsc: b.ifsc, uan: JSON.parse(openText(b.sealed)).uan as string } : null;
+}
 async function slipSheet(q: Q, d: Page, r: Row) {
   const x = (await q.one("select p.joined_on, x.pan_last4, x.bank_last4, x.bank_name from person p left join person_private x on x.person_id=p.id where p.id=$1", [r.person_id]))!;
+  Object.assign(x, await paidInto(q, r.person_id, r.stage === "paid" ? r.paid_on : null));
   const from = r.month as string, to = new Date(Date.UTC(+from.slice(0, 4), +from.slice(5, 7), 0)).toISOString().slice(0, 10);
   const att = await q.q("select status from attendance where person_id=$1 and on_date between $2 and $3", [r.person_id, from, to]), attended = att.reduce((a, v) => a + (["present", "remote"].includes(v.status) ? 1 : v.status === "half" ? 0.5 : 0), 0);
   const taken = await q.q("select leave_type t, coalesce(sum(least(to_on,$3::date)-greatest(from_on,$2::date)+1),0)::int n from request where requester_id=$1 and type='leave' and stage in ('approved','done') and from_on<=$3 and to_on>=$2 group by 1", [r.person_id, from, to]), used = (t: string) => Number(taken.find((v) => v.t === t)?.n || 0), left = await leaveLeft(q, r.person_id);
   let y = d.y; const W5 = [104, 146, 104, 73, 72], at = (i: number) => L + W5.slice(0, i).reduce((a, v) => a + v, 0);
   const cell = (i: number, span: number, h: number, v: any, o: { label?: boolean; fill?: string; c?: string; b?: boolean; a?: "left" | "right" | "center" } = {}) => { const w = W5.slice(i, i + span).reduce((a, n) => a + n, 0); if (o.label || o.fill) d.save().rect(at(i), y, w, h).fill(o.fill || TINT).restore(); d.rect(at(i), y, w, h).lineWidth(0.6).strokeColor("#cfd6e6").stroke(); d.t(v === "" || v == null ? "-" : v, at(i) + 8, y + (h - 10) / 2, { s: 9, w: w - 16, b: o.b ?? o.label, c: o.c || (o.label ? NAVY : INK), a: o.a }); };
   const mask = (v: any, n: string) => (v ? n + v : "");
-  const facts: [string, any, string, any[]][] = [["Employee name", r.name, "Date of joining", [x.joined_on ? nice(x.joined_on) : ""]], ["Employee ID", r.employee_code, "Total working days", [Number(to.slice(8))]], ["Designation", r.title, "Days attended", [att.length ? attended : ""]], ["PAN", mask(x.pan_last4, "XXXXXX"), "Leaves", ["Casual", "Sick"]], ["Bank account no.", mask(x.bank_last4, "XXXX XXXX "), "Leaves taken", [used("Casual"), used("Sick")]], ["Bank name", x.bank_name, "Balance leaves", [left.Casual ?? "", left.Sick ?? ""]]];
+  const facts: [string, any, string, any[]][] = [["Employee name", r.name, "Date of joining", [x.joined_on ? nice(x.joined_on) : ""]], ["Employee ID", r.employee_code, "Total working days", [Number(to.slice(8))]], ["Designation", r.title, "Days attended", [att.length ? attended : ""]], ["PAN", mask(x.pan_last4, "XXXXXX"), "Leaves", ["Casual", "Sick"]], ["Bank account no.", mask(x.bank_last4, "XXXX XXXX "), "Leaves taken", [used("Casual"), used("Sick")]], ["Bank name", x.bank_name, "Balance leaves", [left.Casual ?? "", left.Sick ?? ""]], ["IFSC", x.ifsc, "UAN", [x.uan || ""]]];
   for (const [a, av, b, bv] of facts) { cell(0, 1, 27, a, { label: true }); cell(1, 1, 27, av); cell(2, 1, 27, b, { label: true }); if (bv.length === 1) cell(3, 2, 27, bv[0], { a: "center" }); else bv.forEach((v, k) => cell(3 + k, 1, 27, v, { a: "center", b: b === "Leaves" })); y += 27; }
   y += 16;
   const half = W / 2, pair = (h: number, l: [string, any] | null, rr: [string, any] | null, o: { fill?: string; c?: string; b?: boolean } = {}) => { [l, rr].forEach((v, k) => { const bx = L + k * half; if (o.fill) d.save().rect(bx, y, half, h).fill(o.fill).restore(); d.rect(bx, y, half, h).lineWidth(0.6).strokeColor("#cfd6e6").stroke(); d.moveTo(bx + 160, y).lineTo(bx + 160, y + h).stroke(); if (v) { d.t(v[0], bx + 8, y + (h - 10) / 2, { s: 9, w: 148, b: o.b, c: o.c }); d.t(v[1], bx + 166, y + (h - 10) / 2, { s: 9, w: half - 174, a: "right", b: o.b, c: o.c }); } }); y += h; };

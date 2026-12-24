@@ -45,7 +45,7 @@ function Details({ d }: { d: Any }) {
     </Sect>
     {work && <FormModal title="Edit work details" fields={{ joined_on: { t: "date", label: "Joined", big: true }, born_on: { t: "date", label: "Date of birth", big: true }, }} init={{ joined_on: p.joined_on || "", born_on: x.born_on || "" }}
       close={() => setWork(false)} send={async ({ joined_on, ...rest }: Any) => { if (joined_on) await api(`/people/${p.id}`, { joined_on }, "PATCH"); await api(`/people/${p.id}/pay`, rest); refresh(); toast("Saved"); }} />}
-    {edit && <FormModal title="Edit my details" fields={{ phone: { t: "text", label: "Phone", big: true }, personal_email: { t: "text", label: "Personal email", hint: "For letters and payslips after you leave", big: true }, address: { t: "long", label: "Home address" }, emergency: { t: "text", label: "Emergency contact", hint: "Name and phone number", big: true } }} init={{ phone: x.phone || "", personal_email: x.personal_email || "", address: x.address || "", emergency: x.emergency || "" }} close={() => set(false)} send={async (v) => { await api("/me/details", v); refresh(); toast("Saved"); }} />}
+    {edit && <FormModal title="Edit my details" fields={{ phone: { t: "text", label: "Phone", big: true }, personal_email: { t: "text", label: "Personal email", hint: "For your letters after you leave", big: true }, address: { t: "long", label: "Home address" }, emergency: { t: "text", label: "Emergency contact", hint: "Name and phone number", big: true } }} init={{ phone: x.phone || "", personal_email: x.personal_email || "", address: x.address || "", emergency: x.emergency || "" }} close={() => set(false)} send={async (v) => { await api("/me/details", v); refresh(); toast("Saved"); }} />}
   </>;
 }
 
