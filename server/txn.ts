@@ -1,6 +1,6 @@
 // One money document told the same way whatever it is: an invoice, a bill, a cash-book entry or a claim. And what the Finance home shows first.
 // Nothing here keeps a figure of its own: every amount is read from the document or from the journal lines it posted.
-import type { Q, Row } from "./db.ts"; import { setting, type Me } from "./ctx.ts"; import { filesOf } from "./files.ts"; import { seesMoney } from "./scope.ts"; import { equal } from "./finance.ts";
+import type { Q, Row } from "./db.ts"; import { setting, type Me } from "./ctx.ts"; import { filesOf } from "./files.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { equal } from "./finance.ts";
 import { addDays, addMonths, days, denied, inr, isId, missing, monthName, monthStart, today } from "./util.ts";
 export const TXN_KINDS = ["invoice", "bill", "entry", "claim"];
 type Can = { approve: boolean; pay: boolean; receive: boolean; email: boolean; edit: boolean; void: boolean };
@@ -96,7 +96,7 @@ export async function txn(q: Q, me: Me, kind: string, id: string) {
 /* ───────── the Finance home: what is waiting today, and what is worth a look */
 const sumOf = (rows: Row[], k = "v") => rows.reduce((a, r) => a + Number(r[k] || 0), 0), few = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 /** Counts and amounts for the work queue. Each row is the same question its list asks, so the count on the home page is the length of the list behind it. */
-export async function queue(q: Q) {
+export async function queue(q: Q, me?: Me) {
   const t = today(), one = async (sql: string, p: any[] = []) => { const r = (await q.one(`select count(*)::int n, coalesce(sum(v),0)::bigint v, coalesce(bool_or(late),false) late from (${sql}) x`, p))!; return { n: r.n as number, amount: Number(r.v), late: !!r.late }; };
   const row = (id: string, name: string, many: string, href: string, x: { n: number; amount: number; late: boolean }, tone: string, money = true) => ({ id, label: x.n === 1 ? name : many, n: x.n, amount: money ? x.amount : null, tone: x.late ? "bad" : tone, href });
   return [
@@ -104,6 +104,7 @@ export async function queue(q: Q) {
     row("bills_approve", "Bill to approve", "Bills to approve", "/w/FIN/bills?show=approve", await one("select total v, false late from bill where stage in ('draft','waiting')"), "warn"),
     row("bills_late", "Bill past its due date", "Bills past their due date", "/w/FIN/bills?show=late", await one("select total-paid v, true late from bill where stage in ('approved','part_paid') and due_on<$1", [t]), "bad"),
     row("bills_due", "Bill due in the next 7 days", "Bills due in the next 7 days", "/w/FIN/bills?show=due", await one("select total-paid v, false late from bill where stage in ('approved','part_paid') and due_on between $1 and $2", [t, addDays(t, 7)]), "warn"),
+    row("bank_details", "Bank detail change to approve", "Bank detail changes to approve", me && seesHr(me) ? "/w/HR/payroll" : "/w/FIN/payroll", await one("select 0 v, false late from pay_detail where state='waiting'"), "warn", false),
     row("claims_pay", "Claim to pay back", "Claims to pay back", "/w/FIN/claims", await one("select amount v, false late from request where type='expense' and stage in ('approved','awaiting')"), "warn"),
     row("bank_match", "Bank line to match", "Bank lines to match", "/w/FIN/ledger?v=reconcile", await one("select abs(amount) v, false late from bank_txn where line_id is null"), "warn"),
     row("filings_due", "Filing due within a week", "Filings due within a week", "/w/FIN/filing", await one("select 0 v, due_on<$1 late from filing where stage<>'filed' and due_on<=$2", [t, addDays(t, 7)]), "warn", false),

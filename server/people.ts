@@ -73,6 +73,7 @@ export async function pay(q: Q, me: Me, id: string) { if (!seesHr(me) && id !== 
 export async function savePay(c: Ctx, id: string, b: Row) {
   id = id.toLowerCase(); if (!seesHr(c.me)) throw denied(); if (id === c.me.id && !c.me.ceo && (b.salary_month !== undefined || b.tax_month !== undefined)) throw denied("The CEO sets your own pay."); if (!(await c.one("select 1 from person where id=$1", [isId(id) ? id : null]))) throw missing(); const f: Row = {};
   for (const x of ["salary_month", "tax_month"]) if (b[x] !== undefined) { const n = b[x] === null || b[x] === "" ? (x === "tax_month" ? 0 : null) : Number(b[x]); if (n !== null && (!Number.isSafeInteger(n) || n < 0)) throw bad("Check the amount.", x); f[x] = n; } if (b.born_on !== undefined) { if (b.born_on && !isDate(b.born_on)) throw bad("Check the date.", "born_on"); f.born_on = b.born_on || null; } if (b.bank_name !== undefined) f.bank_name = String(b.bank_name || "").trim().slice(0, 80) || null; for (const x of ["pan_last4", "bank_last4"]) if (b[x] !== undefined) { if (b[x] && !/^[A-Za-z0-9]{4}$/.test(b[x])) throw bad("Only the last four characters.", x); f[x] = b[x] || null; } for (const x of ["phone", "address", "emergency"]) if (b[x] !== undefined) f[x] = String(b[x] || "").slice(0, 400) || null;
+  if (("bank_last4" in f || "pan_last4" in f || "bank_name" in f) && (await c.one("select 1 from pay_detail where person_id=$1 and state='current'", [id]))) { const was = await c.one("select bank_last4, pan_last4, bank_name from person_private where person_id=$1", [id]); for (const x of ["bank_last4", "pan_last4", "bank_name"]) if (x in f && (f[x] || null) !== (was?.[x] || null)) throw bad("Their bank details come from what they entered. They change them on their profile and Finance approves.", x); }
   const k = Object.keys(f); if (!k.length) return; await c.q(`insert into person_private(person_id,${k.join(",")}) values($1,${k.map((_, i) => `$${i + 2}`).join(",")}) on conflict(person_id) do update set ${k.map((x) => `${x}=excluded.${x}`).join(",")}`, [id, ...k.map((x) => f[x])]); await audit(c, "changed private details", "person", id, (await c.one("select name from person where id=$1", [id]))!.name, { fields: k }); c.touched.add("person");
 }
 /* ───────── KPIs: always measured from records */
@@ -122,8 +123,8 @@ export async function myPage(q: Q, me: Me) { return { person: await q.one("selec
 /** What a person keeps up to date themselves. Pay, PAN, bank and sign-in details stay with HR. */
 export async function saveMine(c: Ctx, b: Row) {
   const f: Row = {}, text = (k: string, max: number) => { if (b[k] !== undefined) f[k] = String(b[k] || "").trim().slice(0, max) || null; };
-  text("phone", 20); text("address", 400); text("emergency", 200);
-  if (f.phone && !/^\+?[0-9 ()-]{7,20}$/.test(f.phone)) throw bad("Check the phone number.", "phone"); if (!Object.keys(f).length) return;
+  text("phone", 20); text("address", 400); text("emergency", 200); text("personal_email", 120);
+  if (f.personal_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.personal_email)) throw bad("Check the email address.", "personal_email"); if (f.phone && !/^\+?[0-9 ()-]{7,20}$/.test(f.phone)) throw bad("Check the phone number.", "phone"); if (!Object.keys(f).length) return;
   const k = Object.keys(f); await c.q(`insert into person_private(person_id,${k.join(",")}) values($1,${k.map((_, i) => `$${i + 2}`).join(",")}) on conflict(person_id) do update set ${k.map((x) => `${x}=excluded.${x}`).join(",")}`, [c.me.id, ...k.map((x) => f[x])]);
   await audit(c, "updated their own details", "person", c.me.id, c.me.name, { changed: k }); c.touched.add("person");
 }

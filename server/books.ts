@@ -54,7 +54,7 @@ export async function entries(q: Q, o: Row) {
 
 /** What the Finance home draws beyond /fin/overview. Each part is the report that already exists, cut to what the chart needs, so the home and the report agree. */
 export async function home(q: Q) {
-  const t = today(), m = monthStart(t), cf = await F.cashFlow(q, addMonths(m, -5), t), b = await F.budgetView(q, m), sp = await F.spend(q, fyStart(t), t), o = await F.owed(q), bal = await taxBalance(q, t), due = (await deadlines(q, t)).filter((x) => x.next).sort((x, y) => (x.next!.due_on < y.next!.due_on ? -1 : 1))[0];
+  const t = today(), m = monthStart(t), cf = await F.cashFlow(q, addMonths(m, -5), t), b = await F.budgetView(q, m), sp = await F.spend(q, fyStart(t), t), o = await F.owed(q), bal = await taxBalance(q, t), dues = await deadlines(q, t), due = (id: string) => { const d = dues.find((x) => x.id === id); return d?.next ? { label: d.label, period: d.next.period, due_on: d.next.due_on, state: d.state } : null; };
   const depts = new Map<string, Row>(); for (const r of b.rows) { const d = depts.get(r.dept) || { dept: r.dept, budget: 0, actual: 0 }; d.budget += Number(r.budget); d.actual += Number(r.actual); depts.set(r.dept, d); }
   const schools = new Map<string, Row>(); for (const r of o.receivable.rows) { const s = schools.get(r.who) || { who: r.who, school_id: r.school_id, v: 0, late: 0, days: 0, n: 0 }; s.v += Number(r.v); s.n++; if (r.late) { s.late += Number(r.v); s.days = Math.max(s.days, r.late); } schools.set(r.who, s); }
   return {
@@ -62,7 +62,7 @@ export async function home(q: Q) {
     budget: { month: m, part: b.part, depts: [...depts.values()].filter((d) => d.budget || d.actual).sort((x, y) => y.budget - x.budget || y.actual - x.actual) },
     spend: { from: sp.from, to: sp.to, depts: sp.depts.map((d) => ({ dept: d.dept, v: Number(d.v) })).filter((d) => d.v) },
     schools: [...schools.values()].sort((x, y) => y.v - x.v).slice(0, 8),
-    tax: { gst: bal.gst, tds: bal.tds, next: due ? { label: due.label, period: due.next!.period, due_on: due.next!.due_on, state: due.state } : null },
+    tax: { gst: bal.gst, tds: bal.tds, gst_due: due("gstr3b"), tds_due: due("tds_pay") },
     recurring: await q.q("select id, name, amount, cycle, next_on, for_dept from subscription where stage='active' and next_on<=$1 order by next_on, name limit 8", [addDays(t, 30)]),
   };
 }
