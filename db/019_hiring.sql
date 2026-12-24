@@ -21,7 +21,7 @@ alter table opening enable row level security;
 
 -- stages: the old ids stay ('hired' reads Joined, 'not_selected' reads Rejected), so nothing already recorded changes meaning
 alter table candidate drop constraint if exists candidate_stage_check;
-alter table candidate add constraint candidate_stage_check check (stage in ('applied', 'screening', 'shortlisted', 'interview', 'selected', 'offer', 'accepted', 'hired', 'on_hold', 'not_selected', 'withdrawn'));
+alter table candidate add constraint candidate_stage_check check (stage in ('applied', 'screening', 'shortlisted', 'exam', 'interview', 'selected', 'offer', 'accepted', 'hired', 'on_hold', 'not_selected', 'withdrawn'));
 alter table candidate add column if not exists opening_id uuid references opening(id);
 alter table candidate add column if not exists person_id uuid references person(id);
 alter table candidate add column if not exists stage_at timestamptz not null default hq_now();

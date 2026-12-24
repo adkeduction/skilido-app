@@ -11,7 +11,7 @@ writeFileSync(here("site/_headers"), `/*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
-`); writeFileSync(here("site/robots.txt"), "User-agent: *\nDisallow: /\n");
+`); writeFileSync(here("site/robots.txt"), "User-agent: *\nAllow: /apply/\nAllow: /og-hiring.png\nDisallow: /\n");
 const bare = new Set(builtinModules), b = await rolldown({ input: here("function.ts"), platform: "node", resolve: { alias: { "@electric-sql/pglite": here("stub/none.js"), "pg-native": here("stub/none.js"), pdfkit: path.join(root, "node_modules/pdfkit/js/pdfkit.standalone.js") } }, plugins: [{ name: "node", resolveId: (id) => (bare.has(id) ? { id: "node:" + id, external: true } : null) }] });
 await b.write({ file: here("supabase/functions/hq/hq.js"), format: "esm", codeSplitting: false, minify: true, banner: 'import process from "node:process"; import { Buffer } from "node:buffer"; import * as __timers from "node:timers"; globalThis.global ??= globalThis; globalThis.process ??= process; globalThis.Buffer ??= Buffer; globalThis.setImmediate ??= __timers.setImmediate; globalThis.clearImmediate ??= __timers.clearImmediate;' }); 
 // The host's parser refuses a bundle that waits while it loads, and says so only at deploy. A classic function body can't hold a top-level await, so one is found here.

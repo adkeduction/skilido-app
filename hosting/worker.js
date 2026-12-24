@@ -14,9 +14,20 @@ async function files(req, env, key) {
   if (req.method === "DELETE") { await env.FILES.delete(key); return no(204); }
   const f = req.method === "GET" && (await env.FILES.get(key)); return f ? new Response(f.body, { headers: { "Cache-Control": "no-store" } }) : no(404);
 }
+/** A link pasted into LinkedIn or WhatsApp is read by a robot that runs no scripts, so the job's name and summary are written into the page here. */
+async function applyPage(req, env, u) {
+  const page = await env.ASSETS.fetch(req), token = u.pathname.slice(7); if (req.method !== "GET" || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) return page;
+  const r = await fetch(env.API + "/api/apply/" + token, { headers: ask(req, env) }).catch(() => null), o = r?.ok ? await r.json().catch(() => null) : null; if (!o) return page;
+  const title = `We're hiring: ${o.title}`, about = [[o.location, o.job_type, o.experience && `${o.experience} experience`].filter(Boolean).join(", "), String(o.description || "").replace(/\s+/g, " ").trim()].filter(Boolean).join(". ").slice(0, 200) || "Apply to work at Skilido.";
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), url = u.origin + u.pathname, image = u.origin + "/og-hiring.png";
+  const tags = [["og:type", "website"], ["og:site_name", "Skilido"], ["og:title", title], ["og:description", about], ["og:url", url], ["og:image", image], ["og:image:width", "1200"], ["og:image:height", "627"]].map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join("") + `<meta name="description" content="${esc(about)}"><meta name="twitter:card" content="summary_large_image">`;
+  const out = new HTMLRewriter().on("title", { element: (e) => e.setInnerContent(`${o.title}, Skilido`) }).on("head", { element: (e) => e.append(tags, { html: true }) }).transform(page);
+  const h = new Headers(out.headers); h.delete("etag"); h.set("Cache-Control", "no-cache"); return new Response(out.body, { status: out.status, headers: h });
+}
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url); if (u.pathname.startsWith("/_files/")) return files(req, env, u.pathname.slice(8));
+    if (u.pathname.startsWith("/apply/")) return applyPage(req, env, u);
     if (/^\/api\/(signin|login|join)/.test(u.pathname) && env.SIGNIN && !(await env.SIGNIN.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return Response.json({ error: "Too many tries. Wait a minute." }, { status: 429 });
     if (u.pathname !== "/api" && !u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req); if (u.pathname === "/api/tick" || u.pathname === "/api/live-who") return Response.json({ error: "Not found." }, { status: 404 });
     if (u.pathname === "/api/live") { const { r } = await backend(env, "/api/live-who", { headers: ask(req, env) }); return r.ok ? hub(env).fetch("https://live/open", { method: "POST", body: await r.text(), signal: req.signal }) : new Response(r.body, r); }

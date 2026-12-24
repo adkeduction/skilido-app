@@ -21,7 +21,7 @@ const move = (id: string, to: string, o: any = {}, by = W.shabana) => by.try("PO
 const count = async (sql: string, p: any[] = []) => Number((await w.db.one(`select count(*)::int n from ${sql}`, p))!.n);
 
 test("From the public form to a joined employee: one record all the way, the CEO approves the offer, and onboarding starts once", async () => {
-  const seen = await w.app.request(`/api/apply/${token}`); assert.equal(seen.status, 200); assert.deepEqual(await seen.json(), { title: "School relationship manager", description: "Looks after partner schools.", dept: "Operations" });
+  const seen = await w.app.request(`/api/apply/${token}`); assert.equal(seen.status, 200); { const page = (await seen.json()) as any; assert.deepEqual(Object.keys(page).sort(), ["choices", "dept", "description", "experience", "job_type", "location", "positions", "questions", "steps", "title"], "nothing else from HQ"); assert.deepEqual([page.title, page.dept, page.steps], ["School relationship manager", "Operations", ["screening", "shortlisted", "interview"]]); }
   const sent = await apply({ fields: { name: "Asha Rao", email: "asha.rao@example.com", phone: "+91 98480 11111", note: "I have looked after 12 schools." } }); assert.equal(sent.status, 200); assert.deepEqual(await sent.json(), { ok: true }, "nothing about the application comes back");
   const list = await W.shabana.get("/hiring/candidates"), row = list.rows.find((r: any) => r.name === "Asha Rao"), id = row.id as string; assert.equal(row.stage, "applied"); assert.equal(row.via, "form"); assert.equal(row.opening, "School relationship manager"); assert.equal(row.resume.mime, "application/pdf");
   assert.equal((await move(id, "screening")).status, 200); assert.equal((await move(id, "shortlisted")).status, 200); refused(await move(id, "interview"), "an interview needs a time and an interviewer"); refused(await move(id, "hired"), "joining is not a plain move"); refused(await move(id, "offer"));
@@ -168,4 +168,30 @@ test("HR is told once about interviews tomorrow, feedback two days overdue and o
   await w.db.q("update hire_apply_log set at=now()-interval '3 days'"); await runJobs(w.db); await runJobs(w.db); assert.equal(await count("hire_apply_log"), 0, "the form's own log is cleared after two days"); assert.equal(await told("Interview tomorrow: Jobs Tomorrow%"), 1); assert.equal(await told("Feedback overdue: Jobs Overdue"), 1); assert.equal(await told("No answer to the offer yet%"), 0, "only after five days");
   day("2026-09-21"); await runJobs(w.db); await runJobs(w.db); assert.equal(await told("No answer to the offer yet: Jobs Offer"), 1); assert.equal(await told("Feedback overdue: Jobs Overdue"), 1); assert.equal(await stage(c), "offer", "the offer is still for a person to answer"); assert.equal((await w.db.one("select state from hire_offer where id=$1", [o.id]))!.state, "sent");
   assert.equal(await count("mail where at>now()-interval '1 hour'"), 0, "no mail is written by any of this");
+});
+
+test("A vacancy asks its own questions and has its own steps, and the answers are kept with the application", async () => {
+  const q = [{ label: "Which classes have you taught?", type: "select", options: ["6 to 8", "9 and 10"], required: true }, { label: "Can you travel?", type: "yesno" }];
+  const op = await W.shabana.post("/hiring/openings", { title: "Robotics trainer", dept: "LND", positions: 1, location: "Hyderabad", job_type: "Full time", questions: q, steps: ["screening", "exam", "nonsense"] });
+  const o = (await W.shabana.get("/hiring/openings")).rows.find((r: any) => r.id === op.id); assert.deepEqual(o.steps, ["screening", "exam"]); const [a, b] = o.questions;
+  refused(await W.shabana.try("POST", "/hiring/openings", { title: "X", dept: "LND", questions: [{ label: "Pick", type: "select", options: ["only"] }] }), "two choices");
+  const missing = await apply({ token: o.token }); assert.equal(missing.status, 400); assert.equal(((await missing.json()) as any).field, a.id);
+  const badLink = await apply({ token: o.token, fields: { answers: JSON.stringify({ [a.id]: "6 to 8" }), linkedin: "https://evil.test/me" } }); assert.equal(badLink.status, 400);
+  const good = await apply({ token: o.token, fields: { name: "Kiran Test", experience: "1 to 3 years", city: "Hyderabad", answers: JSON.stringify({ [a.id]: "9 and 10", [b.id]: "Yes", stray: "ignored" }), history: JSON.stringify([{ role: "Trainer", company: "A school", from: "2024", to: "2026" }, {}]) } }); assert.equal(good.status, 200, await good.clone().text());
+  const row = (await W.shabana.get("/hiring/candidates")).rows.find((r: any) => r.name === "Kiran Test"); assert.equal(row.experience, "1 to 3 years"); assert.deepEqual(row.next.slice(0, 2), ["screening", "exam"]);
+  const full = await W.shabana.get(`/hiring/candidates/${row.id}`); assert.deepEqual(full.row.answers, [{ label: q[0].label, answer: "9 and 10" }, { label: q[1].label, answer: "Yes" }]); assert.equal(full.row.profile.jobs.length, 1);
+  { const m = await move(row.id, "exam"); assert.equal(m.status, 200, JSON.stringify(m.body)); } assert.ok((await W.shabana.get(`/hiring/candidates/${row.id}`)).next.includes("selected"), "no interview step, so they are selected from the exam");
+  await W.shabana.post(`/hiring/candidates/${row.id}/review`, { rating: 4, note: "Clear answers" }); assert.equal((await W.shabana.get(`/hiring/candidates/${row.id}`)).row.rating, 4); refused(await W.shabana.try("POST", `/hiring/candidates/${row.id}/review`, { rating: 9 }));
+});
+
+test("The candidate is written to at each step unless HR says not, and never at a made-up address", async () => {
+  const sent = (id: string) => w.db.q("select subject, body, ics, to_addr, status from mail where candidate_id=$1 order by at, id", [id]);
+  const fake = await add("Made Up"); assert.equal(((await move(fake, "screening")) as any).body.mailed, false); assert.equal((await sent(fake)).length, 0);
+  const id = await add("Real Person", { email: "real.person@school-test.in" });
+  assert.equal(((await move(id, "screening", { message: "Thank you for your patience." })) as any).body.mailed, true); assert.equal(((await move(id, "shortlisted", { tell: false })) as any).body.mailed, false);
+  refused(await W.shabana.try("POST", "/hiring/interviews", { candidate_id: id, at: "2026-09-25T11:00", mode: "Video", place: "", interviewers: [W.ops.id] }), "the Teams link");
+  await W.shabana.post("/hiring/interviews", { candidate_id: id, at: "2026-09-25T11:00", mode: "Video", place: "https://teams.microsoft.com/l/meetup-join/abc", interviewers: [W.ops.id] });
+  await move(id, "not_selected", { reason: "Internal reason that stays inside" });
+  const list = await sent(id), of = (t: string) => list.find((m: any) => m.subject.includes(t))!, all = [of("being screened"), of("Interview for"), of("Your application for School relationship manager")].map((m, i) => (i === 2 ? list.find((x: any) => x.body.includes("not be taking"))! : m)); assert.equal(list.length, 3); assert.match(all[0].body, /^Dear Real,/); assert.match(all[0].body, /Thank you for your patience/); assert.match(all[1].body, /teams\.microsoft\.com/); assert.match(all[1].body, /11:00 am \(India time\)/); assert.match(all[1].ics, /DTSTART:20260925T053000Z/);
+  assert.doesNotMatch(all[2].body, /Internal reason/); assert.ok(all.every((m: any) => m.status === "waiting"), "nothing leaves while email isn't set up");
 });

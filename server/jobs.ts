@@ -4,7 +4,7 @@ import type { Db, Row } from "./db.ts";
 import { addBill, emailInvoice, goodMail } from "./finance.ts";
 import { create } from "./records.ts";
 import { kpis, measure } from "./people.ts";
-import { invoicePdf } from "./pdf.ts"; import { mailReady, sendMail } from "./mail.ts"; import { workSql } from "./work.ts";
+import { invoicePdf } from "./pdf.ts"; import { mailReady, sendMail } from "./mail.ts"; import { deliverMail } from "./hiremail.ts"; import { workSql } from "./work.ts";
 import { addDays, addMonths, inr, monthName, monthStart, nice, now, onDay, span, today, type Period } from "./util.ts";
 import { expiries } from "./docs.ts"; import { sweepFiles } from "./files.ts";
 import { opsJobs } from "./operations2.ts";
@@ -38,5 +38,5 @@ const JOBS: Record<string, (c: Ctx) => Promise<void>> = {
 };
 export async function runJobs(db: Db, sample = false) { const me = (await loadMe(db, await ceoId(db)))!; for (const [name, f] of Object.entries(JOBS)) try { await act(db, me, (c) => f(c), { sys: true, sample }); } catch (e) { console.error(`Job ${name} failed:`, (e as Error).message); if (process.env.HQ_STRICT) throw e; } if (!sample) await sendOut(db); }
 /** Reminders HQ wrote by itself leave after their records are saved. Ones older than a day are left for a person to decide. */
-async function sendOut(db: Db) { if (!mailReady()) return; for (const m of await db.q("select * from mail where status='waiting' and by_id is null and invoice_id is not null and at>$1", [new Date(now().getTime() - 864e5).toISOString()])) { const r = (await db.one("select * from invoice where id=$1", [m.invoice_id]))!; if (["paid", "void"].includes(r.stage)) continue; if (!(await db.one("update mail set status='failed', error='Sending was interrupted.' where id=$1 and status='waiting' returning 1 x", [m.id]))) continue; await sendMail(db, m, await invoicePdf(r, await db.q("select * from invoice_line where invoice_id=$1 order by pos", [r.id]), (await setting(db, "company"))!)); } }
+async function sendOut(db: Db) { if (!mailReady()) return; for (const m of await db.q("select id from mail where status='waiting' and candidate_id is not null and at>$1 limit 50", [new Date(now().getTime() - 864e5).toISOString()])) await deliverMail(db, m.id); for (const m of await db.q("select * from mail where status='waiting' and by_id is null and invoice_id is not null and at>$1", [new Date(now().getTime() - 864e5).toISOString()])) { const r = (await db.one("select * from invoice where id=$1", [m.invoice_id]))!; if (["paid", "void"].includes(r.stage)) continue; if (!(await db.one("update mail set status='failed', error='Sending was interrupted.' where id=$1 and status='waiting' returning 1 x", [m.id]))) continue; await sendMail(db, m, await invoicePdf(r, await db.q("select * from invoice_line where invoice_id=$1 order by pos", [r.id]), (await setting(db, "company"))!)); } }
 export { kpis };

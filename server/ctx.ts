@@ -4,7 +4,7 @@ import { Fail, clockSet, now } from "./util.ts";
 export type Me = { punches: boolean; id: string; name: string; username: string; title: string; depts: string[]; heads: string[]; ceo: boolean; admin: boolean; superAdmin?: boolean; reports: string[] };   // admin: the CEO and Super Admins. reports: for a head, the people in their department; for the CEO, everyone
 export type Ctx = Q & { me: Me; sys: boolean; touched: Set<string>; people: Set<string>; sends: Send[]; sample: boolean };
 /** Something to show at once on the open screens of some people, or on their phones. It leaves only after the change is saved. */
-export type Send = { to: string[]; event: "chat" | "push"; data: any };
+export type Send = { to: string[]; event: "chat" | "push" | "mail"; data: any };
 type Listener = (topics: string[], people: string[], sends: Send[]) => void;
 const listeners = new Set<Listener>();
 export const listen = (f: Listener) => { listeners.add(f); return () => void listeners.delete(f); };

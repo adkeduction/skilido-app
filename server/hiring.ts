@@ -6,12 +6,13 @@ import "./flow.ts";   // loaded first on purpose: it sets the older candidate ho
 import { act, audit, ceoId, headOf, loadMe, nextKey, notify, type Ctx, type Me } from "./ctx.ts"; import type { Db, Q, Row } from "./db.ts"; import type { Get, Post } from "./mod.ts";
 import { addFile, fileReaders, filesOf, readFile } from "./files.ts"; import { savePay, savePerson } from "./people.ts"; import { create, guard, onStage } from "./records.ts"; import { seesHr } from "./scope.ts";
 import { adoptLetters, draftLetter, rupees } from "./letters.ts"; import { startOnboarding } from "./onboard.ts";
+import { compose, reachable, tell, type Extra, type Kind } from "./hiremail.ts";
 import { Fail, addDays, bad, days, denied, isDate, isId, missing, monthStart, nice, now, today } from "./util.ts";
 
 /** The two calls into other modules, in one place so a test can watch them. */
 export const hooks = { draftLetter, startOnboarding };
-export const PIPE = ["applied", "screening", "shortlisted", "interview", "selected", "offer", "accepted", "hired"], OUT = ["on_hold", "not_selected", "withdrawn"];
-const EARLY = ["applied", "screening", "shortlisted"], LABEL: Row = { applied: "Applied", screening: "Screening", shortlisted: "Shortlisted", interview: "Interview", selected: "Selected", offer: "Offer", accepted: "Accepted", hired: "Joined", on_hold: "On hold", not_selected: "Rejected", withdrawn: "Withdrawn" };
+export const PIPE = ["applied", "screening", "shortlisted", "exam", "interview", "selected", "offer", "accepted", "hired"], OUT = ["on_hold", "not_selected", "withdrawn"];
+const EARLY = ["applied", "screening", "shortlisted", "exam"], LABEL: Row = { applied: "Applied", screening: "Screening", shortlisted: "Shortlisted", exam: "Exam", interview: "Interview", selected: "Selected", offer: "Offer", accepted: "Accepted", hired: "Joined", on_hold: "On hold", not_selected: "Rejected", withdrawn: "Withdrawn" };
 export const CRITERIA: [string, string][] = [["knowledge", "Knowledge for the role"], ["communication", "Communication"], ["problem", "Problem solving"], ["fit", "Attitude and fit"]];
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MODES = ["In person", "Video", "Phone"], MAX_RESUME = 5_000_000, FEW = 5, IDLE = 7;
@@ -29,15 +30,27 @@ onStage.candidate = async () => {};
 // a resume opens for HR, the CEO and the people interviewing that candidate
 fileReaders.candidate = async (q, me, f) => seesHr(me) || !!(await q.one("select 1 from hire_interviewer x join hire_interview i on i.id=x.interview_id where i.candidate_id=$1 and x.person_id=$2 and i.state<>'cancelled'", [f.ref_id, me.id]));
 
+/* ───────── what a vacancy asks and the steps it has */
+export const STEPS = ["screening", "shortlisted", "exam", "interview"], DEFAULT_STEPS = ["screening", "shortlisted", "interview"], ASK = ["text", "long", "select", "yesno"];
+export const EXPERIENCE = ["Fresher", "Under 1 year", "1 to 3 years", "3 to 5 years", "5 to 8 years", "8 years or more"], QUALIFICATION = ["Class 12", "Diploma", "Bachelor's degree", "Master's degree", "Doctorate", "Other"], NOTICE = ["Can join now", "15 days", "1 month", "2 months", "3 months or more"], JOB_TYPE = ["Full time", "Part time", "Internship", "Contract"];
+export function questionsOf(v: any): Row[] {
+  if (!Array.isArray(v) || v.length > 12) throw bad("Keep at most 12 questions.", "questions"); const ids = new Set<string>();
+  return v.map((x: Row, n: number) => { const label = text(x?.label, 200, "Every question", "questions", true), type = ASK.includes(x?.type) ? x.type : "text", options = type === "select" ? [...new Set((Array.isArray(x.options) ? x.options : []).map((o: any) => clean(o).slice(0, 100)).filter(Boolean))].slice(0, 20) : [];
+    if (type === "select" && options.length < 2) throw bad(`Give "${label}" at least two choices.`, "questions"); let id = /^q[a-z0-9]{1,12}$/.test(x?.id) && !ids.has(x.id) ? x.id : "q" + randomBytes(5).toString("hex"); ids.add(id); return { id, label, type, options, required: !!x?.required }; });
+}
+const stepsOf = (v: any) => { if (!Array.isArray(v)) throw bad("Choose the steps.", "steps"); return STEPS.filter((s) => v.includes(s)); };
+
 /* ───────── openings */
 const dept = async (q: Q, d: any, f = "dept") => { if (typeof d !== "string" || d === "LEAD" || !(await q.one("select 1 from department where code=$1", [d]))) throw bad("Choose a department.", f); return d; };
 export async function saveOpening(c: Ctx, b: Row, id?: string) {
   hr(c); const was = id ? await c.one("select * from opening where id=$1 for update", [isId(id) ? id : null]) : null; if (id && !was) throw missing();
   const title = text(b.title ?? was?.title, 120, "The job title", "title", true), d = await dept(c, b.dept ?? was?.dept), about = text(b.description ?? was?.description, 6000, "The description", "description"), n = Number(b.positions ?? was?.positions ?? 1), state = String(b.state ?? was?.state ?? "open");
   if (!Number.isSafeInteger(n) || n < 1 || n > 500) throw bad("Enter how many people are needed.", "positions"); if (!["open", "on_hold", "closed", "filled"].includes(state)) throw bad("Choose open, on hold, closed or filled.", "state");
-  const opened = b.opened_on ?? was?.opened_on ?? today(); if (!isDate(opened)) throw bad("Check the date it opened.", "opened_on"); const filled = state === "filled" ? b.filled_on || was?.filled_on || today() : null; if (filled && (!isDate(filled) || filled < opened)) throw bad("The date it was filled can't be before it opened.", "filled_on");
+  const opened = b.opened_on ?? was?.opened_on ?? today(); if (!isDate(opened)) throw bad("Check the date it opened.", "opened_on");
+  const extra = [text(b.location ?? was?.location, 120, "The location", "location"), text(b.job_type ?? was?.job_type, 40, "The job type", "job_type"), text(b.experience ?? was?.experience, 60, "The experience", "experience"), JSON.stringify(questionsOf(b.questions ?? was?.questions ?? [])), JSON.stringify(stepsOf(b.steps ?? was?.steps ?? DEFAULT_STEPS))]; const filled = state === "filled" ? b.filled_on || was?.filled_on || today() : null; if (filled && (!isDate(filled) || filled < opened)) throw bad("The date it was filled can't be before it opened.", "filled_on");
   const r = was ? (await c.one("update opening set title=$2, dept=$3, description=$4, positions=$5, state=$6, opened_on=$7, filled_on=$8 where id=$1 returning *", [id, title, d, about, n, state, opened, filled]))!
     : (await c.one("insert into opening(key,title,dept,description,positions,state,opened_on,filled_on,token,created_by,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *", [await nextKey(c, "JO"), title, d, about, n, state, opened, filled, randomBytes(24).toString("base64url"), c.sys ? null : c.me.id, c.sample]))!;
+  await c.q("update opening set location=$2, job_type=$3, experience=$4, questions=$5, steps=$6 where id=$1", [r.id, ...extra]);
   await audit(c, was ? (was.state !== state ? `marked ${state.replace("_", " ")}` : "changed") : "added", "opening", r.id, title); c.touched.add("candidate"); return { id: r.id as string, key: r.key as string };
 }
 export async function openings(q: Q, me: Me) {
@@ -64,6 +77,7 @@ async function insertCandidate(c: Ctx, v: Row) {
   const o = v.opening_id ? await c.one("select * from opening where id=$1", [v.opening_id]) : null, role = v.role || o?.title, d = v.for_dept || o?.dept || null; if (!role) throw bad("Choose the opening, or write the role.", "role");
   const r = (await c.one("insert into candidate(key,stage,owner_id,created_by,sample,name,role,for_dept,email,phone,source,opening_id,dupe_of,via,note) values($1,'applied',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *",
     [await nextKey(c, "CA"), await headOf(c, "HR"), c.sys ? null : c.me.id, c.sample, v.name, role, d, v.email, v.phone, v.source || null, o?.id || null, await dupeOf(c, o?.id || null, v.email, v.phone), v.via || "hr", v.note || null]))!;
+  if (v.profile || v.answers) await c.q("update candidate set profile=$2, answers=$3 where id=$1", [r.id, JSON.stringify(v.profile || {}), JSON.stringify(v.answers || [])]);
   await c.q("insert into hire_move(candidate_id,from_stage,to_stage,by_id) values($1,null,'applied',$2)", [r.id, c.sys ? null : c.me.id]); await audit(c, v.via === "form" ? "applied" : "added", "candidate", r.id, r.name); c.touched.add("candidate"); return r;
 }
 /** Ties a resume this person has just added to the candidate. The latest one is the one shown; earlier ones stay. */
@@ -82,20 +96,33 @@ export async function editCandidate(c: Ctx, id: string, b: Row) {
   if (b.dupe === false) v.dupe_of = null;   // HR looked and it is a different person
   await addResume(c, r.id, b.files); const k = Object.keys(v); if (!k.length) { if (b.files?.length) { await audit(c, "added a resume", "candidate", r.id, r.name); c.touched.add("candidate"); } return; } await c.q(`update candidate set ${k.map((x, i) => `${x}=$${i + 2}`).join(", ")}, rev=rev+1, updated_at=hq_now() where id=$1`, [r.id, ...k.map((x) => v[x])]); await audit(c, "changed", "candidate", r.id, v.name || r.name, { fields: k }); c.touched.add("candidate");
 }
+/** HR's own reading of an application: one to five and why. It decides nothing by itself. */
+export async function review(c: Ctx, id: string, b: Row) {
+  hr(c); const r = await lock(c, id), n = b.rating == null || b.rating === "" ? null : Number(b.rating); if (n != null && (!Number.isInteger(n) || n < 1 || n > 5)) throw bad("Rate them from 1 to 5.", "rating");
+  await c.q("update candidate set rating=$2, rating_note=$3, updated_at=hq_now(), rev=rev+1 where id=$1", [r.id, n, text(b.note, 1000, "Your note", "note") || null]); await audit(c, "reviewed an application", "candidate", r.id, r.name); c.touched.add("candidate");
+}
+export async function mailPreview(q: Q, me: Me, id: string, kind: string) {
+  hrOnly(me); const r = isId(id) ? await q.one("select * from candidate where id=$1", [id]) : null; if (!r) throw missing(); if (!["screening", "shortlisted", "selected", "not_selected", "offer"].includes(kind)) throw bad("There is no standard email for that.");
+  const m = await compose(q, r, kind as Kind); return { to: r.email, can: reachable(r), subject: m.subject, body: m.body };
+}
 /** Moves a candidate. What each stage needs is asked for here, and the stages that belong to an offer or to joining are reached only through those acts. */
 export async function moveCandidate(c: Ctx, id: string, to: string, b: Row = {}) {
   hr(c); const r = await lock(c, id); if (!Object.hasOwn(LABEL, to)) throw bad("That stage doesn't exist.", "to"); if (r.stage === to) return { stage: to }; if (r.stage === "hired") throw bad("They have joined, so this is finished. Use People from now on.");
   if (OUT.includes(to)) {
     const why = text(b.reason, 500, "The reason", "reason"); if (!why) throw bad(to === "on_hold" ? "Say why they are on hold." : to === "withdrawn" ? "Say why they withdrew." : "Say why they are not going ahead.", "reason");
     if (to !== "on_hold") { await c.q("update hire_offer set state='withdrawn' where candidate_id=$1 and state in ('waiting','returned','approved','sent')", [r.id]); await c.q("update hire_interview set state='cancelled' where candidate_id=$1 and state='scheduled'", [r.id]); await nextInterview(c, r.id); }
-    await setStage(c, r, to, why); return { stage: to };
+    await setStage(c, r, to, why); return { stage: to, mailed: to === "not_selected" && b.tell !== false ? await tell(c, r, "not_selected", { note: note(b) }) : false };
   }
   if (OUT.includes(r.stage)) { const back = r.held_from || "applied"; if (to !== back) throw bad(`They were at “${LABEL[back]}” before. Bring them back there first.`, "to"); await setStage(c, r, to, text(b.reason, 500, "The note", "reason")); return { stage: to }; }
   if (["offer", "accepted"].includes(r.stage)) throw bad("An offer is under way. Record its answer, or mark them rejected, withdrawn or on hold with a reason.", "to");
   if (to === "offer") throw bad("Draft the offer and they move to Offer.", "to"); if (to === "accepted") throw bad("They move to Accepted when the answer to a sent offer is recorded.", "to"); if (to === "hired") throw bad("Mark them joined once they have accepted, with the joining date.", "to");
   if (to === "interview") { if (b.interviewers || b.at) { await schedule(c, { ...b, candidate_id: r.id }, r); if (!EARLY.includes(r.stage)) await setStage(c, r, "interview"); return { stage: "interview" }; } if (!(await c.one("select 1 from hire_interview where candidate_id=$1 and state in ('scheduled','done')", [r.id]))) throw bad("Schedule the interview and choose who takes it.", "interviewers"); }
-  await setStage(c, r, to, text(b.reason, 500, "The note", "reason")); return { stage: to };
+  await setStage(c, r, to, text(b.reason, 500, "The note", "reason"));
+  let mailed = false;   // only a move forward is written to them; stepping back after a mistake says nothing
+  if (b.tell !== false && ["screening", "shortlisted", "exam", "selected"].includes(to) && PIPE.indexOf(to) > PIPE.indexOf(r.stage)) mailed = await tell(c, r, to as Kind, { note: note(b), at: to === "exam" ? when(b.at) : null, place: to === "exam" ? text(b.place, 300, "The place or link", "place") : "" });
+  return { stage: to, mailed };
 }
+const note = (b: Row) => text(b.message, 1000, "The message", "message");
 /** The same act on many candidates. Each is checked by itself: those it does not fit are left as they were and named in the answer. */
 export async function bulk(c: Ctx, b: Row) {
   hr(c); const ids: string[] = Array.isArray(b.ids) ? [...new Set(b.ids as string[])] : []; if (!ids.length || ids.length > 200 || ids.some((x) => !isId(x))) throw bad("Choose up to 200 candidates.", "ids"); if (!["screening", "shortlisted", "not_selected", "assign"].includes(b.action)) throw bad("Choose what to do.", "action");
@@ -104,37 +131,41 @@ export async function bulk(c: Ctx, b: Row) {
   for (const id of ids) { await c.q("savepoint one_candidate"); let name = ""; const sent = c.sends.length;
     try { const r = await c.one("select name, stage from candidate where id=$1", [id]); if (!r) throw missing(); name = r.name;
       if (b.action === "screening" && r.stage !== "applied") throw bad(`Already at ${LABEL[r.stage]}.`); if (b.action === "shortlisted" && !["applied", "screening"].includes(r.stage)) throw bad(`Already at ${LABEL[r.stage]}.`);
-      if (b.action === "assign") await schedule(c, { candidate_id: id, interviewers: b.interviewers, at: b.at, mode: b.mode, place: b.place }, undefined, true); else await moveCandidate(c, id, b.action, { reason: b.reason });
+      if (b.action === "assign") await schedule(c, { candidate_id: id, interviewers: b.interviewers, at: b.at, mode: b.mode, place: b.place, tell: b.tell, message: b.message }, undefined, true); else await moveCandidate(c, id, b.action, { reason: b.reason, tell: b.tell, message: b.message });
       await c.q("release savepoint one_candidate"); done.push(id);
     } catch (e) { await c.q("rollback to savepoint one_candidate"); c.sends.length = sent; if (!(e instanceof Fail)) throw e; skipped.push({ id, name, why: e.message }); } }
   if (b.action === "assign" && done.length) for (const p of new Set(b.interviewers as string[])) await notify(c, p, done.length === 1 ? "An interview for you" : `${done.length} interviews for you`, { detail: told(when(b.at)), href: await hrefFor(c, p), level: "act" });   // one notice, not one for each candidate
   return { done: done.length, skipped };
 }
 export async function candidates(q: Q, me: Me) {
-  hrOnly(me); const rows = await q.q(`select c.id, c.key, c.name, c.role, c.for_dept, c.email, c.phone, c.source, c.stage, c.stage_at, c.created_at, c.opening_id, c.via, c.interview_on, c.person_id, c.reason, c.held_from, c.dupe_of is not null dupe, o.title opening,
+  hrOnly(me); const rows = await q.q(`select c.id, c.key, c.name, c.role, c.for_dept, c.email, c.phone, c.source, c.stage, c.stage_at, c.created_at, c.opening_id, c.via, c.interview_on, c.person_id, c.reason, c.held_from, c.rating, c.profile->>'experience' experience, o.steps, c.dupe_of is not null dupe, o.title opening,
     (select json_build_object('id',f.id,'name',f.name,'mime',f.mime) from file f where f.kind='candidate' and f.ref_id=c.id order by f.at desc limit 1) resume,
     (select x.state from hire_offer x where x.candidate_id=c.id order by x.seq desc limit 1) offer, exists(select 1 from hire_interview i where i.candidate_id=c.id and i.state<>'cancelled') met,
     (select count(*)::int from hire_interview i join hire_interviewer w on w.interview_id=i.id where i.candidate_id=c.id and (i.state='done' or (i.state='scheduled' and i.at<$1)) and not exists(select 1 from hire_feedback f where f.interview_id=i.id and f.person_id=w.person_id and f.submitted_at is not null)) feedback_due
     from candidate c left join opening o on o.id=c.opening_id order by c.created_at desc limit 3000`, [now().toISOString()]);
-  for (const r of rows) r.next = nextFor(me, r, r.offer ? { state: r.offer } : undefined, r.met);
-  return { rows, openings: await q.q("select id, key, title, dept, state from opening order by state<>'open', title"), figures: await figures(q), stages: [...PIPE, ...OUT].map((id) => ({ id, label: LABEL[id] })), criteria: CRITERIA, modes: MODES };
+  for (const r of rows) { r.next = nextFor(me, r, r.offer ? { state: r.offer } : undefined, r.met, r.steps); r.mailable = reachable(r); delete r.steps; }
+  return { rows, openings: await q.q("select id, key, title, dept, state, steps from opening order by state<>'open', title"), figures: await figures(q), stages: [...PIPE, ...OUT].map((id) => ({ id, label: LABEL[id] })), criteria: CRITERIA, modes: MODES };
 }
 const interviewsOf = (q: Q, where: string, p: any[]) => q.q(`select i.id, i.candidate_id, i.round, i.at, i.mode, i.place, i.state, (select coalesce(json_agg(json_build_object('id',p.id,'name',p.name,'given',exists(select 1 from hire_feedback f where f.interview_id=i.id and f.person_id=p.id and f.submitted_at is not null)) order by p.name),'[]') from hire_interviewer w join person p on p.id=w.person_id where w.interview_id=i.id) interviewers,
   (select coalesce(json_agg(json_build_object('by',p.name,'ratings',f.ratings,'notes',f.notes,'recommend',f.recommend,'at',f.submitted_at) order by f.submitted_at),'[]') from hire_feedback f join person p on p.id=f.person_id where f.interview_id=i.id and f.submitted_at is not null) feedback from hire_interview i where ${where} order by i.round, i.created_at`, p);
 /** What HR may do next with this candidate, so the screen offers that and nothing else. */
-function nextFor(me: Me, r: Row, offer: Row | undefined, hasInterview: boolean): string[] {
+function nextFor(me: Me, r: Row, offer: Row | undefined, hasInterview: boolean, steps?: string[] | null): string[] {
+  const has = (s: string) => (steps || DEFAULT_STEPS).includes(s), at = PIPE.indexOf(r.stage);
   const a: string[] = []; if (r.stage === "hired") return a; if (OUT.includes(r.stage)) return ["back"];
-  if (r.stage === "applied") a.push("screening"); if (r.stage === "applied" || r.stage === "screening") a.push("shortlisted"); if (EARLY.includes(r.stage) || r.stage === "interview") a.push("schedule"); if (r.stage === "interview" || (EARLY.includes(r.stage) && hasInterview)) a.push("selected"); if (r.stage === "selected") a.push("draft_offer");
+  for (const s of ["screening", "shortlisted", "exam"]) if (EARLY.includes(r.stage) && PIPE.indexOf(s) > at && has(s)) a.push(s);
+  if (has("interview") && (EARLY.includes(r.stage) || r.stage === "interview")) a.push("schedule");
+  // without an interview step, the last step the vacancy has is where someone is selected from
+  if (r.stage === "interview" || (EARLY.includes(r.stage) && (hasInterview || (!has("interview") && !STEPS.some((s) => has(s) && PIPE.indexOf(s) > at))))) a.push("selected"); if (r.stage === "selected") a.push("draft_offer");
   if (r.stage === "offer") { if (!offer || ["returned", "declined", "withdrawn", "superseded"].includes(offer.state)) a.push("draft_offer"); else if (offer.state === "waiting") a.push(me.ceo ? "approve_offer" : "wait_ceo", "revise_offer"); else if (offer.state === "approved") a.push("send_offer", "revise_offer"); else if (offer.state === "sent") a.push("answer_offer", "revise_offer"); }
   if (r.stage === "accepted") a.push("join"); a.push("on_hold", "not_selected", "withdrawn"); return a;
 }
 export async function candidate(q: Q, me: Me, id: string) {
   hrOnly(me); const r = isId(id) ? await q.one("select c.*, p.name decided_by_name, e.name person_name from candidate c left join person p on p.id=c.decided_by left join person e on e.id=c.person_id where c.id=$1", [id]) : null; if (!r) throw missing();
   const offers = await q.q("select o.*, d.name drafted_by_name, a.name approved_by_name from hire_offer o left join person d on d.id=o.drafted_by left join person a on a.id=o.approved_by where o.candidate_id=$1 order by o.seq", [id]), ints = await interviewsOf(q, "i.candidate_id=$1", [id]);
-  return { row: r, opening: r.opening_id ? await q.one("select id, key, title, dept, state from opening where id=$1", [r.opening_id]) : null, files: (await filesOf(q, "candidate", [id]))[id] || [], interviews: ints, offers,
+  return { row: r, opening: r.opening_id ? await q.one("select id, key, title, dept, state, steps from opening where id=$1", [r.opening_id]) : null, mailable: reachable(r), mails: await q.q("select id, subject, status, at from mail where candidate_id=$1 order by at desc limit 30", [id]), files: (await filesOf(q, "candidate", [id]))[id] || [], interviews: ints, offers,
     history: await q.q("select m.id, m.from_stage, m.to_stage, m.reason, m.at, p.name by_name from hire_move m left join person p on p.id=m.by_id where m.candidate_id=$1 order by m.id", [id]),
     dupes: r.opening_id ? await q.q(`select id, key, name, stage, created_at from candidate where id<>$1 and opening_id=$2 and (($3::text is not null and lower(email)=lower($3)) or ($4<>'' and length($4)>=7 and ${DIGITS("phone")}=$4)) order by created_at`, [id, r.opening_id, r.email, (r.phone || "").replace(/\D/g, "").slice(-10)]) : [],
-    next: nextFor(me, r, offers.at(-1), ints.some((i) => i.state !== "cancelled")), labels: LABEL, criteria: CRITERIA, modes: MODES };
+    next: nextFor(me, r, offers.at(-1), ints.some((i) => i.state !== "cancelled"), r.opening_id ? (await q.one("select steps from opening where id=$1", [r.opening_id]))?.steps : null), labels: LABEL, criteria: CRITERIA, modes: MODES };
 }
 
 /* ───────── interviews and feedback */
@@ -145,17 +176,21 @@ const hrefFor = async (q: Q, person: string, id = "") => ((await q.one("select 1
 const told = (at: any) => (at ? new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "time to be set");
 export async function schedule(c: Ctx, b: Row, locked?: Row, quiet = false) {
   hr(c); const r = locked || (await lock(c, b.candidate_id)); if (![...EARLY, "interview", "selected"].includes(r.stage)) throw bad(`${r.name} is at ${LABEL[r.stage]}, so an interview can't be scheduled.`, "candidate_id");
-  const ids = await who(c, b.interviewers), at = when(b.at), mode = b.mode || "In person"; if (!MODES.includes(mode)) throw bad("Choose in person, video or phone.", "mode"); const place = text(b.place, 300, "The place or link", "place");
+  const ids = await who(c, b.interviewers), at = when(b.at), mode = b.mode || "In person"; if (!MODES.includes(mode)) throw bad("Choose in person, video or phone.", "mode"); const place = text(b.place, 300, "The place or link", "place"), send = b.tell !== false && reachable(r);
+  if (send && mode === "Video" && !/^https:\/\/\S+$/.test(place)) throw bad("Paste the Teams meeting link, or choose not to email them.", "place");
   const i = (await c.one("insert into hire_interview(candidate_id,round,at,mode,place,created_by,sample) values($1,(select coalesce(max(round),0)+1 from hire_interview where candidate_id=$1 and state<>'cancelled'),$2,$3,$4,$5,$6) returning *", [r.id, at, mode, place, c.sys ? null : c.me.id, c.sample]))!;
   for (const p of ids) { await c.q("insert into hire_interviewer(interview_id,person_id) values($1,$2)", [i.id, p]); if (!quiet) await notify(c, p, `Interview for you: ${r.name}, ${r.role}`, { detail: `Round ${i.round}, ${mode.toLowerCase()}, ${told(at)}`, href: await hrefFor(c, p, i.id), level: "act" }); }
-  await nextInterview(c, r.id); await audit(c, "scheduled an interview", "candidate", r.id, r.name, { round: i.round }); if (EARLY.includes(r.stage)) await setStage(c, r, "interview"); c.touched.add("candidate"); return { id: i.id as string, round: i.round as number };
+  if (send) await tell(c, r, "interview", { at, mode, place, note: note(b) }, i.id);
+  await nextInterview(c, r.id); await audit(c, "scheduled an interview", "candidate", r.id, r.name, { round: i.round }); if (EARLY.includes(r.stage)) await setStage(c, r, "interview"); c.touched.add("candidate"); return { id: i.id as string, round: i.round as number, mailed: send };
 }
+const person = (c: Ctx, id: string) => c.one("select * from candidate where id=$1", [id]);
 const interviewRow = async (c: Ctx, id: string) => { const i = isId(id) ? await c.one("select i.*, c.name, c.role from hire_interview i join candidate c on c.id=i.candidate_id where i.id=$1 for update of i", [id]) : null; if (!i) throw missing(); return i; };
 const assigned = async (q: Q, interview: string, person: string) => !!(await q.one("select 1 from hire_interviewer where interview_id=$1 and person_id=$2", [interview, person]));
 export async function editInterview(c: Ctx, id: string, b: Row) {
   hr(c); const i = await interviewRow(c, id); if (i.state !== "scheduled") throw bad("Only an interview still to happen can be changed.");
   const at = b.at !== undefined ? when(b.at) : i.at && new Date(i.at).toISOString(), mode = b.mode ?? i.mode; if (!MODES.includes(mode)) throw bad("Choose in person, video or phone.", "mode"); const place = b.place !== undefined ? text(b.place, 300, "The place or link", "place") : i.place;
   await c.q("update hire_interview set at=$2, mode=$3, place=$4 where id=$1", [id, at, mode, place]);
+  if (b.tell !== false && (String(at) !== String(i.at && new Date(i.at).toISOString()) || mode !== i.mode || place !== i.place)) await tell(c, (await person(c, i.candidate_id))!, "moved", { at, mode, place, note: note(b) }, id);
   if (b.interviewers !== undefined) { const ids = await who(c, b.interviewers), was = (await c.q("select person_id from hire_interviewer where interview_id=$1", [id])).map((x) => x.person_id);
     for (const p of was.filter((x) => !ids.includes(x))) { if (await c.one("select 1 from hire_feedback where interview_id=$1 and person_id=$2 and submitted_at is not null", [id, p])) throw bad("Someone who has already given feedback can't be taken off.", "interviewers"); await c.q("delete from hire_feedback where interview_id=$1 and person_id=$2", [id, p]); await c.q("delete from hire_interviewer where interview_id=$1 and person_id=$2", [id, p]); }
     for (const p of ids.filter((x) => !was.includes(x))) { await c.q("insert into hire_interviewer(interview_id,person_id) values($1,$2)", [id, p]); await notify(c, p, `Interview for you: ${i.name}, ${i.role}`, { detail: `Round ${i.round}, ${String(mode).toLowerCase()}, ${told(at)}`, href: await hrefFor(c, p, id), level: "act" }); } }
@@ -167,6 +202,7 @@ export async function markInterview(c: Ctx, id: string, state: string) {
   if ((state === "cancelled" || state === "scheduled") && !isHr) throw denied("HR cancels or reopens an interview."); if (i.state === "cancelled") throw bad("This interview was cancelled. Schedule a new one."); if (i.state === state) return;
   if (["cancelled", "no_show"].includes(state) && (await c.one("select 1 from hire_feedback where interview_id=$1 and submitted_at is not null", [id]))) throw bad("Feedback has been given, so this interview stays as attended.");
   await c.q("update hire_interview set state=$2 where id=$1", [id, state]); await nextInterview(c, i.candidate_id); await audit(c, state === "done" ? "marked attended" : state === "no_show" ? "marked no-show" : state === "cancelled" ? "cancelled an interview" : "reopened an interview", "candidate", i.candidate_id, i.name, { round: i.round }); c.touched.add("candidate");
+  if (state === "cancelled") await tell(c, (await person(c, i.candidate_id))!, "cancelled", { at: i.at && new Date(i.at).toISOString() });
   if (state === "cancelled") for (const p of await c.q("select person_id from hire_interviewer where interview_id=$1", [id])) await notify(c, p.person_id, `Interview cancelled: ${i.name}`, { href: await hrefFor(c, p.person_id, id) });
 }
 /** An interviewer's own form. It stays theirs alone until they submit it; after that it can't be changed. */
@@ -209,11 +245,16 @@ export async function approveOffer(c: Ctx, id: string, yes: boolean, why = "") {
   await c.q("update hire_offer set state='approved', approved_by=$2, approved_at=hq_now(), letter_id=$3 where id=$1", [id, c.me.id, letterId]); await audit(c, "approved an offer", "candidate", r.id, r.name, { version: o.seq });
   await notify(c, o.drafted_by, `Offer approved: ${r.name}`, { detail: "Issue the letter, then mark the offer sent.", href: `/w/HR/candidate?c=${r.id}`, level: "act" }); c.touched.add("candidate"); return { state: "approved", letter_id: letterId };
 }
-/** Records that the approved offer went to the candidate. Nothing is emailed from here. */
-export async function sendOffer(c: Ctx, id: string) { hr(c); const { o, r } = await offerRow(c, id); if (r.stage !== "offer") throw bad(`${r.name} is at ${LABEL[r.stage]}. Bring them back to Offer first.`); if (o.state !== "approved") throw bad(o.state === "waiting" ? "The CEO approves the offer before it is sent." : "Only an approved offer can be marked sent."); await c.q("update hire_offer set state='sent', sent_at=hq_now() where id=$1", [id]); await audit(c, "marked an offer sent", "candidate", r.id, r.name, { version: o.seq }); c.touched.add("candidate"); return { state: "sent" }; }
+/** Records that the approved offer went to the candidate, and emails it unless HR has sent it themselves. The issued letter is attached when there is one. */
+export async function sendOffer(c: Ctx, id: string, b: Row = {}) { hr(c); const { o, r } = await offerRow(c, id); if (r.stage !== "offer") throw bad(`${r.name} is at ${LABEL[r.stage]}. Bring them back to Offer first.`); if (o.state !== "approved") throw bad(o.state === "waiting" ? "The CEO approves the offer before it is sent." : "Only an approved offer can be marked sent."); await c.q("update hire_offer set state='sent', sent_at=hq_now() where id=$1", [id]); await audit(c, "marked an offer sent", "candidate", r.id, r.name, { version: o.seq }); c.touched.add("candidate");
+  const file = o.letter_id ? (await c.one("select file_id from letter where id=$1 and state='issued'", [o.letter_id]))?.file_id || null : null;
+  return { state: "sent", mailed: b.tell !== false ? await tell(c, r, "offer", { file_id: file, note: note(b) }) : false }; }
 export async function answerOffer(c: Ctx, id: string, accepted: boolean, note = "") {
   hr(c); const { o, r } = await offerRow(c, id); if (r.stage !== "offer") throw bad(`${r.name} is at ${LABEL[r.stage]}. Bring them back to Offer first.`); if (o.state !== "sent") throw bad("Only an offer that was sent can be answered."); const why = text(note, 500, "The note", "note"); if (!accepted && !why) throw bad("Say what the candidate said.", "note");
-  await c.q("update hire_offer set state=$2, answered_at=hq_now(), returned_why=$3 where id=$1", [id, accepted ? "accepted" : "declined", why || null]); await audit(c, accepted ? "recorded an accepted offer" : "recorded a declined offer", "candidate", r.id, r.name, { version: o.seq }); if (accepted) await setStage(c, r, "accepted", why); c.touched.add("candidate"); return { state: accepted ? "accepted" : "declined" };
+  await c.q("update hire_offer set state=$2, answered_at=hq_now(), returned_why=$3 where id=$1", [id, accepted ? "accepted" : "declined", why || null]); await audit(c, accepted ? "recorded an accepted offer" : "recorded a declined offer", "candidate", r.id, r.name, { version: o.seq }); if (accepted) { await setStage(c, r, "accepted", why);
+    // the appointment letter is drafted now, so it is ready to check by the joining day; a missing template never blocks the answer
+    await c.q("savepoint appointment"); try { await hooks.draftLetter(c, { type: "appointment", candidate_id: r.id, fields: { name: r.name, designation: o.designation, department: (await c.one("select name from department where code=$1", [o.dept]))?.name || o.dept, joining_date: o.joining_on, salary_month: rupees(o.salary_month) } }); await c.q("release savepoint appointment"); } catch (e) { await c.q("rollback to savepoint appointment"); if (!(e instanceof Fail)) throw e; } }
+  c.touched.add("candidate"); return { state: accepted ? "accepted" : "declined" };
 }
 /** What hiring already holds goes into the new employee's folder, so nobody uploads it twice: the resume, for HR to check like any other document, and the offer letter that was issued. */
 async function handOver(c: Ctx, candidate: string, person: string) {
@@ -289,10 +330,20 @@ export function resumeKind(b: Buffer, name: string, type = ""): "pdf" | "docx" |
   return null;
 }
 const GONE = "This opening is closed or the link is not right.";
+const json = (v: string) => { try { return JSON.parse(v || "null"); } catch { return null; } };
+/** What an applicant says about themself, and their answers to this vacancy's questions. Each answer is kept with the question as it was asked. */
+function applicant(s: (k: string) => string, questions: Row[]) {
+  const one = (k: string, list: string[]) => (list.includes(s(k)) ? s(k) : ""), link = clean(s("linkedin"));
+  if (link && !/^https:\/\/([a-z]+\.)?linkedin\.com\/[^\s]{2,200}$/i.test(link)) throw bad("Paste your LinkedIn profile address, starting https://www.linkedin.com/", "linkedin");
+  const jobs = (Array.isArray(json(s("history"))) ? json(s("history")) : []).slice(0, 5).map((j: Row) => ({ role: clean(j?.role).slice(0, 100), company: clean(j?.company).slice(0, 100), from: clean(j?.from).slice(0, 20), to: clean(j?.to).slice(0, 20) })).filter((j: Row) => j.role || j.company);
+  const profile = { experience: one("experience", EXPERIENCE), qualification: one("qualification", QUALIFICATION), notice: one("notice", NOTICE), city: text(s("city"), 80, "Your city", "city"), linkedin: link, jobs };
+  const given = json(s("answers")) || {}, answers = questions.map((q) => { let a = text(given[q.id], q.type === "long" ? 2000 : 300, "Your answer", q.id); if (q.type === "select" && !q.options.includes(a)) a = ""; if (q.type === "yesno" && !["Yes", "No"].includes(a)) a = ""; if (q.required && !a) throw bad(`Answer: ${q.label}`, q.id); return { label: q.label, answer: a }; }).filter((x) => x.answer);
+  return { profile, answers };
+}
 /** Called from api.ts before sign-in is asked for. "local" is what api.ts answers when it can't tell where a request came from (the hosted copy today): then everyone shares one count, so that count is wider. */
 export function hiringPublic(db: Db, app: any, o: { ip: (c: any) => string; sample?: boolean }) {
-  const find = async (token: string) => { const r = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? await db.one("select o.id, o.title, o.description, d.name dept from opening o join department d on d.code=o.dept where o.token=$1 and o.state='open'", [token]) : null; if (!r) throw new Fail(404, GONE); return r; };
-  app.get("/apply/:token", async (c: any) => { const r = await find(c.req.param("token")); return c.json({ title: r.title, description: r.description, dept: r.dept }); });
+  const find = async (token: string) => { const r = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? await db.one("select o.id, o.title, o.description, o.location, o.job_type, o.experience, o.questions, o.steps, o.positions, d.name dept from opening o join department d on d.code=o.dept where o.token=$1 and o.state='open'", [token]) : null; if (!r) throw new Fail(404, GONE); return r; };
+  app.get("/apply/:token", async (c: any) => { const r = await find(c.req.param("token")); const { id: _, ...open } = r; return c.json({ ...open, choices: { experience: EXPERIENCE, qualification: QUALIFICATION, notice: NOTICE } }); });
   app.post("/apply/:token", bodyLimit({ maxSize: MAX_RESUME + 200_000, onError: (c) => c.json({ error: "The resume can be up to 5 MB.", field: "resume" }, 413) }), async (c: any) => {
     const r = await find(c.req.param("token")), from = o.ip(c), most = from === "local" ? 100 : 10, ip = createHash("sha256").update("apply:" + from).digest("hex").slice(0, 32), log = (await db.one("insert into hire_apply_log(ip,opening_id) values($1,$2) returning id", [ip, r.id]))!.id;   // counted before anything is checked, so many tries at once are all counted
     const n = (await db.one("select (select count(*) from hire_apply_log where ip=$1 and at>now()-interval '1 hour')::int ip, (select count(*) from hire_apply_log where opening_id=$2 and at>now()-interval '1 day')::int opening, (select coalesce(sum(size),0) from hire_apply_log where at>now()-interval '1 day')::bigint bytes", [ip, r.id]))!;
@@ -302,9 +353,10 @@ export function hiringPublic(db: Db, app: any, o: { ip: (c: any) => string; samp
     const s = (k: string) => (typeof f[k] === "string" ? f[k] : ""), name = text(s("name"), 120, "Your name", "name", true), email = mail(s("email")), ph = phone(s("phone")), note = text(s("note"), 2000, "Your note", "note"); if (!email) throw bad("Your email address is needed.", "email"); if (!ph) throw bad("Your phone number is needed.", "phone");
     const file = f.resume; if (!file || typeof file === "string") throw bad("Attach your resume as a PDF or Word (DOCX) file.", "resume"); if (file.size > MAX_RESUME) throw bad("The resume can be up to 5 MB.", "resume"); const bytes = Buffer.from(await file.arrayBuffer()), kind = bytes.length ? resumeKind(bytes, String(file.name || ""), String(file.type || "")) : null;
     if (!kind) throw bad("Attach your resume as a PDF or Word (DOCX) file. For an older .doc file, save it as PDF first.", "resume");
+    const { profile, answers } = applicant(s, r.questions);
     const me = (await loadMe(db, await ceoId(db)))!;
-    try { await act(db, me, async (x) => { const row = await insertCandidate(x, { name, email, phone: ph, note, opening_id: r.id, source: "Application form", via: "form" }), saved = await addFile(x, `${name.replace(/[^\p{L}\p{N} .-]+/gu, " ").trim().slice(0, 60) || "resume"} resume.${kind}`, bytes);
-      await x.q("update file set kind='candidate', ref_id=$2, uploaded_by=null where id=$1", [saved.id, row.id]); await x.q("update hire_apply_log set size=$2 where id=$1", [log, bytes.length]);
+    try { await act(db, me, async (x) => { const row = await insertCandidate(x, { name, email, phone: ph, note, profile, answers, opening_id: r.id, source: "Application form", via: "form" }), saved = await addFile(x, `${name.replace(/[^\p{L}\p{N} .-]+/gu, " ").trim().slice(0, 60) || "resume"} resume.${kind}`, bytes);
+      await x.q("update file set kind='candidate', ref_id=$2, uploaded_by=null where id=$1", [saved.id, row.id]); await x.q("update hire_apply_log set size=$2 where id=$1", [log, bytes.length]); if (!o.sample) await tell(x, row, "received");
       await notify(x, await headOf(x, "HR"), `New applications: ${r.title}`, { detail: "Open Candidates to screen them.", href: "/w/HR/candidate", level: "act", key: `hi-app:${r.id}:${today()}`, self: true }); }, { sys: true, sample: !!o.sample });
     } catch (e) { console.error("Application form:", (e as Error).message); throw new Fail(503, "We couldn't take your application just now. Please try again in a little while."); }
     return c.json({ ok: true });   // nothing about the application is sent back
@@ -316,8 +368,8 @@ export function hiringRoutes(db: Db, get: Get, post: Post, _app: any) {
   const id = (c: any, k = "id") => String(c.req.param(k) || "").toLowerCase();
   get("/hiring/openings", (me) => openings(db, me)); post("/hiring/openings", (x, b) => saveOpening(x, b)); post("/hiring/openings/:id", (x, b, c) => saveOpening(x, b, id(c)), "patch");
   get("/hiring/candidates", (me) => candidates(db, me)); get("/hiring/candidates/:id", (me, c) => candidate(db, me, id(c))); post("/hiring/candidates", (x, b) => addCandidate(x, b)); post("/hiring/candidates/bulk", (x, b) => bulk(x, b));
-  post("/hiring/candidates/:id", (x, b, c) => editCandidate(x, id(c), b), "patch"); post("/hiring/candidates/:id/move", (x, b, c) => moveCandidate(x, id(c), String(b.to || ""), b)); post("/hiring/candidates/:id/offer", (x, b, c) => draftOffer(x, id(c), b)); post("/hiring/candidates/:id/join", (x, b, c) => join(x, id(c), b));
-  post("/hiring/offers/:id/approve", (x, b, c) => approveOffer(x, id(c), b.yes === true, String(b.why || ""))); post("/hiring/offers/:id/sent", (x, _, c) => sendOffer(x, id(c))); post("/hiring/offers/:id/answer", (x, b, c) => answerOffer(x, id(c), b.accepted === true, String(b.note || "")));
+  post("/hiring/candidates/:id", (x, b, c) => editCandidate(x, id(c), b), "patch"); post("/hiring/candidates/:id/review", (x, b, c) => review(x, id(c), b)); get("/hiring/candidates/:id/mail/:kind", (me, c) => mailPreview(db, me, id(c), id(c, "kind"))); post("/hiring/candidates/:id/move", (x, b, c) => moveCandidate(x, id(c), String(b.to || ""), b)); post("/hiring/candidates/:id/offer", (x, b, c) => draftOffer(x, id(c), b)); post("/hiring/candidates/:id/join", (x, b, c) => join(x, id(c), b));
+  post("/hiring/offers/:id/approve", (x, b, c) => approveOffer(x, id(c), b.yes === true, String(b.why || ""))); post("/hiring/offers/:id/sent", (x, b, c) => sendOffer(x, id(c), b)); post("/hiring/offers/:id/answer", (x, b, c) => answerOffer(x, id(c), b.accepted === true, String(b.note || "")));
   get("/hiring/interviews", (me) => interviews(db, me)); post("/hiring/interviews", (x, b) => schedule(x, b)); post("/hiring/interviews/:id", (x, b, c) => editInterview(x, id(c), b), "patch"); post("/hiring/interviews/:id/state", (x, b, c) => markInterview(x, id(c), String(b.state || ""))); post("/hiring/interviews/:id/feedback", (x, b, c) => saveFeedback(x, id(c), b));
 }
 
@@ -330,7 +382,7 @@ export async function hiringSample(c0: Ctx) {
   const list: [string, string, string, string][] = [["Aarav Menon", o1.id, "applied", "Application form"], ["Bhavna Iyer", o1.id, "applied", "Application form"], ["Chirag Shah", o1.id, "screening", "Referral"], ["Divya Nair", o1.id, "shortlisted", "Job site"], ["Eshan Rao", o1.id, "interview", "Job site"], ["Farida Khan", o1.id, "interview", "Referral"], ["Gautam Reddy", o1.id, "selected", "Application form"], ["Harini Das", o1.id, "offer", "Referral"], ["Imran Sheikh", o1.id, "not_selected", "Job site"], ["Jaya Pillai", o1.id, "on_hold", "Application form"],
     ["Kiran Joshi", o2.id, "applied", "Application form"], ["Lata Verma", o2.id, "screening", "Job site"], ["Manoj Kulkarni", o2.id, "interview", "Referral"], ["Nisha Bose", o2.id, "accepted", "Job site"], ["Omkar Patil", o2.id, "withdrawn", "Application form"]];
   for (const [i, [name, opening, stage, source]] of list.entries()) {
-    const r = await insertCandidate(c, { name, email: `${name.toLowerCase().replace(/\s+/g, ".")}@example.com`, phone: `98480${String(10000 + i * 137).slice(0, 5)}`, source, opening_id: opening, via: source === "Application form" ? "form" : "hr" }), go = (to: string, b: Row = {}) => moveCandidate(c, r.id, to, b), at = PIPE.indexOf(stage), end = OUT.includes(stage);
+    const r = await insertCandidate(c, { name, email: `${name.toLowerCase().replace(/\s+/g, ".")}@example.com`, phone: `98480${String(10000 + i * 137).slice(0, 5)}`, source, opening_id: opening, via: source === "Application form" ? "form" : "hr" }), go = (to: string, b: Row = {}) => moveCandidate(c, r.id, to, b), at = PIPE.filter((s) => s !== "exam").indexOf(stage), end = OUT.includes(stage);
     if (at >= 1 || end) await go("screening"); if (at >= 2 || stage === "on_hold") await go("shortlisted");
     if (at >= 3) { const i1 = await schedule(c, { candidate_id: r.id, interviewers: [pick(i), hrHead], at: `${addDays(d, stage === "interview" ? (i % 2 ? 1 : -3) : -6)}T11:00`, mode: MODES[i % 3], place: i % 3 === 1 ? "Video link sent by email" : "Skilido office" });
       if (at >= 4 || i % 2 === 0) { await c.q("update hire_interview set state='done' where id=$1", [i1.id]); await c.q("insert into hire_feedback(interview_id,person_id,ratings,notes,recommend,submitted_at) values($1,$2,$3,$4,$5,hq_now())", [i1.id, hrHead, JSON.stringify({ knowledge: 4, communication: 4 + (i % 2), problem: 3 + (i % 2), fit: 4 }), "Clear answers with real examples from schools. Would work well with coordinators.", at >= 4 ? "yes" : "hold"]); await nextInterview(c, r.id); } }
