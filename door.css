@@ -575,3 +575,15 @@
 .dr-lt .lt-learn, .dr-lt .lt-pass { aspect-ratio: 1 / 1.08; }
 .dr-lt .lt-pass b { font-size: clamp(9px, 2.7cqw, 11.5px); gap: 4px; }
 .dr-lt .lt-pass .lt-ic { width: 14px; height: 16px; }
+
+/* ---------- v164: sign-in page fit. The card and the hero text grow with very wide or zoomed-out desktop windows (--lfit is set in index.html; 1 at 1600 x 900 and below) ---------- */
+@media (min-width: 1000px) {
+  .login-main > .lcard { zoom: var(--lfit, 1); }
+  .login-art .la-logo { height: clamp(40px, 5.8cqw, calc(70px * var(--lfit, 1))); }
+  .la-copy h2 { font-size: clamp(26px, 4.55cqw, calc(60px * var(--lfit, 1))); }
+  .la-copy p { margin-top: clamp(26px, 6.2vh, calc(64px * var(--lfit, 1))); font-size: clamp(15px, 2.12cqw, calc(27px * var(--lfit, 1))); }
+  .la-who .tick { width: clamp(24px, 3.6cqw, calc(42px * var(--lfit, 1))); }
+  .who-in b { font-size: clamp(15px, 1.9cqw, calc(24px * var(--lfit, 1))); }
+  .who-in span { font-size: clamp(10px, 1.18cqw, calc(15px * var(--lfit, 1))); }
+  .who-in em { font-size: clamp(22px, 3.1cqw, calc(40px * var(--lfit, 1))); }
+}

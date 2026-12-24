@@ -18,11 +18,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Great+Vibes&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/brand/skilido-dark.webp">
+<script>/* Sign-in page fit: on very wide or zoomed-out desktop screens the page keeps the proportions it has at 1600 x 900, instead of the card and text staying small. Never shrinks below the design size, so zooming in still works. */
+(function () { var r = document.documentElement; function fit() { var w = innerWidth, h = innerHeight, k = w < 1000 ? 1 : Math.max(1, Math.min(w / 1600, h / 900, 4)); r.style.setProperty("--lfit", k.toFixed(3)); } fit(); addEventListener("resize", fit); })();</script>
 <link rel="stylesheet" href="styles.css?v=133">
 <link rel="stylesheet" href="reference.css?v=133">
 <link rel="stylesheet" href="one.css?v=133">
 <link rel="stylesheet" href="portal.css?v=136">
-<link rel="stylesheet" href="door.css?v=163">
+<link rel="stylesheet" href="door.css?v=164">
 <link rel="stylesheet" href="eco.css?v=143">
 <link rel="stylesheet" href="learn.css?v=201">
 <link rel="stylesheet" href="home.css?v=31">
