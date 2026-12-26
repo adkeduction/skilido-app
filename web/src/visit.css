@@ -1,15 +1,24 @@
-.dlg.vs-dlg{width:min(640px,calc(100vw - 24px))}
+.dlg.vs-dlg{width:min(760px,calc(100vw - 24px))}
 .db.vs{display:grid;gap:22px}
-.vs-types,.vs-pick{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--fill)}
-.vs-types button,.vs-pick button{min-height:40px;border-radius:11px;text-align:center;font-weight:600;font-size:14px;color:var(--ink2);min-width:0;transition:background-color .16s var(--ease),color .16s var(--ease)}
-.vs-types [aria-checked=true]{background:var(--accent);color:#fff}
+.vs-pick{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--fill)}
+.vs-pick button{min-height:40px;border-radius:11px;text-align:center;font-weight:600;font-size:14px;color:var(--ink2);min-width:0;transition:background-color .16s var(--ease),color .16s var(--ease)}
 .vs-pick [aria-checked=true]{background:var(--surface);color:var(--ink);box-shadow:var(--card)}
 .vs-part{border:0;margin:0;padding:0;display:grid;gap:12px;min-width:0}
 .vs-part legend{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;width:100%;padding:0 0 8px;margin-bottom:12px;border-bottom:1px solid var(--line);font-size:16px;font-weight:650}
 .vs-part legend small{font-size:12.5px;font-weight:500;color:var(--ink3)}
 .vs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.vs-grid .wide{grid-column:1/-1}
 .vs-label{display:block;margin-bottom:6px;font-size:13px;color:var(--ink2)}
-.vs-fixed{font-size:17px;font-weight:600}
+.vs-field{display:grid;gap:6px;min-width:0}.vs-field .vs-label{margin-bottom:0}
+.vs-known{display:grid;gap:2px;margin:0;padding:12px 14px;border-radius:12px;background:var(--accent-soft)}.vs-known span{font-size:13.5px;color:var(--ink2)}
+.vs-chips.bad button{box-shadow:inset 0 0 0 1px var(--bad)}
+.vs-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.vs-track.off{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2)}
+.vs-track button{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border-radius:12px;text-align:left;font-size:13.5px;font-weight:560;line-height:1.25;background:var(--fill);transition:background-color .16s var(--ease)}
+.vs-track i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:999px;background:var(--surface);color:var(--ink2);font-style:normal;font-size:11.5px;font-weight:700}
+.vs-track small{display:block;font-size:11.5px;font-weight:600;color:var(--accent-ink)}
+.vs-track .past i{background:var(--accent-soft);color:var(--accent-ink)}
+.vs-track [aria-checked=true]{background:var(--accent);color:#fff}.vs-track [aria-checked=true] small{color:#fff}.vs-track [aria-checked=true] i{background:#fff;color:var(--accent-ink)}
+.vs-track .on_hold[aria-checked=true]{background:var(--warn-soft);color:var(--warn)}.vs-track .lost[aria-checked=true]{background:var(--bad);color:#fff}
+.vs-due{padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:650}.vs-due.soon{background:var(--warn-soft);color:var(--warn)}.vs-due.late{background:var(--bad);color:#fff}
 .vs-chips{display:flex;flex-wrap:wrap;gap:8px}
 .vs-chips button{display:flex;align-items:baseline;gap:6px;min-height:40px;padding:8px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line2);font-weight:560}
 .vs-chips small{color:var(--ink3);font-weight:500}
@@ -18,7 +27,7 @@
 .vs-count svg{width:17px;flex:none}
 .vs-count.yes{background:var(--ok-soft);color:var(--ok)}.vs-count.no{background:var(--warn-soft);color:var(--warn)}
 .vs-proof{cursor:pointer;white-space:nowrap}.vs-proof svg{width:15px}.vs-proof:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-@media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-types button{font-size:13px}}
+@media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-track{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* My day: the one thing to do, then what still needs proof. */
 .sd-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center;margin-bottom:16px;padding:22px 24px;border-radius:20px;color:#fff;background:linear-gradient(120deg,var(--navy),#1f55c4)}
 .sd-hero h2{font-size:24px;letter-spacing:-.025em;color:#fff}

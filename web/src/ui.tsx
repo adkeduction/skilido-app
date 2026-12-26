@@ -15,7 +15,7 @@ export const Pill = ({ t = "", children }: { t?: string; children: ReactNode }) 
 export const tone = (k: Any, id: string) => { const i = k.stages.findIndex((s: Any) => s.id === id), s = k.stages[i]; return s?.tone || (i > 0 ? "accent" : ""); };
 export const Stage = ({ k, id }: { k: Any; id: string }) => <Pill t={tone(k, id)}>{k.stages.find((s: Any) => s.id === id)?.label || id}</Pill>;
 export const STATE: Any = { ok: ["ok", "On track"], warn: ["warn", "Watch"], bad: ["bad", "Behind"], none: ["", "No data"] }; export const State = ({ s }: { s: string }) => <Pill t={STATE[s][0]}>{STATE[s][1]}</Pill>;
-export const Due = ({ d, done }: { d?: string; done?: boolean }) => <span className={"num due " + (!done && d && gap(d) < 0 ? "bad" : !done && d && gap(d) === 0 ? "warn" : "soft")} title={d ? day(d, true) : undefined}>{done ? day(d) : due(d)}</span>;
+export const Due = ({ d, done }: { d?: string; done?: boolean }) => <span className={"num due " + (!done && d && gap(d) < 0 ? "bad" : !done && d && gap(d) <= 2 ? "warn" : "soft")} title={d ? day(d, true) : undefined}>{done ? day(d) : due(d)}</span>;
 export const Bar = ({ v, t = "" }: { v: number; t?: string }) => <span className="bar" style={{ display: "block" }} aria-hidden><i className={t} style={{ transform: `scaleX(${Math.max(0, Math.min(1, v || 0))})` }} /></span>;
 export const Empty = ({ children, act }: { children: ReactNode; act?: ReactNode }) => <div className="empty"><p>{children}</p>{act}</div>;
 export const Wait = ({ n = 5 }: { n?: number }) => <div className="list" aria-busy aria-label="Loading">{Array.from({ length: n }, (_, i) => <div className="item" key={i}><span className="sk" style={{ width: `${62 - ((i * 13) % 34)}%` }} /></div>)}</div>;

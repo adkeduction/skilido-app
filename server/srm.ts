@@ -66,9 +66,9 @@ const approves = (me: Me) => me.ceo || me.heads.includes("OPS");
 const seesAll = (me: Me) => me.ceo || me.heads.some((h) => ["OPS", "SALES", "FIN"].includes(h));
 const sum = (a: Row[], f: string) => a.reduce((s, x) => s + Number(x[f] || 0), 0);
 const priced = (l: Row, pct: number) => { const gross = Number(l.unit_price) * l.students, discount = Math.round((gross * pct) / 100); return { gross, discount, net: gross - discount }; };
-const num = (r: Row) => ({ ...r, gross: Number(r.gross), discount: Number(r.discount), total: Number(r.total ?? r.net), ...(r.advance != null ? { advance: Number(r.advance) } : {}), ...(r.unit_price != null ? { unit_price: Number(r.unit_price), net: Number(r.net), asked_pct: Number(r.asked_pct), ok_pct: r.ok_pct == null ? null : Number(r.ok_pct) } : {}) });
+const num = (r: Row): Row => ({ ...r, gross: Number(r.gross), discount: Number(r.discount), total: Number(r.total ?? r.net), ...(r.advance != null ? { advance: Number(r.advance) } : {}), ...(r.unit_price != null ? { unit_price: Number(r.unit_price), net: Number(r.net), asked_pct: Number(r.asked_pct), ok_pct: r.ok_pct == null ? null : Number(r.ok_pct) } : {}) });
 
-async function full(q: Q, p: Row) {
+async function full(q: Q, p: Row): Promise<Row> {
   const lines = await q.q("select l.*, x.name product from proposal_line l join product x on x.id=l.product_id where proposal_id=$1 order by pos", [p.id]);
   return { ...num(p), lines: lines.map(num) };
 }
