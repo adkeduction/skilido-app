@@ -1,7 +1,7 @@
 // The one page of HQ that opens without signing in: an opening and its application form, at /apply/<token>. It shows the title, department and description and nothing else from HQ.
 // /apply/interviews is for our own interviewers. They have no Hiring tab, so the notice they get opens their interviews here; it needs a sign-in like the rest of HQ.
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react"; import { useRoute } from "wouter"; import { useQuery } from "@tanstack/react-query"; import { ArrowDown, ArrowLeft, Briefcase, Building2, Check, Clock, FileText, MapPin, Plus, Upload, Users, X } from "lucide-react";
-import { api, ApiError, useToast, type Any } from "./lib.tsx"; import { Drawn, Empty, Wait } from "./ui.tsx"; import { Preview } from "./preview.tsx"; import "./hiring.css";
+import { api, ApiError, useToast, type Any, boot } from "./lib.tsx"; import { Drawn, Empty, Wait } from "./ui.tsx"; import { Preview } from "./preview.tsx"; import "./hiring.css";
 
 const MyInterviews = lazy(() => import("./hiring.tsx").then((m) => ({ default: m.MyInterviews }))), MOST = 5_000_000;
 const Top = ({ children }: { children?: ReactNode }) => <header className="hi-ptop"><span className="brand"><img src="/mark.png" alt="" width="28" height="28" />Skilido</span>{children}</header>;
@@ -9,7 +9,7 @@ const Say = () => { const t = useToast(); return <div className="toasts">{t && <
 
 export default function Apply() { const [, p] = useRoute("/apply/:token"), token = p?.token || ""; return token === "interviews" ? <Mine /> : <Opening token={token} />; }
 function Mine() {
-  const q = useQuery<Any>({ queryKey: ["boot"], queryFn: () => api("/boot"), staleTime: 5 * 60_000, retry: false }), e = q.error as ApiError | null; useEffect(() => { document.title = "My interviews, Skilido HQ"; }, []);
+  const q = useQuery<Any>({ queryKey: ["boot"], queryFn: boot, staleTime: 5 * 60_000, retry: false }), e = q.error as ApiError | null; useEffect(() => { document.title = "My interviews, Skilido HQ"; }, []);
   return <div className="hi-page"><Top><a className="btn q" href="/"><ArrowLeft />Back to HQ</a></Top><main className="hi-mine"><h1>My interviews</h1>{q.data ? <Suspense fallback={<Wait n={4} />}><MyInterviews /></Suspense> : e ? <div className="list"><Empty act={e.status === 401 ? <a className="btn p" href="/">Sign in</a> : <button type="button" className="btn" onClick={() => q.refetch()}>Try again</button>}>{e.status === 401 ? "Sign in to HQ first, then open your interview again." : e.message}</Empty></div> : <Wait n={4} />}</main><Preview /><Say /></div>;
 }
 

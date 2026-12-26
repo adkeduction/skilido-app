@@ -1,9 +1,9 @@
 // The CEO and Super Admins: open any head's or member's HQ, to see it as they do. Looking only.
 import { ChevronRight, Compass, Eye } from "lucide-react";
-import { api, toast, useGet, type Any } from "./lib.tsx";
+import { api, toast, useGet, type Any, stay } from "./lib.tsx";
 import { Ava, DEPT, Head, Load, Sect } from "./ui.tsx";
 
-const open = async (id: string) => { try { await api("/view", { id }); location.assign("/"); } catch (e: any) { toast(e.message, true); } };
+const open = async (id: string) => { try { await api("/view", { id }); stay(); location.assign("/"); } catch (e: any) { toast(e.message, true); } };
 export default function Screens() {
   const q = useGet<Any>("/view");
   return <><Head title="Team screens" /><p className="soft" style={{ marginBottom: 14 }}>Open someone's HQ exactly as they see it. You can look but not change anything there. Make changes from your own HQ.</p>
@@ -11,10 +11,10 @@ export default function Screens() {
 }
 /** After signing in, someone who is the CEO and also heads departments chooses which HQ to open. */
 export function Portals({ list, name }: { list: Any[]; name: string }) {
-  const go = async (code: string) => { try { await api("/portal", { code }); location.assign("/"); } catch (e: any) { toast(e.message, true); } };
+  const go = async (code: string) => { try { await api("/portal", { code }); stay(); location.assign("/"); } catch (e: any) { toast(e.message, true); } };
   return <div className="gate"><div><div className="brand"><img src="/skilido.webp" alt="Skilido" width="134" height="40" /><b>HQ</b></div><div><h1>Where to, {name.split(" ")[0]}?</h1><p className="soft" style={{ marginTop: 6 }}>Choose the portal to open. You can switch at any time.</p></div>
     <div className="sections">{list.map((p) => { const I = p.code === "LEAD" ? Compass : DEPT[p.code]; return <button key={p.code} type="button" onClick={() => go(p.code)}><span className="sections-i"><I aria-hidden /></span><span className="grow"><b>{p.name}</b></span><ChevronRight aria-hidden /></button>; })}</div></div></div>;
 }
-export const switchPortal = async () => { try { await api("/portal", { code: "" }); location.assign("/"); } catch (e: any) { toast(e.message, true); } };
+export const switchPortal = async () => { try { await api("/portal", { code: "" }); stay(); location.assign("/"); } catch (e: any) { toast(e.message, true); } };
 /** Always on screen while you look at someone else's HQ. */
-export const Viewing = ({ name }: { name: string }) => <div className="viewing" role="status"><Eye aria-hidden /><span>Viewing as <b>{name}</b>, view only</span><button type="button" className="btn s" onClick={async () => { await api("/view/stop", {}); location.assign("/view"); }}>Exit</button></div>;
+export const Viewing = ({ name }: { name: string }) => <div className="viewing" role="status"><Eye aria-hidden /><span>Viewing as <b>{name}</b>, view only</span><button type="button" className="btn s" onClick={async () => { await api("/view/stop", {}); stay(); location.assign("/view"); }}>Exit</button></div>;

@@ -35,6 +35,9 @@ test("sign in by email code, then PIN or fingerprint, for 30 days", async () => 
   assert.deepEqual((await go("/start")).body.device, { name: "Shabana", bio: false });
   assert.equal((await go("/signin/pin", { pin: "000001" })).status, 403);
   assert.equal((await go("/signin/pin", { pin: "482915" })).status, 200);
+  // A fresh load of the app ends the sign-in; the PIN opens it again, with no new email code.
+  assert.equal((await go("/boot")).status, 200); assert.equal((await go("/signin/lock", {})).body.locked, true); assert.equal((await go("/boot")).status, 401);
+  assert.equal((await go("/signin/pin", { pin: "482915" })).status, 200); assert.equal((await go("/boot")).status, 200);
 
   // fingerprint: enrol, sign out, unlock
   const k = generateKeyPairSync("ec", { namedCurve: "P-256" }), id = randomBytes(32).toString("base64url"), h = (b: Buffer | string) => createHash("sha256").update(b).digest();

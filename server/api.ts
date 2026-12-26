@@ -45,6 +45,8 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   app.post("/signin/pin", async (c) => { byEmail(); keep(c, await S.pinLogin(db, device(c), String((await body(c)).pin))); return c.json({ ok: true }); });
   app.post("/signin/bio/start", async (c) => { byEmail(); return c.json(await S.bioChallenge(db, device(c))); });
   app.post("/signin/bio", async (c) => { byEmail(); keep(c, await S.bioLogin(db, device(c), await body(c), site(c))); return c.json({ ok: true }); });
+  // A fresh load of the app ends the sign-in on a device that has a PIN, so the PIN is asked again. The device stays trusted for its 30 days.
+  app.post("/signin/lock", async (c) => { const t = getCookie(c, cookie); if (!t || !S.emailSignin(o.demo) || !(await S.deviceHint(db, device(c)))) return c.json({ locked: false }); await db.q("delete from signin where hash=$1", [P.sha(t)]); deleteCookie(c, cookie, { path: "/", secure: !!o.secure }); return c.json({ locked: true }); });
   app.post("/signin/forget", async (c) => { await S.forget(db, device(c)); deleteCookie(c, dcookie, { path: "/", secure: !!o.secure }); return c.json({ ok: true }); });
   app.post("/login", async (c) => { byPassword(); const b = await body(c); keep(c, await P.login(db, b.username, b.password, ip(c))); return c.json({ ok: true }); });
   app.post("/join", async (c) => { byPassword(); const b = await body(c); keep(c, await P.join(db, b.token, b.password, ip(c))); return c.json({ ok: true }); });

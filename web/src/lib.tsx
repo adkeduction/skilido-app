@@ -12,7 +12,13 @@ const pathOf = (key: any[]) => key.join("");
 /** The key is the path split so that live updates can find it: ["/r/", "deal", "?open=1"]. */
 export const useGet = <T = any>(...key: (string | null)[]) => useQuery<T>({ queryKey: key, queryFn: () => api<T>(pathOf(key)), enabled: !key.includes(null), placeholderData: keepPreviousData });
 export const warm = (...key: string[]) => void qc.prefetchQuery({ queryKey: key, queryFn: () => api(pathOf(key)) });
-export const useBoot = () => useQuery<Any>({ queryKey: ["boot"], queryFn: () => api("/boot"), staleTime: 5 * 60_000, retry: false }).data as Any;
+/** Moving within HQ by loading a page again: the next load is not someone coming back, so it does not ask for the PIN. */
+export const stay = () => sessionStorage.setItem("hq-stay", "1");
+let unlocked: Promise<unknown> | undefined;
+const lockOnLoad = () => (unlocked ??= sessionStorage.getItem("hq-stay") ? Promise.resolve(sessionStorage.removeItem("hq-stay")) : api("/signin/lock", {}).catch(() => {}));
+/** Every screen loads the sign-in state through this, so none can skip the PIN. */
+export const boot = () => lockOnLoad().then(() => api<Any>("/boot"));
+export const useBoot = () => useQuery<Any>({ queryKey: ["boot"], queryFn: boot, staleTime: 5 * 60_000, retry: false }).data as Any;
 /** Changes that only some screens show. Anything not listed refreshes every open screen, which is safe but costs more. */
 const ONLY: Record<string, string[]> = { announcement: ["/announcements", "/announcements/"], safety: ["/chat/safety"], paper: ["/docs", "/docs/", "/today", "/command", "/notes", "/onboarding", "/hr/home"], attendance: ["/attendance", "/attendance/mine", "/today", "/team", "/person/", "/command", "/payroll", "/hr/home", "/punch", "/punch/report", "/holidays"] };
 export const refresh = (topics?: string[]) => qc.invalidateQueries({ predicate: (q) => { const [a, b] = q.queryKey as string[]; if (a === "chat") return false; if (a === "boot") return !topics || topics.some((t) => ["person", "setting", "product", "vertical", "announcement"].includes(t)); if (topics?.length && topics.every((t) => ONLY[t])) return topics.some((t) => ONLY[t].includes(a)); return a === "/r/" && topics ? topics.includes(b) || (b === "item" && topics.includes("need")) || (b === "launch" && topics.some((t) => ["invoice", "session", "need"].includes(t))) : true; } });
