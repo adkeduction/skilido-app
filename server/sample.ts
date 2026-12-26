@@ -5,6 +5,7 @@ import { act, loadMe, type Ctx } from "./ctx.ts"; import type { Db, Row } from "
 export async function seedSample(db: Db, more: string[] = []) {
   const had = await db.one("select 1 from setting where key='won_rules'");
   if (!had) await db.q(`insert into setting(key,value) values('won_rules','{"agreement":false,"advance":false,"spotlight":false,"proposal":false}')`);
+  await db.q("insert into setting(key,value) values('delivery_on','true') on conflict(key) do nothing");
   await history(db, more); if (!had) await db.q("delete from setting where key='won_rules'");
 }
 async function history(db: Db, more: string[]) {

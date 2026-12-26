@@ -1,3 +1,4 @@
+import { deliveriesOf, healthFor } from "./delivery.ts";
 import { proposals } from "./srm.ts";
 // Work across every kind of record: Today, Team, search, approvals, the 360 view of a school, sales and campaign results.
 import { KINDS, AREA, doneStages } from "./kinds.ts";
@@ -34,10 +35,11 @@ export async function approvals(q: Q, me: Me) {
 export async function todayPage(q: Q, me: Me) {
   const d = today(), id = me.id, mine = await q.q(`select w.*, s.name school from (${workSql(me, "r.owner_id='" + id + "'")}) w left join school s on s.id=w.school_id where (w.due is null or w.due<=$1) and not (w.kind='deal' and exists(select 1 from task t where t.deal_id=w.id and t.owner_id=w.owner_id and t.stage<>'done')) order by w.due nulls last limit 120`, [addDays(d, 14)]);
   const steps = await q.q("select s.id step, l.id, 'launch' kind, s.title, s.due_on due, s.auto, c.name school, s.dept from launch_step s join launch l on l.id=s.launch_id join school c on c.id=l.school_id where s.owner_id=$1 and s.done_at is null and l.stage='running' and (s.auto is null) order by s.due_on limit 40", [id]);
+  const due = (await q.q("select d.id, d.title||', '||s.name title, d.planned_on due from delivery d join school s on s.id=d.school_id where d.owner_id=$1 and d.stage in ('planned','doing') and d.planned_on<=$2 order by d.planned_on limit 30", [id, addDays(today(), 14)])).map((x) => ({ ...x, kind: "delivery", verb: "Delivery", href: `/delivery?d=${x.id}` }));
   const joining = (await q.q("select t.id, 'onboard' kind, t.title||', '||p.name title, t.due_on due, 'Onboarding' verb, t.person_id from onboard_task t join person p on p.id=t.person_id where t.owner_id=$1 and t.done_at is null and p.status='active' order by t.due_on limit 60", [id])).map((t) => ({ ...t, href: `?p=${t.person_id}&ps=onboarding` }));
   const direct = me.ceo ? (await q.q("select head_id id from department where head_id is not null and head_id<>$1", [id])).map((r) => r.id) : [];
   const review = await q.q("select 'content' kind, id, title, due_on due, 'Review' verb from content where reviewer_id=$1 and stage='review' union all select 'candidate', id, name||', '||role, interview_on, 'Interview' from candidate where interviewer_id=$1 and stage='interview' and owner_id<>$1 union all select 'review', id, title, due_on, 'Write your view' from review where (person_id=$1 and stage='self_view') or (stage='head_view' and person_id=any($2::uuid[])) union all select 'review', id, title, due_on, 'Discuss and close' from review where stage='discussion' and person_id=any($2::uuid[]) and person_id<>$1 union all select 'paper', id, title, null::date, case stage when 'to_sign' then 'Sign' else 'Add again' end from paper where person_id=$1 and stage in ('to_sign','rejected','expired')", [id, me.ceo ? direct : me.reports]);
-  const items: Row[] = ([...mine.filter((w) => w.kind !== "launch"), ...steps.map((s) => ({ ...s, stage: "step" })), ...joining, ...review.filter((r) => !mine.some((m) => m.id === r.id))] as Row[]).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+  const items: Row[] = ([...mine.filter((w) => w.kind !== "launch"), ...steps.map((s) => ({ ...s, stage: "step" })), ...joining, ...due, ...review.filter((r) => !mine.some((m) => m.id === r.id))] as Row[]).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   const [ap, du, kp, at, hol] = await Promise.all([approvals(q, me), duties(q, id, me.heads), kpis(q, id), q.one("select status, in_at, out_at, late_min, source from attendance where person_id=$1 and on_date=$2", [id, d]), q.one("select name from holiday where on_date=$1", [d])]);
   return { date: d, approvals: ap, late: items.filter((i) => i.due && i.due < d), today: items.filter((i) => i.due === d), soon: items.filter((i) => i.due && i.due > d), undated: items.filter((i) => !i.due), duties: du, kpis: kp, attendance: at || null, source: (await setting(q, "attendance_source")) === "hq" ? "hq" : "salarybox", paid: await q.q("select id, title, amount, paid_ref from request where requester_id=$1 and type='expense' and stage='paid' and received_at is null and paid_on is not null", [id]), holiday: hol?.name || null };
 }
@@ -89,6 +91,9 @@ export async function school360(q: Q, me: Me, id: string) {
   if (money) out.profit = await q.one("select coalesce(sum(case when a.type='income' then l.credit-l.debit end),0)::bigint income, coalesce(sum(case when a.type='expense' then l.debit-l.credit end),0)::bigint cost from journal_line l join account a on a.code=l.account where l.school_id=$1", [id]);
   const ids = [id, ...["deal", "visit", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk"].flatMap((x) => out[x].map((y: Row) => y.id))]; out.history = await q.q("select a.id, a.at, a.action, a.kind, a.record_id, a.label, a.detail->>'to' \"to\", p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=any($1::uuid[]) order by a.id desc limit 60", [ids]);
   await relationship(q, me, id, out);
+  out.delivery = await deliveriesOf(q, me, id); out.health = (await healthFor(q, [id]))[id];
+  if (!status) for (const x of out.health.factors) if (x.key === "payments") x.value = null;
+  out.can_plan = (me.ceo || me.heads.includes("OPS")) && out.service.some((x: Row) => x.stage === "active");
   return out;
 }
 /** What the sales side adds to a school's page: its proposals, its signed papers and one timeline in date order. */

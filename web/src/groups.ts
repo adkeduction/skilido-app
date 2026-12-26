@@ -3,7 +3,7 @@ import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
   SALES: [["Overview", ["overview", "team", "results"]], ["My day", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
-  OPS: [["Overview", ["overview"]], ["Approvals", ["proposal"]], ["Onboarding", ["launch", "need", "service", "opsvisit"]], ["Issues", ["issue", "commitment", "risk", "feedback"]], ["Compliance", ["compliance"]], ["Work plan", ["plan"]]],
+  OPS: [["Overview", ["overview"]], ["Approvals", ["proposal"]], ["Delivery", ["delivery"]], ["Onboarding", ["launch", "need", "service", "opsvisit"]], ["Issues", ["issue", "commitment", "risk", "feedback"]], ["Compliance", ["compliance"]], ["Work plan", ["plan"]]],
   LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]], ["Work plan", ["plan"]]],
   LND: [["Overview", ["overview"]], ["Content", ["content", "need"]], ["Training", ["session", "feedback"]], ["Work plan", ["plan"]]],
   TECH: [["Overview", ["overview"]], ["Issues", ["issue", "incident", "system"]], ["Roadmap", ["feature", "sprint", "release"]], ["Products", ["product", "subscription"]], ["Work plan", ["plan"]]],

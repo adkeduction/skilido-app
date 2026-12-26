@@ -1,4 +1,5 @@
 // The HTTP layer. Thin on purpose: every rule lives in the modules it calls.
+import * as Dl from "./delivery.ts";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import * as S from "./signin.ts";
@@ -21,7 +22,7 @@ type Env = { Variables: { me: Me; real?: Me; portals?: string[]; portal?: string
 const TABS: Record<string, [string, string][]> = {   // what each workspace shows, in order; heads see all, staff see the ones marked with *
   SALES: [["overview", "Overview"], ["desk*", "My day"], ["team", "Teams"], ["deal*", "Pipeline"], ["proposal*", "Proposals"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"], ["plan*", "Work plan"]],
   MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"], ["plan*", "Work plan"]],
-  OPS: [["overview", "Overview"], ["proposal*", "Approvals"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"], ["compliance*", "Compliance"], ["plan*", "Work plan"]],
+  OPS: [["overview", "Overview"], ["proposal*", "Approvals"], ["delivery*", "Delivery"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"], ["compliance*", "Compliance"], ["plan*", "Work plan"]],
   LOGI: [["overview", "Overview"], ["item*", "Stock"], ["need*", "Deliveries"], ["moves*", "Stock history"], ["orders*", "Orders"], ["vendor*", "Suppliers"], ["asset*", "Assets"], ["plan*", "Work plan"]],
   LND: [["overview*", "Overview"], ["content*", "Content"], ["session*", "Training"], ["feedback*", "Feedback"], ["need*", "Material needs"], ["plan*", "Work plan"]],
   TECH: [["overview", "Overview"], ["issue*", "Issues"], ["feature*", "Roadmap"], ["sprint*", "Sprints"], ["release*", "Releases"], ["system*", "Systems"], ["incident*", "Incidents"], ["subscription", "Subscriptions"], ["product*", "Products"], ["plan*", "Work plan"]],
@@ -154,6 +155,13 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   post("/proposals/:id/submit", (x, _, c) => SR.submitProposal(x, p(c, "id"))); post("/proposals/:id/decide", (x, b, c) => SR.decideProposal(x, p(c, "id"), b)); post("/proposals/:id/send", (x, _, c) => SR.sendProposal(x, p(c, "id"))); post("/proposals/:id/withdraw", (x, _, c) => SR.withdrawProposal(x, p(c, "id")));
   app.get("/proposals/:id/pdf", async (c) => { const me = c.get("me"); sells(me); const r = await SR.proposal(db, me, p(c, "id")); if (!r.can.pdf) throw bad("The proposal can be downloaded once it is approved."); c.header("Content-Type", "application/pdf"); c.header("Content-Disposition", `${c.req.query("save") ? "attachment" : "inline"}; filename="${r.key}-${String(r.school.name).replace(/[^\w]+/g, "-")}.pdf"`); return c.body((await proposalPdf(r, (await setting(db, "company"))!)) as any); });
   get("/onboarding/:id/files", async (me, c) => { const l = await R.read(db, me, "launch", p(c, "id")); return filesOf(db, "step", (await db.q("select id from launch_step where launch_id=$1", [l.id])).map((s) => s.id)); });
+  get("/delivery", (me, c) => Dl.deliveries(db, me, c.req.query()));
+  get("/delivery/templates", (me) => Dl.templates(db, me));
+  post("/delivery/templates", (x, b) => Dl.saveTemplates(x, b));
+  post("/delivery/plan", (x, b) => Dl.planFor(x, b));
+  post("/delivery/:id", (x, b, c) => Dl.setDelivery(x, p(c, "id"), b));
+  get("/health/schools", (me) => Dl.healthList(db, me));
+  post("/health/rules", (x, b) => Dl.saveHealthRules(x, b));
   get("/sales/deal/:id/record", (me, c) => SR.dealRecord(db, me, p(c, "id"))); post("/sales/deal/:id/agreement", (x, b, c) => SR.addAgreement(x, p(c, "id"), b));
   app.get("/quote/:id/pdf", async (c) => { const me = c.get("me"), r = await R.read(db, me, "quote", p(c, "id")), d = await db.one("select d.*, p.name product, p.price from deal d left join product p on p.id=d.product_id where d.id=$1", [r.deal_id]), s = await db.one("select * from school where id=$1", [r.school_id]); c.header("Content-Type", "application/pdf"); c.header("Content-Disposition", `${c.req.query("save") ? "attachment" : "inline"}; filename="${r.key}.pdf"`); return c.body((await quotePdf(r, d || {}, s || {}, (await setting(db, "company"))!)) as any); }); get("/marketing", (me) => V.marketingView(db, me));
   // one money document for the side panel. It sits above the gate because a claim also opens for its asker and its approvers; txn() makes the same checks for the rest

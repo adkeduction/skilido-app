@@ -101,3 +101,23 @@ test("Onboarding steps wait their turn, ask why they are late, and take proof", 
   const launch = steps[0].launch_id, files = await W.ops.get(`/onboarding/${launch}/files`); assert.equal(files[data.id].length, 1);
   refused(await W.fellow2.try("GET", `/onboarding/${launch}/files`)); refused(await W.fellow1.try("POST", `/step/${data.id}`, { priority: "Normal" }));
 });
+test("A live school gets a delivery plan that needs proof and reasons, and its health is worked out from records", async () => {
+  const s = (await w.db.one("select school_id id from deal where id=$1", [deal]))!.id;
+  await w.db.q("update service set stage='active', starts_on='2026-09-01', ends_on='2027-08-31' where deal_id=$1", [deal]);
+  refused(await W.fellow1.try("POST", "/delivery/plan", { school_id: s }));
+  const made = (await W.ops.post("/delivery/plan", { school_id: s })).made; assert.ok(made > 10, String(made));
+  assert.equal((await W.ops.post("/delivery/plan", { school_id: s })).made, 0);
+  const rows = (await W.ops.get(`/school/${s}`)).delivery, cal = rows.find((r: any) => r.title === "Agree the academic year calendar"), report = rows.find((r: any) => r.title === "End-of-year impact report"), renew = rows.find((r: any) => r.title === "Start the renewal discussion");
+  assert.equal(renew.waits_for, report.title);
+  refused(await W.ops.try("POST", `/delivery/${cal.id}`, { stage: "done" }));
+  await W.ops.post(`/delivery/${cal.id}`, { stage: "done", files: [await pdf(w, W.ops)] });
+  refused(await W.ops.try("POST", `/delivery/${renew.id}`, { stage: "done" }));
+  refused(await W.ops.try("POST", `/delivery/${report.id}`, { stage: "skipped" })); refused(await W.fellow2.try("POST", `/delivery/${report.id}`, { note: "x" }));
+  await w.db.q("update delivery set planned_on='2026-07-01' where school_id=$1 and stage='planned' and kind='Review'", [s]);
+  await w.db.q("update school set stage='live', renewal_on='2026-10-01' where id=$1", [s]);
+  const h = (await W.ops.get(`/school/${s}`)).health, tone = (k: string) => h.factors.find((x: any) => x.key === k).tone;
+  assert.equal(tone("pending"), "red"); assert.equal(tone("feedback"), "grey"); assert.equal(tone("renewal"), "red"); assert.ok(["red", "yellow"].includes(h.tone), h.tone);
+  const list = await W.ops.get("/health/schools"); assert.ok(list.rows.some((r: any) => r.id === s));
+  const rules = list.rules; refused(await W.ops.try("POST", "/health/rules", { ...rules, green: 40, yellow: 60 })); await W.ops.post("/health/rules", { ...rules, alerts: [120, 45] });
+  await W.ops.post("/delivery/templates", { rows: (await W.ops.get("/delivery/templates")).rows, on: true }); refused(await W.fellow1.try("POST", "/delivery/templates", { rows: [] }));
+});

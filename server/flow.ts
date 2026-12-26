@@ -1,4 +1,5 @@
 // How departments connect. Finished work in one place starts the next piece of work somewhere else.
+import { onLive } from "./delivery.ts";
 import { AREA } from "./kinds.ts"; import { pickSql, seesHr  } from "./scope.ts";
 import { create, guard, move as moveRecord, onCreate, onStage } from "./records.ts";
 import { filesOf, attach } from "./files.ts"; import { fromFeed } from "./time.ts"; import { audit, ceoId, headOf, leadOf, nextKey, notify, setting, type Ctx } from "./ctx.ts";
@@ -63,7 +64,7 @@ async function finish(c: Ctx, s: Row) {
   await c.q("update launch_step set done_at=hq_now(), done_by=$2 where id=$1", [s.id, c.sys ? null : c.me.id]); const L = (await c.one("select * from launch where id=$1", [s.launch_id]))!; await audit(c, "finished step", "launch", L.id, `${L.title}: ${s.title}`); c.touched.add("launch"); c.touched.add("school");
   const left = await c.q("select * from launch_step where launch_id=$1 and done_at is null order by pos", [L.id]);
   if (left.length === 1 && left[0].last) await notify(c, left[0].owner_id, `Ready for go-live: ${L.title}`, { detail: "Every other step is done.", href: `?r=launch:${L.id}`, level: "act", key: `ready:${L.id}` });
-  if (!left.length) await asHq(c, async () => { await moveRecord(c, "launch", L.id, "live"); const on = today(); await c.q("update school set stage='live', renewal_on=$2, rev=rev+1 where id=$1", [L.school_id, addMonths(on, 12)]); await c.q("update service set stage='active', starts_on=$2, ends_on=$3, rev=rev+1 where deal_id=$1 and stage='to_activate'", [L.deal_id, on, addMonths(on, 12)]); const d = await c.one("select owner_id from deal where id=$1", [L.deal_id]); for (const p of new Set([d?.owner_id, await headOf(c, "SALES"), await ceoId(c)])) await notify(c, p, `${L.title} is live`, { href: `?r=school:${L.school_id}` }); });
+  if (!left.length) await asHq(c, async () => { await moveRecord(c, "launch", L.id, "live"); const on = today(); await c.q("update school set stage='live', renewal_on=$2, rev=rev+1 where id=$1", [L.school_id, addMonths(on, 12)]); await c.q("update service set stage='active', starts_on=$2, ends_on=$3, rev=rev+1 where deal_id=$1 and stage='to_activate'", [L.deal_id, on, addMonths(on, 12)]); await onLive(c, L); const d = await c.one("select owner_id from deal where id=$1", [L.deal_id]); for (const p of new Set([d?.owner_id, await headOf(c, "SALES"), await ceoId(c)])) await notify(c, p, `${L.title} is live`, { href: `?r=school:${L.school_id}` }); });
 }
 export async function setStep(c: Ctx, id: string, b: Row) {
   const s = await c.one("select s.*, l.stage lstage from launch_step s join launch l on l.id=s.launch_id where s.id=$1 for update of s", [isId(id) ? id : null]); if (!s) throw missing(); if (s.lstage !== "running") throw bad("This launch has finished.");
