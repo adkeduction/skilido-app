@@ -34,3 +34,10 @@ test("Marketing uploads leads once, and others cannot", async () => {
   assert.equal((await w.who.dileep.post("/leads/add", { rows: r.body.rows })).added, 1);
   assert.equal((await w.who.dileep.try("POST", "/leads/add", { rows: r.body.rows })).status, 400);
 });
+
+test("a budget line shows the entry that crossed it", async () => {
+  const w = await world(), acc = await w.id("select code as id from account where type='expense' order by code limit 1"), bank = await w.id("select code as id from account where type='asset' order by code limit 1"), j = async (on: string, v: number, memo: string) => w.db.tx(async (t) => { const id = (await t.one("insert into journal(on_date,memo,source) values($1,$2,'manual') returning id", [on, memo]))!.id as string; await t.q("insert into journal_line(journal_id,account,dept,debit,credit) values($1,$2,'LOGI',$3,0),($1,$4,'LOGI',0,$3)", [id, acc, v, bank]); return id; });
+  await w.db.q("insert into budget(month,account,dept,amount) values('2026-09-01',$1,'LOGI',1000)", [acc]); await j("2026-09-02", 700, "first"); const second = await j("2026-09-05", 600, "second"); await j("2026-09-09", 100, "third");
+  const r = await w.who.dileep.get(`/fin/budget/lines?month=2026-09-15&account=${acc}&dept=LOGI`); assert.equal(r.crossed, second); assert.equal(r.actual, 1400); assert.deepEqual(r.lines.map((l: any) => l.over), [0, 300, 400]);
+  assert.equal((await w.who.fellow1.try("GET", `/fin/budget/lines?month=2026-09-15&account=${acc}&dept=LOGI`)).status, 403);
+});

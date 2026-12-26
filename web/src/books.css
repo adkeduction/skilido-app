@@ -36,3 +36,9 @@
 /* an amount is never cut short: the figure sizes to the strip it sits in */
 .bk-strip{container-type:inline-size}.bk-strip>*{padding-inline:14px}.bk-strip b{font-size:clamp(16px,2.2cqi,20px);overflow:visible;text-overflow:clip}
 @media (max-width:900px){.bk-strip b{font-size:clamp(14px,4.5cqi,20px)}}
+
+/* budget drill-down */
+.bud-say { font-size: 15px; line-height: 1.55; }
+button.bud-line { width: 100%; text-align: left; background: none; border-inline: 0; border-bottom: 0; font: inherit; color: inherit; }
+.bud-line.crossed { background: color-mix(in srgb, #c0392b 9%, transparent); box-shadow: inset 3px 0 0 #c0392b; }
+.bud-num { display: grid; justify-items: end; gap: 2px; font-size: 13px; }
