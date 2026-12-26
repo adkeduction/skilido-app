@@ -10,7 +10,8 @@ import { addDays, bad, denied, inr, isDate, isId, missing, today } from "./util.
 export const MAX_DISCOUNT = 30;
 export type WonRules = { agreement: boolean; advance: boolean; spotlight: boolean; proposal: boolean };
 export const wonRules = async (q: Q): Promise<WonRules> => ({ agreement: true, advance: true, spotlight: true, proposal: true, ...((await setting<Partial<WonRules> | undefined>(q, "won_rules")) || {}) });
-export const advanceOf = (d: Row) => Math.round((Number(d.value || 0) * Number(d.advance_pct ?? 40)) / 100);
+/** The advance in the approved proposal, to the paisa; without one, the deal's percentage. */
+export const advanceOf = async (q: Q, d: Row) => { const p = await q.one("select advance from proposal where deal_id=$1 and stage in ('approved','sent','accepted')", [d.id]); return p ? Number(p.advance) : Math.round((Number(d.value || 0) * Number(d.advance_pct ?? 40)) / 100); };
 const liveProposal = (q: Q, deal: string) => q.one("select * from proposal where deal_id=$1 and stage<>'withdrawn'", [deal]);
 
 fileReaders.agreement = async (q, me, f) => !!(await q.one(`select 1 from deal r where r.id=$1 and ${scopeSql(me, KINDS.deal)}`, [f.ref_id])) || me.heads.includes("FIN") || me.heads.includes("OPS");
@@ -24,7 +25,7 @@ export async function stageGate(c: Ctx, r: Row) {
   if (!["signed", "won"].includes(r.stage)) return;
   if (rules.agreement && !(await c.one("select 1 from file where kind='agreement' and ref_id=$1", [r.id]))) throw bad("Attach the signed agreement first.", "agreement");
   if (r.stage !== "won") return;
-  if (rules.advance && advanceOf(r) > 0 && !(await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage='paid'", [r.id]))) throw bad(`Finance hasn't recorded the advance of ${inr(advanceOf(r))} yet.`);
+  const adv = await advanceOf(c, r); if (rules.advance && adv > 0 && !(await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage='paid'", [r.id]))) throw bad(`Finance hasn't recorded the advance of ${inr(adv)} yet.`);
   if (rules.spotlight && r.spotlight !== "Registered") throw bad("Register the school for Spotlight first, or ask management to change this rule.", "spotlight");
 }
 
@@ -119,7 +120,7 @@ export async function saveProposal(c: Ctx, b: Row) {
   }
   for (const l of lines) await c.q("insert into proposal_line(proposal_id,pos,product_id,class_from,class_to,students,unit_price,asked_pct,why,gross,discount,net) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)", [p.id, l.pos, l.product_id, l.class_from, l.class_to, l.students, l.unit_price, l.asked_pct, l.why, l.gross, l.discount, l.net]);
   await total(c, p.id); await c.q("update proposal set advance=$2 where id=$1", [p.id, advance]);
-  if (["lead", "qualified", "demo_scheduled", "demo", "proposal", "negotiation", "signed"].includes(d.stage)) await c.q("update deal set stage='proposal_draft', rev=rev+1 where id=$1", [d.id]);
+  if (["lead", "qualified", "demo_scheduled", "demo", "proposal", "negotiation", "signed", "on_hold"].includes(d.stage)) await c.q("update deal set stage='proposal_draft', rev=rev+1 where id=$1", [d.id]);
   await carry(c, p.id); await log(c, p.id, "saved the proposal");
   return full(c, (await c.one("select * from proposal where id=$1", [p.id]))!);
 }
@@ -186,4 +187,10 @@ export async function proposal(q: Q, me: Me, id: string) {
   out.can = { edit: mine(me, p) && !["accepted", "withdrawn"].includes(p.stage), submit: mine(me, p) && ["draft", "info"].includes(p.stage), decide: approves(me) && p.stage === "pending" && (me.ceo || p.owner_id !== me.id), send: mine(me, p) && p.stage === "approved", pdf: ["approved", "sent", "accepted"].includes(p.stage) };
   return out;
 }
-export const agreementsOf = (q: Q, deals: string[]) => filesOf(q, "agreement", deals);
+/** What the deal's panel shows about the sale: every stage it has been through, its proposal and the signed paper. */
+export async function dealRecord(q: Q, me: Me, id: string) {
+  const d = await read(q, me, "deal", id);
+  return { history: await q.q("select l.id, l.at, l.from_stage, l.to_stage, l.note, n.name by_name from deal_stage_log l left join person n on n.id=l.by_id where deal_id=$1 order by l.at desc, l.id desc", [d.id]),
+    proposal: await q.one("select id, key, stage, version, total from proposal where deal_id=$1 and stage<>'withdrawn'", [d.id]).then((p) => p && { ...p, total: Number(p.total) }),
+    agreements: await filesOf(q, "agreement", [d.id]), rules: await wonRules(q), can: { agreement: canEdit(me, KINDS.deal, d) || me.heads.includes("OPS"), propose: canEdit(me, KINDS.deal, d) && !["won", "lost"].includes(d.stage) } };
+}

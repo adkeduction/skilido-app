@@ -3,7 +3,7 @@ import { VisitProof } from "./visit.tsx";
 import { ContentFiles } from "./content.tsx";
 import { PanelDoc, PanelDocs, useOpenDoc, type Doc } from "./preview.tsx";
 import { Suspense, lazy, useEffect, useRef, useState } from "react"; import { AnimatePresence, animate, motion, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from "motion/react"; import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, MoreHorizontal, X } from "lucide-react";
-import { api, big, day, gap, inr, iso, neighbours, patchRecord, sawSchool, trail, s, toast, useBoot, useDo, useGet, when, type Any, ApiError } from "./lib.tsx"; import { Chart, Check1, Kpis, Mark, months } from "./viz.tsx"; import { ConfirmNeed, LogForm, Share } from "./acts.tsx"; import { PostDates } from "./marketing.tsx"; import { Ava, Due, Empty, FormModal, Input, Load, Menu, Pill, Show, Stage, Tick, useGo, useParam, Seg } from "./ui.tsx";
+import { DealSale } from "./srm.tsx"; import { api, big, day, gap, inr, iso, neighbours, patchRecord, sawSchool, trail, s, toast, useBoot, useDo, useGet, when, type Any, ApiError } from "./lib.tsx"; import { Chart, Check1, Kpis, Mark, months } from "./viz.tsx"; import { ConfirmNeed, LogForm, Share } from "./acts.tsx"; import { PostDates } from "./marketing.tsx"; import { Ava, Due, Empty, FormModal, Input, Load, Menu, Pill, Show, Stage, Tick, useGo, useParam, Seg } from "./ui.tsx";
 import { LostForm } from "./sales.tsx";
 /** Reviews, training, plans and concerns open in their own panel, for everyone who may see them. */
 const GrowthPanel = lazy(() => import("./growth.tsx").then((m) => ({ default: m.GrowthPanel }))), GROWTH = ["review", "course", "plan", "concern"];
@@ -36,7 +36,7 @@ function Body({ k, d, close }: { k: Any; d: Any; close: () => void }) {
     <div className="body"><Title k={k} r={r} save={d.can.edit ? save : undefined} />
       {k.id === "school" && <div style={{ margin: "14px 0" }}><Seg label="Show" v={tab} set={setTab} o={[["all", "Overview"], ["money", "Money"], ["run", "Delivery"], ["help", "Support"], ["info", "Details"]]} /></div>}
       {k.id === "school" && tab !== "info" ? <School id={r.id} tab={tab} /> : <>{k.id !== "school" && <Track k={k} stage={r.stage} />}<Fields k={k} d={d} save={save} />
-      {k.id === "content" && <ContentFiles d={d} />}{k.id === "visit" && <VisitProof d={d} />}
+      {k.id === "deal" && <DealSale deal={r} />}{k.id === "content" && <ContentFiles d={d} />}{k.id === "visit" && <VisitProof d={d} />}
       {k.id === "post" && <PostDates r={r} edit={d.can.edit} />}
       {k.id === "lead" && r.deal_id && b.kinds.deal && d.names[r.deal_id] && <button className="btn s" style={{ margin: "0 0 18px 8px" }} onClick={() => go("?r=deal:" + r.deal_id)}>Open the deal<ArrowRight /></button>}{d.steps && <Steps steps={d.steps} />}{k.id === "product" && <Recipe id={r.id} edit={b.me.ceo || b.me.depts.includes("LOGI") || b.me.heads.includes("TECH")} />}{d.moves && <section className="sect"><header><h2>Movements</h2></header><div className="log">{d.moves.map((m: Any) => <div key={m.id} className="row"><span className={"b num " + (m.qty < 0 ? "" : "ok")} style={{ width: 54 }}>{m.qty > 0 ? "+" : "−"}{Math.abs(m.qty)}</span><span className="grow">{{ opening: "Opening stock", received: "Received", sent: "Sent", returned: "Returned", damaged: "Damaged", count: "Stock count" }[m.reason as string]}{m.school && ` · ${m.school}`}</span><span>{day(m.at)}</span></div>)}{!d.moves.length && "No stock has moved yet."}</div></section>}
       <Talk k={k} d={d} /></>}</div>

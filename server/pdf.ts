@@ -29,3 +29,15 @@ export function quotePdf(q: Row, deal: Row, school: Row, co: Company): Promise<B
   for (const [k, v] of [["What we understood you need", deal.requirements], ["Terms", deal.terms]]) if (v) { t(k, L, y, { c: soft }); y = t(v, L, y + 14, { w: W }) + 14; } t("GST is added at the rate that applies on the invoice date.", L, y, { c: soft, w: W });
   return finish(d);
 }
+
+/** The proposal a school receives. Only an approved one is ever printed, with the figures that were approved. */
+export function proposalPdf(q: Row, co: Company): Promise<Buffer> {
+  const d = page(co, { title: "Proposal" }), t = text(d), s = q.school, classes = (l: Row) => (l.class_from === l.class_to ? `Class ${l.class_from || "UKG"}` : `Classes ${l.class_from || "UKG"} to ${l.class_to}`); d.info.Title = clean(`Proposal ${q.key}`);
+  d.y = opening(d, co, [["Number", q.key], ["Version", String(q.version)], ["Academic year", q.academic_year], ["Valid until", day(q.valid_till) || "-"], ["Currency", "INR"]]); d.cards([{ label: "Prepared for", name: s.name, lines: [s.contact_name && `Attention: ${s.contact_name}${s.contact_role ? `, ${s.contact_role}` : ""}`, s.city] }]);
+  d.grid([{ h: "Programme", w: 165 }, { h: "Students", w: 55, a: "right" }, { h: "Rate", w: 60, a: "right" }, { h: "Standard", w: 75, a: "right" }, { h: "Discount", w: 60, a: "right" }, { h: "Price", w: 84, a: "right" }], q.lines.map((l: Row) => [`${l.product}, ${classes(l)}`, Number(l.students).toLocaleString("en-IN"), money(l.unit_price), money(l.gross), `${Number(l.ok_pct || 0)}%`, money(l.net)]));
+  d.hero("Total before GST", `INR ${money(q.total)}`, words(q.total)); let y = d.y;
+  if (y > 620) { d.addPage(); y = Y0; }
+  for (const [k, v] of [["Discount", q.discount ? `INR ${money(q.discount)} off the standard price of INR ${money(q.gross)}` : ""], ["Advance on signing", q.advance ? `INR ${money(q.advance)}` : ""], ["What we understood you need", q.deal.requirements], ["Payment terms", q.terms]]) if (v) { t(k, L, y, { c: soft }); y = t(v, L, y + 14, { w: W }) + 14; }
+  t("GST is added at the rate that applies on the invoice date.", L, y, { c: soft, w: W });
+  return finish(d);
+}
