@@ -91,3 +91,13 @@ test("One school page holds the proposal, the agreement and the whole timeline, 
   const at = d.timeline.map((x: any) => +new Date(x.at)); assert.deepEqual(at, [...at].sort((a, b) => b - a));
   refused(await W.fellow2.try("GET", `/school/${school}`));
 });
+test("Onboarding steps wait their turn, ask why they are late, and take proof", async () => {
+  const steps = await w.db.q("select s.* from launch_step s join launch l on l.id=s.launch_id where l.deal_id=$1 order by pos", [deal]), at = (title: string) => steps.find((s) => s.title === title)!;
+  const sched = at("Agree the implementation schedule"), cal = at("Confirm the academic calendar"), tick = (id: string, o: any = {}) => W.ops.try("POST", `/step/${id}`, { done: true, ...o });
+  refused(await tick(sched.id)); assert.equal((await tick(cal.id)).status, 200); assert.equal((await tick(sched.id)).status, 200);
+  const coord = at("Appoint the school coordinator"); await w.db.q("update launch_step set due_on='2026-09-01' where id=$1", [coord.id]);
+  refused(await tick(coord.id)); assert.equal((await tick(coord.id, { delay_reason: "The school had not named one" })).status, 200);
+  const data = at("Collect student and class data"); await W.ops.post(`/step/${data.id}`, { files: [await pdf(w, W.ops)], priority: "Urgent" });
+  const launch = steps[0].launch_id, files = await W.ops.get(`/onboarding/${launch}/files`); assert.equal(files[data.id].length, 1);
+  refused(await W.fellow2.try("GET", `/onboarding/${launch}/files`)); refused(await W.fellow1.try("POST", `/step/${data.id}`, { priority: "Normal" }));
+});
