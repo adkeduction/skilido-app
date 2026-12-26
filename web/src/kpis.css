@@ -1,0 +1,13 @@
+.kp-back{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-size:13px;margin-bottom:10px;min-height:32px}.kp-back svg{width:15px;height:15px}
+.kp-drop{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:20px 22px;border:1.5px dashed var(--line2);border-radius:18px;background:var(--surface);margin-bottom:18px;transition:border-color .15s,background .15s}.kp-drop.over{border-color:var(--accent);background:var(--accent-soft)}.kp-drop .grow{flex:1 1 300px;min-width:0}
+.kp-left{margin-bottom:18px}
+.kp-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr));align-items:start;padding-bottom:84px}.kp-grid .list{margin:0}
+.kp-card header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 16px 10px}.kp-card h3{font-size:15px;color:var(--ink)}
+.kp-line{display:grid;grid-template-columns:minmax(0,1fr) 110px 126px 30px;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--line)}.kp-line.new{background:var(--accent-soft)}
+.kp-what{display:grid;gap:1px;min-width:0}.kp-name{font-weight:560}
+.kp-num{display:flex;align-items:center;gap:4px}.kp-num i{font-style:normal;color:var(--ink3);font-size:13px}.kp-num input{text-align:right;min-width:0}
+.kp-add{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 16px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-weight:560;color:var(--accent);cursor:pointer}.kp-add svg{width:16px;height:16px}.kp-add:disabled{color:var(--ink3);cursor:default}
+.kp-bar{position:sticky;bottom:14px;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;border-radius:26px;background:var(--surface);box-shadow:0 8px 30px rgba(19,27,51,.16),0 0 0 1px var(--line);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s;margin-top:-68px}.kp-bar.on{opacity:1;pointer-events:auto;transform:none}.kp-bar .grow{min-width:0}
+@media (max-width:720px){.kp-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 30px}.kp-what{grid-column:1/-1}.kp-bar{bottom:84px}}
+@media (prefers-reduced-motion:reduce){.kp-bar,.kp-drop{transition:none}}
+.kp-add.kp-team{color:var(--ink2);font-weight:500}

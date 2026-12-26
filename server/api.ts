@@ -10,7 +10,7 @@ import type { Db, Row } from "./db.ts";
 import { Fail, addDays, bad, denied, fyStart, isDate, isId, missing, monthStart, today, whole } from "./util.ts";
 import { KINDS } from "./kinds.ts";
 import { opsRoutes } from "./operations2.ts";
-import { addLeads, readLeads } from "./leadfile.ts"; import { lettersRoutes } from "./letters.ts"; import { booksRoutes } from "./books.ts"; import { hiringPublic, hiringRoutes } from "./hiring.ts"; import { onboardRoutes } from "./onboard.ts"; import { growthRoutes } from "./growth.ts"; import { planRoutes, propose } from "./plan.ts"; import { reportRoutes } from "./reports.ts"; import { hrHomeRoutes } from "./hrhome.ts";
+import { kpiBoard, readKpis, saveKpis } from "./kpibulk.ts"; import { addLeads, readLeads } from "./leadfile.ts"; import { lettersRoutes } from "./letters.ts"; import { booksRoutes } from "./books.ts"; import { hiringPublic, hiringRoutes } from "./hiring.ts"; import { onboardRoutes } from "./onboard.ts"; import { growthRoutes } from "./growth.ts"; import { planRoutes, propose } from "./plan.ts"; import { reportRoutes } from "./reports.ts"; import { hrHomeRoutes } from "./hrhome.ts";
 import { canCreate, hide, mayHear, pickSql, scopeSql, inDept, kindsFor, seesHr, seesMoney } from "./scope.ts";
 import * as Pd from "./paydetails.ts"; import * as R from "./records.ts"; import * as F from "./finance.ts"; import * as W from "./flow.ts"; import * as P from "./people.ts"; import * as V from "./work.ts"; import * as E from "./entries.ts"; import * as K from "./desk.ts";
 import * as S2 from "./sales2.ts"; import * as TX from "./tax.ts"; import * as M from "./payables.ts";
@@ -88,6 +88,9 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
 
   app.post("/leads/read", async (c) => c.json(await readLeads(db, c.get("me"), Buffer.from(await c.req.arrayBuffer()), c.req.query("platform") || "")));
   post("/leads/add", (x, b) => addLeads(x, b));
+  get("/kpis/board", (me) => kpiBoard(db, me));
+  app.post("/kpis/read", async (c) => c.json(await readKpis(db, c.get("me"), Buffer.from(await c.req.arrayBuffer()))));
+  post("/kpis/save", (x, b) => saveKpis(x, b));
   get("/boot", async (me, c) => {
     const work = (await db.q("select code, name, head_id from department where code<>'LEAD' order by pos")).filter((d) => inDept(me, d.code)).map((d) => ({ code: d.code, name: d.name, head: me.ceo || me.heads.includes(d.code), tabs: TABS[d.code].filter(([t]) => me.ceo || me.heads.includes(d.code) || t.endsWith("*")).filter(([t]) => !(d.code === "FIN" && t === "payroll" && seesHr(me))).map(([id, label]) => ({ id: id.replace("*", ""), label })) })).filter((d) => d.tabs.length);
     const got: any[] = await Promise.all([db.one(`select 1 from school r where ${scopeSql(me, KINDS.school)} limit 1`), db.q("select code, name from department order by pos"), db.q("select id, name from person where status='active' and ($1 or id=any($2::uuid[])) order by name", [me.ceo, [me.id, ...me.reports]]), db.q("select id, name from person where status='active' order by name"), db.q("select code, name, type, behaves from account order by code"), setting(db, "limit"), db.one("select count(*)::int n from notification where person_id=$1 and read_at is null", [me.id]), C.unread(db, me.id), db.one("select a.id, a.title, a.level, a.needs_ack from announcement_to t join announcement a on a.id=t.announcement_id where t.person_id=$1 and a.stage='published' and ((a.needs_ack and t.ack_at is null) or (a.level='urgent' and t.read_at is null)) order by a.level='urgent' desc, a.published_at desc limit 1", [me.id]), vapid(db), db.one("select p.name from department d join person p on p.id=d.head_id where d.code='LEAD'")]);

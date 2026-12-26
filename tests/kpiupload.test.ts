@@ -41,3 +41,18 @@ test("a budget line shows the entry that crossed it", async () => {
   const r = await w.who.dileep.get(`/fin/budget/lines?month=2026-09-15&account=${acc}&dept=LOGI`); assert.equal(r.crossed, second); assert.equal(r.actual, 1400); assert.deepEqual(r.lines.map((l: any) => l.over), [0, 300, 400]);
   assert.equal((await w.who.fellow1.try("GET", `/fin/budget/lines?month=2026-09-15&account=${acc}&dept=LOGI`)).status, 403);
 });
+
+test("the CEO sets every head's targets from one sheet", async () => {
+  const w = await world(), file = Buffer.from("Department,Responsible,KPI,Target,Measured each\nSales,,Sales won,5 lakh,Month\nOperations,Omar Ops,Schools taken live,4,\n,,Vendor meetings,6,\nMarketing,,Posts published,,\nNowhere,,Posts published,3,\n");
+  assert.equal((await upload(w, "ops", "/kpis/read", file)).status, 403); assert.equal((await w.who.ops.try("GET", "/kpis/board")).status, 403);
+  const r = await upload(w, "dileep", "/kpis/read", file); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.skipped, 1);
+  const good = r.body.rows.filter((x: any) => !x.problem); assert.equal(good.length, 3); assert.equal(r.body.rows.length, 4); assert.equal(good[0].target, 5_00_000_00); assert.equal(good[2].dept, "OPS"); assert.equal(good[2].metric, null);
+  assert.deepEqual(await w.who.dileep.post("/kpis/save", { rows: good }), { set: 2, tasks: 1, same: 0 });
+  assert.deepEqual(await w.who.dileep.post("/kpis/save", { rows: good }), { set: 0, tasks: 0, same: 3 });
+  assert.equal((await w.db.q("select 1 from plan_kpi_proposal")).length, 0);
+  const board = await w.who.dileep.get("/kpis/board"); assert.equal(board.depts.find((d: any) => d.code === "OPS").current.find((k: any) => k.metric === "launched").target, 4);
+  assert.deepEqual(await w.who.dileep.post("/kpis/save", { rows: [{ ...good[2], target: 8 }] }), { set: 0, tasks: 1, same: 0 });
+  assert.equal(Number((await w.db.q("select target from plan_entry where title='Vendor meetings'"))[0].target), 8);
+  const twice = await w.who.dileep.try("POST", "/kpis/save", { rows: [{ ...good[1], target: 9 }, { ...good[1], target: 10 }] }); assert.equal(twice.status, 400);
+  assert.equal((await w.db.q("select 1 from kpi where metric='launched' and target=9")).length, 0, "nothing is saved when one row is wrong");
+});
