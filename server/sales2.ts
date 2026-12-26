@@ -7,8 +7,11 @@ import { inDept } from "./scope.ts";
 import { addMonths, bad, denied, fyStart, isId, missing, monthEnd, monthStart, today } from "./util.ts";
 
 /** The open stages in order, and the chance each started with before the Head of Sales changed anything. */
-export const OPEN = ["lead", "qualified", "demo", "proposal", "negotiation"] as const;
+export const OPEN = ["lead", "qualified", "demo_scheduled", "demo", "proposal_draft", "proposal", "negotiation", "signed", "on_hold"] as const;
+/** The five the Head of Sales sets. The stages between them are worked out, so the order always holds. */
+const SET = ["lead", "qualified", "demo", "proposal", "negotiation"] as const;
 export const DEFAULT_WEIGHTS: Record<string, number> = { lead: 10, qualified: 25, demo: 40, proposal: 60, negotiation: 80 };
+const between = (w: Record<string, number>) => ({ ...w, demo_scheduled: Math.round((w.qualified + w.demo) / 2), proposal_draft: Math.round((w.demo + w.proposal) / 2), signed: Math.round((w.negotiation + 100) / 2), on_hold: w.lead });
 /** Why a deal was lost. Older free-text reasons count as "Other". */
 export const LOST = ["Price", "No budget", "Chose another provider", "Went quiet", "Not the right time", "Other"];
 const IST = (c: string) => `(${c} at time zone 'Asia/Kolkata')::date`;
@@ -17,20 +20,20 @@ const runsSales = (me: Me) => me.ceo || me.heads.includes("SALES");
 /** The weights in use now: whole percentages, one per open stage. */
 export async function weights(q: Q): Promise<Record<string, number>> {
   const v = (await setting<Row | undefined>(q, "stage_weights")) || {}, out: Record<string, number> = {};
-  for (const s of OPEN) { const n = Number(v[s]); out[s] = Number.isInteger(n) && n >= 0 && n <= 100 ? n : DEFAULT_WEIGHTS[s]; }
-  return out;
+  for (const s of SET) { const n = Number(v[s]); out[s] = Number.isInteger(n) && n >= 0 && n <= 100 ? n : DEFAULT_WEIGHTS[s]; }
+  return between(out);
 }
 /** The Head of Sales or the CEO changes the weights. Each is 0 to 100 and rises from one stage to the next. */
 export async function saveWeights(c: Ctx, b: Row) {
   if (!runsSales(c.me)) throw denied("The Head of Sales sets the stage weights."); const was = await weights(c), next: Record<string, number> = {}; let last = -1;
-  for (const s of OPEN) { const raw = b?.[s], n = Number(raw); if (raw == null || raw === "" || !Number.isInteger(n) || n < 0 || n > 100) throw bad("Enter a whole number from 0 to 100.", s); if (n <= last) throw bad("Each stage needs a higher chance than the one before.", s); next[s] = last = n; }
-  if (OPEN.every((s) => next[s] === was[s])) return { weights: was };
+  for (const s of SET) { const raw = b?.[s], n = Number(raw); if (raw == null || raw === "" || !Number.isInteger(n) || n < 0 || n > 100) throw bad("Enter a whole number from 0 to 100.", s); if (n <= last) throw bad("Each stage needs a higher chance than the one before.", s); next[s] = last = n; }
+  if (SET.every((s) => next[s] === was[s])) return { weights: was };
   await c.q("insert into setting(key,value) values('stage_weights',$1) on conflict(key) do update set value=excluded.value", [JSON.stringify(next)]);
   await audit(c, "changed stage weights", "setting", null, "stage_weights", { from: was, to: next }); c.touched.add("setting"); c.touched.add("deal");
-  return { weights: next };
+  return { weights: between(next) };
 }
 /** What the Sales pages need to draw their settings: the weights, the starting weights, the lost reasons and who may change them. */
-export async function salesSetup(q: Q, me: Me) { return { weights: await weights(q), defaults: DEFAULT_WEIGHTS, lost: LOST, can: runsSales(me) }; }
+export async function salesSetup(q: Q, me: Me) { const w = await weights(q); return { weights: Object.fromEntries(SET.map((k) => [k, w[k]])), defaults: DEFAULT_WEIGHTS, lost: LOST, can: runsSales(me) }; }
 
 /* ───────── targets */
 const isMonth = (m: any) => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);

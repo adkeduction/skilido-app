@@ -9,7 +9,7 @@ type Listener = (topics: string[], people: string[], sends: Send[]) => void;
 const listeners = new Set<Listener>();
 export const listen = (f: Listener) => { listeners.add(f); return () => void listeners.delete(f); };
 export async function act<T>(db: Db, me: Me, f: (c: Ctx) => Promise<T>, o: { sys?: boolean; sample?: boolean } = {}): Promise<T> {
-  let c!: Ctx; const r = await db.tx(async (t) => { c = { ...t, me, sys: !!o.sys, touched: new Set(), people: new Set(), sends: [], sample: !!o.sample }; if (clockSet()) await c.q("select set_config('hq.now',$1,true)", [now().toISOString()]); return f(c); })
+  let c!: Ctx; const r = await db.tx(async (t) => { c = { ...t, me, sys: !!o.sys, touched: new Set(), people: new Set(), sends: [], sample: !!o.sample }; await c.q("select set_config('hq.actor',$1,true)", [o.sys ? "" : me.id]); if (clockSet()) await c.q("select set_config('hq.now',$1,true)", [now().toISOString()]); return f(c); })
     .catch((e: any) => { if (e?.code === "23505") throw new Fail(409, "That already exists."); if (e?.code === "23514") throw new Fail(400, "One of the values isn't allowed."); if (e?.code === "23503") throw new Fail(400, "A linked record no longer exists."); throw e; });
   if (c.touched.size || c.people.size || c.sends.length) for (const l of listeners) l([...c.touched], [...c.people], c.sends);
   return r;

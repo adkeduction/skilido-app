@@ -94,7 +94,7 @@ export async function create(c: Ctx, kind: string, b: Row): Promise<Row> {
   await audit(c, "added", kind, r.id, r[k.title]); c.touched.add(kind); if (owner !== c.me.id) await notify(c, owner, `${k.one} for you: ${r[k.title]}`, { detail: c.sys ? "Raised by HQ" : `From ${c.me.name}`, href: `?r=${kind}:${r.id}`, level: "act" });
   await onCreate[kind]?.(c, r, null); return r;
 }
-const CHECKED = new Set(["need", "content", "candidate", "review", "lead"]);   // always start at the first stage, because later ones are checks
+const CHECKED = new Set(["need", "content", "candidate", "review", "lead", "quote"]);   // always start at the first stage, because later ones are checks
 const has = (a: string[] | undefined, b: string[]) => !!a?.some((x) => b.includes(x));
 /** What someone working a shared queue may fill in while moving a record on. Everything else stays with its owner and head. */
 const ONWARD: Record<string, string[]> = { need: ["carrier", "tracking", "ship_cost", "received_by", "good_qty"], lead: ["city", "contact_name", "phone", "email", "reason", "next_on"] };

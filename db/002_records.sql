@@ -16,6 +16,7 @@ create table school (
   state text,
   board text check (board in ('State', 'CBSE', 'ICSE', 'IB / Cambridge')),
   students integer check (students >= 0),
+  fee_range text check (fee_range in ('Not yet known', 'Below ₹40,000', '₹40,000–₹60,000', '₹60,000–₹80,000', '₹80,000 and above')),
   vertical_id uuid,
   contact_name text,
   contact_role text,
@@ -45,7 +46,8 @@ create table task (
   detail text,
   due_on date,
   priority text check (priority in ('Normal', 'High', 'Urgent')),
-  school_id uuid
+  school_id uuid,
+  deal_id uuid
 );
 create index on task(owner_id);
 create index on task(stage, due_on);
@@ -54,7 +56,7 @@ create index on task(created_at desc);
 create table deal (
   id uuid primary key default gen_random_uuid(),
   key text not null unique,
-  stage text not null default 'lead' check (stage in ('lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost')),
+  stage text not null default 'lead' check (stage in ('lead', 'qualified', 'demo_scheduled', 'demo', 'proposal_draft', 'proposal', 'negotiation', 'signed', 'on_hold', 'won', 'lost')),
   owner_id uuid references person(id),
   created_by uuid references person(id),
   created_at timestamptz not null default hq_now(),
@@ -76,6 +78,9 @@ create table deal (
   requirements text,
   terms text,
   lost_reason text,
+  hold_reason text,
+  next_time text,
+  spotlight text check (spotlight in ('Not discussed', 'Interested', 'Registered')),
   notes text
 );
 create index on deal(owner_id);
@@ -94,7 +99,7 @@ create table visit (
   rev integer not null default 1,
   sample boolean not null default false,
   purpose text not null,
-  type text check (type in ('Visit', 'Meeting', 'Demo', 'Call', 'Message')),
+  type text check (type in ('Visit', 'Meeting', 'Demo', 'Call', 'Message', 'WhatsApp', 'Referral')),
   school_id uuid not null,
   deal_id uuid,
   on_date date not null,
@@ -103,6 +108,9 @@ create table visit (
   outcome text,
   wants text,
   follow_up_on date,
+  follow_up_time text,
+  concerns text,
+  next_step text,
   cost bigint check (cost >= 0)
 );
 create index on visit(owner_id);
@@ -971,6 +979,8 @@ alter table school add foreign key (vertical_id) references vertical(id);
 alter table school add foreign key (cs_id) references person(id);
 alter table task add foreign key (school_id) references school(id);
 create index on task(school_id);
+alter table task add foreign key (deal_id) references deal(id);
+create index on task(deal_id);
 alter table deal add foreign key (school_id) references school(id);
 create index on deal(school_id);
 alter table deal add foreign key (product_id) references product(id);
