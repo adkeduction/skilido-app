@@ -16,6 +16,9 @@ export const PLATFORMS = ["Instagram", "Facebook", "Google", "LinkedIn", "YouTub
 export const DEPTS = ["LEAD", "SALES", "MKT", "OPS", "LOGI", "LND", "TECH", "FIN", "HR"] as const;
 export const AREA: Record<string, string> = { Service: "OPS", Training: "LND", Material: "LOGI", Technology: "TECH", Billing: "FIN" };   // which department works an issue
 
+/** Whether a finished visit counts: it has proof, or it was logged before proof was asked for. `a` is the visit table or its alias. */
+export const COUNTED = (a: string) => `(not ${a}.needs_proof or exists(select 1 from file pf where pf.kind='visit' and pf.ref_id=${a}.id))`;
+
 const K: Omit<Kind, "id">[] & any = {
   school: { dept: "OPS", table: "school", pre: "SCH", one: "School", label: "Schools", title: "name", readers: ["SALES", "FIN", "LOGI", "LND", "TECH", "MKT"], editors: ["SALES"], creators: ["MKT"], list: ["name", "city", "students", "renewal_on"],
     f: { name: T("School name", R), city: T("City", R), state: T("State", { def: "Telangana" }), board: S("Board", ["State", "CBSE", "ICSE", "IB / Cambridge"]), students: N("Students"), vertical_id: F("Business vertical", "vertical"), contact_name: T("Main contact"), contact_role: T("Their role"), phone: T("Phone"), email: T("Email"), gstin: T("GSTIN"), address: L("Address"), cs_id: P("Operations owner"), renewal_on: D("Renewal date") },

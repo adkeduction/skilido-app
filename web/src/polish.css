@@ -1,0 +1,31 @@
+/* Routine: one card for each how-often, the whole line ticks it. */
+.rtn{display:grid;gap:12px}
+.rtn-box{background:var(--surface);border-radius:18px;box-shadow:var(--card);padding:14px 8px 8px}
+.rtn-box header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 10px}
+.rtn-box h3{font-size:15px}
+.rtn-box header span{font-size:12.5px;color:var(--ink3)}
+.rtn-box.all header span{color:var(--ok);font-weight:600}
+.rtn-bar{display:block;height:4px;margin:10px 10px 6px;border-radius:2px;background:var(--fill2);overflow:hidden}
+.rtn-bar i{display:block;height:100%;background:var(--ok-dot);transform-origin:left;transition:transform .35s var(--ease)}
+.rtn-row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 10px;border-radius:12px;text-align:left;line-height:1.35;transition:background-color .16s var(--ease)}
+button.rtn-row:hover{background:var(--fill)}
+.rtn-row[aria-checked=true] .grow{color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--line2)}
+.rtn-row .tick{width:22px;height:22px;pointer-events:none}
+/* Department cards: how much of the target is met, in words and a bar. */
+.tmeter{display:grid;gap:5px;margin-top:8px}
+.tmeter>span{display:block;height:6px;border-radius:3px;background:var(--fill2);overflow:hidden}
+.tmeter i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.tmeter i.ok{background:var(--ok-dot)}.tmeter i.warn{background:var(--warn-dot)}.tmeter i.bad{background:var(--bad-dot)}
+.tmeter small{font-size:12px;color:var(--ink3)}
+/* Results by department: the count first, colour says what is wrong. */
+.res2{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.res2-row{display:grid;gap:10px;align-content:start;padding:14px 16px;border-radius:14px;background:#f7f9fd;text-align:left;min-width:0;transition:background-color .16s var(--ease)}
+.res2-row:hover{background:var(--accent-soft)}
+.res2-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.res2-head>span{font-size:13px;color:var(--ink2);white-space:nowrap}.res2-head strong{font-size:22px;letter-spacing:-.02em;color:var(--ink)}
+.res2-bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}
+.res2-bar i{flex-basis:0}.res2-bar .ok{background:var(--ok-dot)}.res2-bar .warn{background:var(--warn-dot)}.res2-bar .bad{background:var(--bad-dot)}.res2-bar .none{background:var(--line2)}
+.res2-tags{display:flex;flex-wrap:wrap;gap:6px}
+.res2-tags span{font-size:12.5px;font-weight:560;padding:2px 9px;border-radius:999px;background:var(--fill2);color:var(--ink2)}
+.res2-tags .ok{background:var(--ok-soft);color:var(--ok)}.res2-tags .warn{background:var(--warn-soft);color:var(--warn)}.res2-tags .bad{background:var(--bad-soft);color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.rtn-bar i,.rtn-row,.res2-row{transition:none}}

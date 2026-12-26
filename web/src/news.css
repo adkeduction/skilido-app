@@ -1,0 +1,30 @@
+/* Writing an announcement: the message on the left, how it goes out on the right. */
+.dlg.nw-dlg{width:min(920px,calc(100vw - 24px))}
+.db.nw{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}
+.nw-write{display:grid;gap:12px;min-width:0}
+.nw-sheet{border-radius:16px;box-shadow:inset 0 0 0 1px var(--line2);border-top:4px solid var(--accent);overflow:hidden;transition:border-color .16s var(--ease)}
+.nw-sheet.important{border-top-color:var(--warn-dot)}.nw-sheet.urgent{border-top-color:var(--bad-dot)}
+.nw-sheet:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+.nw-sheet input,.nw-sheet textarea{display:block;width:100%;border:0;background:none;outline:0;box-shadow:none;border-radius:0}
+.nw-title{padding:16px 18px 10px;font-size:20px;font-weight:640;letter-spacing:-.015em}
+.nw-title[aria-invalid=true]::placeholder{color:var(--bad)}
+.nw-body{min-height:230px;resize:vertical;padding:4px 18px 18px;font-size:15px;line-height:1.55}
+.nw-set{display:grid;gap:16px;min-width:0}
+.nw-set fieldset{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.nw-set legend{padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--ink2)}
+.nw-how{display:grid;gap:6px}
+.nw-how button{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background-color .16s var(--ease),box-shadow .16s var(--ease)}
+.nw-how button:hover{background:var(--fill)}
+.nw-how svg{width:18px;flex:none;color:var(--ink2)}
+.nw-how span{display:grid;line-height:1.35}.nw-how small,.nw-ack small{font-size:12.5px;color:var(--ink3)}
+.nw-how [aria-checked=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}.nw-how [aria-checked=true] svg{color:var(--accent)}
+.nw-how .important[aria-checked=true]{background:var(--warn-soft);box-shadow:inset 0 0 0 1.5px var(--warn-dot)}.nw-how .important[aria-checked=true] svg{color:var(--warn)}
+.nw-how .urgent[aria-checked=true]{background:var(--bad-soft);box-shadow:inset 0 0 0 1.5px var(--bad-dot)}.nw-how .urgent[aria-checked=true] svg{color:var(--bad)}
+.nw-pick{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--fill)}
+.nw-pick button{text-align:center;min-height:38px;border-radius:11px;font-weight:600;color:var(--ink2)}
+.nw-pick [aria-checked=true]{background:var(--surface);color:var(--ink);box-shadow:var(--card)}
+.nw-ack{display:flex;align-items:center;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
+.nw-ack .grow{display:grid;line-height:1.4}
+.df.nw-foot .grow{font-size:13.5px}.df.nw-foot .grow.bad{color:var(--bad)}
+@media (max-width:760px){.db.nw{grid-template-columns:minmax(0,1fr)}.nw-body{min-height:150px}.df.nw-foot{flex-wrap:wrap}.df.nw-foot .grow{flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.nw-sheet,.nw-how button{transition:none}}

@@ -1,3 +1,4 @@
+import { COUNTED } from "./kinds.ts";
 // What each department's overview draws, and nothing else: every department answers a different question, so each has its own figures.
 // Reads only, and only rows the person may already open (scopeSql). insight.ts has checked that they run the department.
 import type { Me } from "./ctx.ts"; import type { Q, Row } from "./db.ts"; import { AREA, KINDS } from "./kinds.ts"; import { scopeSql } from "./scope.ts"; import { addDays, addMonths, monthStart, today } from "./util.ts";
@@ -18,7 +19,7 @@ export async function board(q: Q, me: Me, code: string): Promise<Row | null> {
     products: await all(`select coalesce(p.name,'No product') label, sum(r.value)::bigint v, count(*)::int n from deal r left join product p on p.id=r.product_id where r.stage='won' and ${IST("r.closed_at")}>=$1 and ${may("deal")} group by 1 having sum(r.value)>0 order by 2 desc limit 5`, [since]),
     lost: await all(`select coalesce(r.lost_reason,'No reason given') label, count(*)::int v from deal r where r.stage='lost' and ${IST("r.closed_at")}>=$1 and ${may("deal")} group by 1 order by 2 desc limit 5`, [since]),
     closing: await all(`select r.id, r.title, r.stage, r.value, r.expected_on, s.name school, p.name owner from deal r left join school s on s.id=r.school_id left join person p on p.id=r.owner_id where r.stage not in ('won','lost') and r.expected_on is not null and ${may("deal")} order by r.expected_on, r.value desc nulls last limit 8`),
-    visits: await grid("visit", 4, "r.stage<>'cancelled'") };
+    visits: await grid("visit", 4, `r.stage<>'cancelled' and (r.stage<>'done' or ${COUNTED("r")})`) };
   if (code === "MKT") return {
     platforms: await all(`select ${YM(IST("r.created_at"))} m, r.platform p, count(*)::int n from lead r where ${IST("r.created_at")}>=$1 and ${may("lead")} group by 1,2 order by 1,2`, [since]), months: twelve().map((m) => m.slice(0, 7)),
     stages: await all(`select r.stage id, count(*)::int n from lead r where ${IST("r.created_at")}>=$1 and ${may("lead")} group by 1`, [since]),

@@ -1,7 +1,7 @@
 // Charts chosen by what the data is: a funnel for stages, a calendar for days, a grid for two kinds of thing at once, levels for stock.
 // Every figure is also written out, so nothing depends on colour or on pointing at it.
 import { useId, useState, type ReactNode } from "react"; import { ArrowRight, type LucideIcon } from "lucide-react";
-import { big, day, s, val, type Any } from "./lib.tsx"; import { Empty, Seg, useGo } from "./ui.tsx"; import { Delta, steps } from "./viz.tsx"; import "./graphs.css";
+import { big, day, s, val, type Any } from "./lib.tsx"; import { Empty, Seg, useGo } from "./ui.tsx"; import { Delta, steps } from "./viz.tsx"; import "./graphs.css"; import "./polish.css";
 
 /** One row of the page: cells sit on twelve columns and always share a top and a bottom edge. */
 export const Row = ({ children }: { children: ReactNode }) => <div className="gr-row">{children}</div>;
@@ -66,10 +66,10 @@ export function Track({ steps: S }: { steps: { id: string; label: string; n: num
   const go = useGo(), top = Math.max(1, ...S.map((x) => x.n)); return <div className="trk" style={{ gridTemplateColumns: `repeat(${S.length},minmax(0,1fr))` }}>{S.map((x, i) => <button type="button" key={x.id} disabled={!x.n} onClick={() => go(x.href)}><span className="tk"><i style={{ "--z": `${x.n ? 38 + Math.round((x.n / top) * 26) : 30}px`, animationDelay: `${i * 60}ms` } as Any} className={x.n ? "" : "nil"}><b className="num">{x.n}</b></i></span><span className="tl">{x.label}</span><span className={"small " + (x.late ? "bad" : "faint")}>{x.late ? `${x.late} late` : x.n ? "on time" : "none"}</span></button>)}</div>;
 }
 
-export type TileRow = { id: string; I?: LucideIcon; label: string; v: ReactNode; sub?: ReactNode; state?: string; word?: string; /** 0 to 1 */ ring?: number | null; href?: string };
+export type TileRow = { id: string; I?: LucideIcon; label: string; v: ReactNode; sub?: ReactNode; state?: string; word?: string; /** 0 to 1 */ ring?: number | null; of?: string; href?: string };
 /** Small figures of the same kind, side by side. */
 export function Tiles({ rows, cols = 2 }: { rows: TileRow[]; cols?: number }) {
-  const go = useGo(); return <div className="tiles" style={{ "--cols": cols } as Any}>{rows.map((r, i) => { const X = r.href ? "button" : "div"; return <X key={r.id} {...(r.href ? { type: "button" as const, onClick: () => go(r.href!) } : {})} className="tile1" style={{ animationDelay: `${i * 30}ms` }}><span className="tt">{r.I && <i aria-hidden><r.I /></i>}<span className="grow trunc">{r.label}</span>{r.ring != null && <svg viewBox="0 0 36 36" className="tring" aria-hidden><circle cx="18" cy="18" r="15.9155" /><circle cx="18" cy="18" r="15.9155" pathLength={100} strokeDasharray={`${Math.max(1, Math.min(1, r.ring) * 100)} 100`} /></svg>}</span><strong className="num">{r.v}</strong>{r.sub && <span className="ts">{r.sub}</span>}{r.word && <span className={"tw " + (r.state || "")}>{r.word}</span>}</X>; })}</div>;
+  const go = useGo(); return <div className="tiles" style={{ "--cols": cols } as Any}>{rows.map((r, i) => { const X = r.href ? "button" : "div"; return <X key={r.id} {...(r.href ? { type: "button" as const, onClick: () => go(r.href!) } : {})} className="tile1" style={{ animationDelay: `${i * 30}ms` }}><span className="tt">{r.I && <i aria-hidden><r.I /></i>}<span className="grow trunc">{r.label}</span></span><strong className="num">{r.v}</strong>{r.sub && <span className="ts">{r.sub}</span>}{r.ring != null && <span className="tmeter"><span><i className={(r.ring ?? 0) >= 1 ? "ok" : ""} style={{ width: `${Math.max(0, Math.min(1, r.ring)) * 100}%` }} /></span><small className="num">{Math.round(Math.max(0, Math.min(1, r.ring)) * 100)}% {r.of || "of targets met"}</small></span>}{r.word && <span className={"tw " + (r.state || "")}>{r.word}</span>}</X>; })}</div>;
 }
 
 /** From what came in to what is left: the share kept as one bar, then each cost by size. */

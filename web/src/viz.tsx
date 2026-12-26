@@ -103,7 +103,7 @@ export function Insights({ rows, most = 5, names, empty = "Nothing needs your at
   const [all, show] = useState(false), list = all ? rows : rows.slice(0, most); return <div className="list">{list.map((r) => <Insight key={r.id} r={r} dept={names?.[r.dept]} />)}{!rows.length && <Empty>{empty}</Empty>}{rows.length > most && <button className="item go more" onClick={() => show(!all)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}</div>;
 }
 /** A check with a plain answer, used where a school, person or department is summed up. */
-export const Check1 = ({ t, l, v, go }: { t: string; l: string; v: ReactNode; go?: () => void }) => { const X = go ? "button" : "div"; return <X className={"check1" + (go ? " go" : "")} onClick={go}><i className={"dotc " + t} aria-hidden /><span className="cl">{l}</span><span className={"cv " + (t === "bad" ? "bad" : t === "warn" ? "warn" : "")}>{v}</span></X>; };
+export const Check1 = ({ t, l, v, go }: { t: string; l: string; v: ReactNode; go?: () => void }) => { const X = go ? "button" : "div"; return <X className={"check1" + (go ? " go" : "")} onClick={go}><i className={"dotc " + t} aria-hidden /><span className="ck-l">{l}</span><span className={"ck-v " + (t === "bad" ? "bad" : t === "warn" ? "warn" : "")}>{v}</span></X>; };
 /** The way back up from a detail page, named for where it goes. */
 export const Back = ({ to, children }: { to: string; children: ReactNode }) => { const go = useGo(); return <button className="back" onClick={() => go(to)}><ChevronLeft aria-hidden />{children}</button>; };
 export { DeptIcon, Pill };

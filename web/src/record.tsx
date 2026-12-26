@@ -1,3 +1,4 @@
+import { VisitProof } from "./visit.tsx";
 // One record, opened over whatever you were doing. Works for every kind.
 import { ContentFiles } from "./content.tsx";
 import { PanelDoc, PanelDocs, useOpenDoc, type Doc } from "./preview.tsx";
@@ -35,7 +36,7 @@ function Body({ k, d, close }: { k: Any; d: Any; close: () => void }) {
     <div className="body"><Title k={k} r={r} save={d.can.edit ? save : undefined} />
       {k.id === "school" && <div style={{ margin: "14px 0" }}><Seg label="Show" v={tab} set={setTab} o={[["all", "Overview"], ["money", "Money"], ["run", "Delivery"], ["help", "Support"], ["info", "Details"]]} /></div>}
       {k.id === "school" && tab !== "info" ? <School id={r.id} tab={tab} /> : <>{k.id !== "school" && <Track k={k} stage={r.stage} />}<Fields k={k} d={d} save={save} />
-      {k.id === "content" && <ContentFiles d={d} />}
+      {k.id === "content" && <ContentFiles d={d} />}{k.id === "visit" && <VisitProof d={d} />}
       {k.id === "post" && <PostDates r={r} edit={d.can.edit} />}
       {k.id === "lead" && r.deal_id && b.kinds.deal && d.names[r.deal_id] && <button className="btn s" style={{ margin: "0 0 18px 8px" }} onClick={() => go("?r=deal:" + r.deal_id)}>Open the deal<ArrowRight /></button>}{d.steps && <Steps steps={d.steps} />}{k.id === "product" && <Recipe id={r.id} edit={b.me.ceo || b.me.depts.includes("LOGI") || b.me.heads.includes("TECH")} />}{d.moves && <section className="sect"><header><h2>Movements</h2></header><div className="log">{d.moves.map((m: Any) => <div key={m.id} className="row"><span className={"b num " + (m.qty < 0 ? "" : "ok")} style={{ width: 54 }}>{m.qty > 0 ? "+" : "−"}{Math.abs(m.qty)}</span><span className="grow">{{ opening: "Opening stock", received: "Received", sent: "Sent", returned: "Returned", damaged: "Damaged", count: "Stock count" }[m.reason as string]}{m.school && ` · ${m.school}`}</span><span>{day(m.at)}</span></div>)}{!d.moves.length && "No stock has moved yet."}</div></section>}
       <Talk k={k} d={d} /></>}</div>

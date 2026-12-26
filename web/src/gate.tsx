@@ -26,7 +26,7 @@ function Six({ v, set, label, secret, keys, disabled, bad }: { v: string; set: (
   useEffect(() => { if (!disabled && !pad) r.current?.focus(); }, [disabled, pad, label]);
   return <><div className={"six" + (bad ? " bad" : "") + (secret ? " secret" : "")}>{[0, 1, 2, 3, 4, 5].map((i) => <span key={i} aria-hidden className={i === v.length ? "at" : v[i] ? "on" : ""}>{v[i] ? (secret ? <i /> : v[i]) : ""}</span>)}
     <input ref={r} aria-label={label} inputMode={pad ? "none" : "numeric"} autoComplete={secret ? "off" : "one-time-code"} type={secret ? "password" : "text"} value={v} disabled={disabled} onChange={(e) => put(e.target.value)} /></div>
-    {pad && <div className="pad">{["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "x"].map((k) => k === "" ? <span key="gap" /> : <button type="button" key={k} disabled={disabled} aria-label={k === "x" ? "Delete" : k} onClick={() => put(k === "x" ? v.slice(0, -1) : v + k)}>{k === "x" ? <Delete aria-hidden /> : k}</button>)}</div>}</>;
+    {pad && <div className="pinpad">{["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "x"].map((k) => k === "" ? <span key="gap" /> : <button type="button" key={k} disabled={disabled} aria-label={k === "x" ? "Delete" : k} onClick={() => put(k === "x" ? v.slice(0, -1) : v + k)}>{k === "x" ? <Delete aria-hidden /> : k}</button>)}</div>}</>;
 }
 
 export function EmailGate({ start }: { start: Any }) {

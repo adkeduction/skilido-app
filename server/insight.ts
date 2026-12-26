@@ -1,3 +1,4 @@
+import { COUNTED } from "./kinds.ts";
 // Trends, causes and what needs attention. Everything here only reads, uses records HQ already keeps,
 // and shows a person nothing they could not already open: department figures go to its head and the CEO, money to Finance and the CEO.
 import type { Me } from "./ctx.ts";
@@ -91,7 +92,7 @@ const paysIn = async (q: Q, where: string, p: any[]) => q.one(`select count(*)::
 type Src = { kind: string; date: string; where: string };
 const closed = (kind: string, where: string): Src => ({ kind, date: "closed_at", where });
 const FROM: Record<string, Src> = {
-  tasks_done: closed("task", "r.stage='done'"), tasks_on_time: closed("task", "r.stage='done' and r.due_on is not null"), won_value: closed("deal", "r.stage='won'"), deals_won: closed("deal", "r.stage='won'"), sales_visits: closed("visit", "r.stage='done'"), demos: closed("visit", "r.stage='done' and r.type='Demo'"), new_deals: { kind: "deal", date: "created_at", where: "true" }, win_rate: closed("deal", "r.stage in ('won','lost')"),
+  tasks_done: closed("task", "r.stage='done'"), tasks_on_time: closed("task", "r.stage='done' and r.due_on is not null"), won_value: closed("deal", "r.stage='won'"), deals_won: closed("deal", "r.stage='won'"), sales_visits: closed("visit", `r.stage='done' and ${COUNTED("r")}`), demos: closed("visit", `r.stage='done' and r.type='Demo' and ${COUNTED("r")}`), new_deals: { kind: "deal", date: "created_at", where: "true" }, win_rate: closed("deal", "r.stage in ('won','lost')"),
   posts: closed("post", "r.stage='published'"), creatives: closed("creative", "r.stage='done'"), leads: { kind: "deal", date: "created_at", where: "r.campaign_id is not null" }, launched: closed("launch", "r.stage='live'"), ops_visits: closed("opsvisit", "r.stage='done'"), kept: closed("commitment", "r.stage='kept'"), rating: { kind: "feedback", date: "created_at", where: "true" },
   content_done: closed("content", "r.stage in ('approved','published')"), trainings: closed("session", "r.stage='done'"), issues_fixed: closed("issue", "r.stage='resolved' and r.area='Technology'"), features: closed("feature", "r.stage='released'"), releases: closed("release", "r.stage='deployed'"), deliveries: closed("need", "r.stage='delivered'"), deliveries_on_time: { kind: "need", date: "delivered_on", where: "r.stage='delivered'" },
   filings_on_time: { kind: "filing", date: "filed_on", where: "r.stage='filed'" }, hired: closed("candidate", "r.stage='hired'"), reviews: closed("review", "r.stage='shared'") };
