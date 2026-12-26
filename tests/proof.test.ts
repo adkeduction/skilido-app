@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
 import { pdf, world, type World } from "./help.ts"; import { setClock } from "../server/util.ts";
 let w: World, W: World["who"]; before(async () => { w = await world("2026-09-15"); W = w.who; }); after(async () => { setClock(null); await w.db.close(); });
-const NEW = { new_school: true, school_name: "Proof School", city: "Kurnool", students: 420, person_name: "A Person", person_role: "Principal", type: "Visit", outcome: "Met and showed the kit" };
+const NEW = { new_school: true, school_name: "Proof School", city: "Kurnool", students: 420, person_name: "A Person", person_role: "Principal", type: "Visit", outcome: "Met and showed the kit", next_step: "Call the principal", follow_up_on: "2026-12-31", follow_up_time: "11:00" };
 const week = async () => (await W.fellow1.get("/sales/desk")).week.reduce((a: number, x: any) => a + x.n, 0);
 
 test("A new school is added with the person met and a deal, and is not counted without proof", async () => {

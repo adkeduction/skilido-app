@@ -1,5 +1,5 @@
 // The daily pages of Sales, Marketing and Logistics, and the journey of a school across every department.
-import type { Q, Row } from "./db.ts"; import { audit, headOf, notify, type Ctx, type Me } from "./ctx.ts"; import { COUNTED, KINDS, stageOf } from "./kinds.ts"; import { create, kindOf, move, read, update } from "./records.ts"; import { attach } from "./files.ts"; import { adjust } from "./flow.ts"; import { kpisFor } from "./people.ts"; import { inDept, scopeSql, seesMoney } from "./scope.ts"; import { CHANCE } from "./work.ts"; import { BOOKED, onTime, spendTotal } from "./marketing2.ts"; import { weights } from "./sales2.ts";
+import type { Q, Row } from "./db.ts"; import { audit, headOf, notify, type Ctx, type Me } from "./ctx.ts"; import { COUNTED, FEE_RANGES, KINDS, stageOf } from "./kinds.ts"; import { create, kindOf, move, read, update } from "./records.ts"; import { attach } from "./files.ts"; import { adjust } from "./flow.ts"; import { kpisFor } from "./people.ts"; import { inDept, pickSql, scopeSql, seesMoney } from "./scope.ts"; import { CHANCE } from "./work.ts"; import { BOOKED, onTime, spendTotal } from "./marketing2.ts"; import { weights } from "./sales2.ts";
 import { addDays, addMonths, bad, denied, Fail, fyStart, inr, isDate, isId, missing, monthStart, span, today } from "./util.ts";
 const IST = (c: string) => `(${c} at time zone 'Asia/Kolkata')::date`, sum = (a: Row[], f: string) => a.reduce((s, x) => s + Number(x[f] || 0), 0);
 
@@ -29,21 +29,46 @@ export async function salesTeams(q: Q, me: Me) {
 }
 export async function setTeam(c: Ctx, b: Row) { if (!c.me.ceo && !c.me.heads.includes("SALES")) throw denied("The Head of Sales arranges the teams."); const p = isId(b.person_id) && (await c.one("select * from person where id=$1 and status='active' and 'SALES'=any(depts)", [b.person_id])); if (!p) throw missing("Choose someone in Sales."); const t = String(b.team || "").trim().slice(0, 60); await c.q("update person set team=$2 where id=$1", [p.id, t]); await audit(c, "changed", "person", p.id, p.name, { team: t || "none" }); c.touched.add("person"); }
 /** One form for a call, a visit or a message. It keeps the visit, moves the deal's next step, and leaves a reminder when there is no deal. */
+export const MODES = ["WhatsApp", "Referral", "Call", "Visit", "Message"];
 export async function logActivity(c: Ctx, b: Row) {
-  const word = (x: unknown, n = 160) => String(x ?? "").trim().slice(0, n);
+  const word = (x: unknown, n = 160) => String(x ?? "").trim().slice(0, n), out = word(b.outcome, 4000);
+  let deal: Row | null = null; if (b.deal_id) { deal = await read(c, c.me, "deal", b.deal_id); b.school_id = deal.school_id; }
+  if (!MODES.includes(b.type) && !["Meeting", "Demo"].includes(b.type)) throw bad("Choose how you were in touch.", "type");
+  if (!out) throw bad("Write what happened.", "outcome");
+  if (b.fee_range && !FEE_RANGES.includes(b.fee_range)) throw bad("Choose the fee range from the list.", "fee_range");
+  const target = String(b.stage || deal?.stage || "lead"), waiting = ["won", "lost", "on_hold"].includes(target);
+  // every open opportunity leaves this form with a next step and when it happens; a closed one leaves with why
+  if (b.follow_up_on && (!isDate(b.follow_up_on) || b.follow_up_on < today())) throw bad("Choose a follow-up date from today on.", "follow_up_on");
+  if (b.follow_up_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.follow_up_time)) throw bad("Choose a time.", "follow_up_time");
+  if (!waiting) { if (!word(b.next_step)) throw bad("Write the next step.", "next_step"); if (!b.follow_up_on) throw bad("Choose the follow-up date.", "follow_up_on"); if (!b.follow_up_time) throw bad("Choose the follow-up time.", "follow_up_time"); }
+  if (target === "lost" && !b.lost_reason && deal?.stage !== "lost") throw bad("Say why it was lost.", "lost_reason");
+  if (target === "on_hold" && !word(b.hold_reason) && !deal?.hold_reason) throw bad("Say why it is on hold.", "hold_reason");
   if (b.new_school) {   // a school HQ hasn't seen: it, the person met and a deal to follow up are added with the visit
     const name = word(b.school_name), city = word(b.city), met = word(b.person_name);
-    if (!name) throw bad("Write the school's name.", "school_name"); if (!city) throw bad("Write the area or city.", "city"); if (!(Number(b.students) > 0)) throw bad("Write how many students it has.", "students"); if (!met) throw bad("Write who you met.", "person_name"); if (!word(b.outcome)) throw bad("Write what happened.", "outcome");
+    if (!name) throw bad("Write the school's name.", "school_name"); if (!city) throw bad("Write the area or city.", "city"); if (!(Number(b.students) > 0)) throw bad("Write how many students it has.", "students"); if (!met) throw bad("Write who you met.", "person_name");
     if (await c.one("select 1 from school where lower(name)=lower($1) and lower(city)=lower($2)", [name, city])) throw bad("This school is already in HQ. Search for it instead.", "school_name");
-    const school = await create(c, "school", { name, city, board: b.board || null, students: Number(b.students), contact_name: met, contact_role: word(b.person_role) || null, phone: word(b.phone, 20) || null });
-    b.school_id = school.id; b.deal_id = (await create(c, "deal", { title: name, school_id: school.id, students: Number(b.students), source: "Visit" })).id;
+    const school = await create(c, "school", { name, city, board: b.board || null, students: Number(b.students), fee_range: b.fee_range || "Not yet known", contact_name: met, contact_role: word(b.person_role) || null, phone: word(b.phone, 20) || null });
+    b.school_id = school.id; deal = await read(c, c.me, "deal", (await create(c, "deal", { title: name, school_id: school.id, students: Number(b.students), source: b.type === "Referral" ? "Referral" : "Visit" })).id);
   }
-  let deal: Row | null = null; if (b.deal_id) { deal = await read(c, c.me, "deal", b.deal_id); b.school_id = deal.school_id; } if (!isId(b.school_id)) throw bad("Choose the school.", "school_id"); const out = String(b.outcome || "").trim(); if (!out) throw bad("Write what happened.", "outcome"); if (b.follow_up_on && (!isDate(b.follow_up_on) || b.follow_up_on < today())) throw bad("Choose a follow-up date from today on.", "follow_up_on");
+  if (!isId(b.school_id)) throw bad("Choose the school.", "school_id");
+  if (!(await c.one(`select 1 from school r where id=$1 and ${pickSql(c.me)}`, [b.school_id]))) throw bad("Choose a school from the list.", "school_id");
+  // what the school already told us is kept on the school, so nobody types it twice
+  if (!b.new_school && (Number(b.students) > 0 || b.fee_range)) {
+    const s = (await c.one("select name, students, fee_range from school where id=$1", [b.school_id]))!, students = Number(b.students) > 0 ? Number(b.students) : s.students, fee = b.fee_range || s.fee_range;
+    if (students !== s.students || fee !== s.fee_range) { await c.q("update school set students=$2, fee_range=$3, rev=rev+1, updated_at=hq_now() where id=$1", [b.school_id, students, fee]); await audit(c, "updated school details", "school", b.school_id, s.name, { students, fee_range: fee }); c.touched.add("school"); }
+  }
   if (b.contact_id && !(isId(b.contact_id) && (await c.one("select 1 from contact where id=$1 and school_id=$2", [b.contact_id, b.school_id])))) throw bad("Choose someone from this school.", "contact_id"); if (!deal) { const mine = await c.q("select id from deal where school_id=$1 and owner_id=$2 and closed_at is null", [b.school_id, c.me.id]); if (mine.length === 1) deal = await read(c, c.me, "deal", mine[0].id); }
   if (!b.contact_id && word(b.person_name)) { const name = word(b.person_name), known = await c.one("select id from contact where school_id=$1 and lower(name)=lower($2)", [b.school_id, name]); b.contact_id = known?.id || (await create(c, "contact", { name, school_id: b.school_id, role: word(b.person_role) || null, phone: word(b.phone, 20) || null })).id; b.met = b.met || [name, word(b.person_role)].filter(Boolean).join(", "); }
-  const f = { type: b.type || "Call", school_id: b.school_id, deal_id: deal?.id || null, contact_id: b.contact_id || null, met: b.met || null, cost: b.cost || null }, v = isId(b.visit_id) ? await update(c, "visit", b.visit_id, f) : await create(c, "visit", { ...f, purpose: String(b.purpose || `${f.type}: ${b.next_step || "follow-up"}`).slice(0, 280), on_date: b.on_date && isDate(b.on_date) && b.on_date <= today() ? b.on_date : today() });
-  await move(c, "visit", v.id, "done", { outcome: out, wants: b.wants || null, follow_up_on: b.follow_up_on || null });
-  if (deal && !deal.closed_at) { const step: Row = {}; if (b.follow_up_on || b.next_step) { step.next_on = b.follow_up_on || null; step.next_step = String(b.next_step || `Follow up after ${f.type.toLowerCase()}`).slice(0, 280); } if (b.wants) step.requirements = [deal.requirements, b.wants].filter(Boolean).join("\n"); if (Object.keys(step).length) await update(c, "deal", deal.id, step); if (b.stage && b.stage !== deal.stage) await move(c, "deal", deal.id, b.stage, b.lost_reason ? { lost_reason: b.lost_reason } : {}); }
+  const demo = b.stage === "demo" && deal && deal.stage !== "demo";
+  const f = { type: demo ? "Demo" : b.type, school_id: b.school_id, deal_id: deal?.id || null, contact_id: b.contact_id || null, met: b.met || null, cost: b.cost || null }, v = isId(b.visit_id) ? await update(c, "visit", b.visit_id, f) : await create(c, "visit", { ...f, purpose: String(b.purpose || `${b.type}: ${b.next_step || "follow-up"}`).slice(0, 280), on_date: b.on_date && isDate(b.on_date) && b.on_date <= today() ? b.on_date : today() });
+  await move(c, "visit", v.id, "done", { outcome: out, wants: b.wants || null, concerns: word(b.concerns, 2000) || null, next_step: word(b.next_step, 280) || null, follow_up_on: b.follow_up_on || null, follow_up_time: b.follow_up_time || null });
+  if (deal && !deal.closed_at) {
+    const step: Row = {}; if (b.follow_up_on || b.next_step) { step.next_on = b.follow_up_on || null; step.next_time = b.follow_up_time || null; step.next_step = String(b.next_step || `Follow up after ${f.type.toLowerCase()}`).slice(0, 280); }
+    if (b.wants) step.requirements = [deal.requirements, b.wants].filter(Boolean).join("\n"); if (b.spotlight) step.spotlight = b.spotlight; if (target === "on_hold" && word(b.hold_reason)) step.hold_reason = word(b.hold_reason, 300);
+    if (Object.keys(step).length) await update(c, "deal", deal.id, step);
+    if (b.stage && b.stage !== deal.stage) { await c.q("select set_config('hq.note',$1,true)", [out.slice(0, 500)]); await move(c, "deal", deal.id, b.stage, b.lost_reason ? { lost_reason: b.lost_reason } : {}); await c.q("select set_config('hq.note','',true)"); }
+    if (waiting) await c.q("update task set stage='done', closed_at=hq_now(), rev=rev+1 where deal_id=$1 and stage<>'done'", [deal.id]);
+  }
   const proof = await attach(c, b.files, "visit", v.id);
   return { id: v.id, deal_id: deal?.id || null, counted: !!proof.length };
 }

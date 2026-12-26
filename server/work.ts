@@ -31,7 +31,7 @@ export async function approvals(q: Q, me: Me) {
   return out;
 }
 export async function todayPage(q: Q, me: Me) {
-  const d = today(), id = me.id, mine = await q.q(`select w.*, s.name school from (${workSql(me, "r.owner_id='" + id + "'")}) w left join school s on s.id=w.school_id where w.due is null or w.due<=$1 order by w.due nulls last limit 120`, [addDays(d, 14)]);
+  const d = today(), id = me.id, mine = await q.q(`select w.*, s.name school from (${workSql(me, "r.owner_id='" + id + "'")}) w left join school s on s.id=w.school_id where (w.due is null or w.due<=$1) and not (w.kind='deal' and exists(select 1 from task t where t.deal_id=w.id and t.owner_id=w.owner_id and t.stage<>'done')) order by w.due nulls last limit 120`, [addDays(d, 14)]);
   const steps = await q.q("select s.id step, l.id, 'launch' kind, s.title, s.due_on due, s.auto, c.name school, s.dept from launch_step s join launch l on l.id=s.launch_id join school c on c.id=l.school_id where s.owner_id=$1 and s.done_at is null and l.stage='running' and (s.auto is null) order by s.due_on limit 40", [id]);
   const joining = (await q.q("select t.id, 'onboard' kind, t.title||', '||p.name title, t.due_on due, 'Onboarding' verb, t.person_id from onboard_task t join person p on p.id=t.person_id where t.owner_id=$1 and t.done_at is null and p.status='active' order by t.due_on limit 60", [id])).map((t) => ({ ...t, href: `?p=${t.person_id}&ps=onboarding` }));
   const direct = me.ceo ? (await q.q("select head_id id from department where head_id is not null and head_id<>$1", [id])).map((r) => r.id) : [];
