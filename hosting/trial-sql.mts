@@ -34,6 +34,8 @@ for (const [i, r] of (await db.q("select id from candidate order by key limit 4"
   for (const u of ["shabana", "dileep"]) await db.q("insert into hire_interviewer(interview_id,person_id) values($1,$2) on conflict do nothing", [v.id, ids[u]]);
   await db.q("update candidate set interview_on=(current_date + $2::int), interviewer_id=$3 where id=$1", [r.id, 1 + i, ids.shabana]);
 }
+// Heads as on the real workspace: the CEO also runs Sales and Operations.
+await db.q("update department set head_id=$1 where code in ('SALES','OPS')", [ids.dileep]); await db.q("update person set depts=(select array_agg(distinct x) from unnest(depts||'{SALES,OPS}'::text[]) x) where id=$1", [ids.dileep]);
 // Nothing leaves by email on its own: no queued mail, no automatic reminders.
 await db.q("delete from mail where status='waiting'"); await db.q("insert into setting(key,value) values('auto_reminders','false') on conflict(key) do update set value='false'");
 // Names written inside sentences (notifications, chat, promises) follow the person.
@@ -66,6 +68,6 @@ const check = `do $$ declare c record; n bigint; begin
   if (select coalesce(sum(debit-credit),0) from hq_trial.journal_line) <> 0 then raise exception 'The books do not balance'; end if; end $$;`;
 writeFileSync(path.join(out, "2-rows.sql"), `begin;\nset local session_replication_role = replica;\n${head}${rows.join("\n")}\n${seqs.map((s) => `select setval('hq_trial.${s.s}', greatest((select coalesce(max("${s.c}"),0) from hq_trial."${s.t}"),1));`).join("\n")}\nset local session_replication_role = origin;\n${check}\ncommit;\n`);
 writeFileSync(path.join(out, "swap-in.sql"), "begin;\nalter schema hq rename to hq_real;\nalter schema hq_trial rename to hq;\ncommit;\n");
-writeFileSync(path.join(out, "swap-out.sql"), "begin;\nalter schema hq rename to hq_trial_done;\nalter schema hq_real rename to hq;\ncommit;\n");
+writeFileSync(path.join(out, "swap-out.sql"), "begin;\nalter schema hq rename to hq_demo_done;\nalter schema hq_real rename to hq;\ncommit;\n");
 const empty = tables.filter((t) => !count[t]);
 console.log(tables.length, "tables,", Object.values(count).reduce((a, b) => a + b, 0), "rows. Empty:", empty.join(", ") || "none"); await db.close();
