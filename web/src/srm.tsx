@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react"; import { Download, FileText, P
 import { api, day, inr, iso, plus, refresh, toast, useBoot, useGet, when, type Any, ApiError } from "./lib.tsx"; import { Empty, Field, Head, Load, Modal, Pill, Sect, useGo, useParam } from "./ui.tsx"; import { FileField, Files } from "./files.tsx"; import "./srm.css";
 
 const STATE: Record<string, [string, string]> = { draft: ["", "Draft"], pending: ["warn", "Waiting for approval"], info: ["warn", "More information asked"], rejected: ["bad", "Not approved"], approved: ["ok", "Approved"], sent: ["ok", "Sent to school"], accepted: ["ok", "Accepted"], withdrawn: ["", "Withdrawn"] };
+export const ProposalState = ({ s }: { s: string }) => <State s={s} />;
 const State = ({ s }: { s: string }) => <Pill t={STATE[s]?.[0] || ""}>{STATE[s]?.[1] || s}</Pill>;
 const cls = (n: number) => (n === 0 ? "Pre-primary" : `Class ${n}`), range = (l: Any) => (l.class_from === l.class_to ? cls(l.class_from) : `${cls(l.class_from)} to ${l.class_to}`);
 const num = (n: number) => Number(n || 0).toLocaleString("en-IN");

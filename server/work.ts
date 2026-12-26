@@ -1,3 +1,4 @@
+import { proposals } from "./srm.ts";
 // Work across every kind of record: Today, Team, search, approvals, the 360 view of a school, sales and campaign results.
 import { KINDS, AREA, doneStages } from "./kinds.ts";
 import { scopeSql, seesMoney, inDept, hide } from "./scope.ts";
@@ -87,7 +88,21 @@ export async function school360(q: Q, me: Me, id: string) {
   if (status) { out.invoices = await q.q("select id, number, stage, total, paid, issued_on, due_on from invoice where school_id=$1 and stage<>'void' and (stage<>'draft' or $2) order by created_at", [id, money]); if (!money) out.invoices = out.invoices.map((i: Row) => ({ id: i.id, number: i.number, stage: i.stage, due_on: i.due_on, late: i.stage !== "paid" && i.due_on < today() })); }
   if (money) out.profit = await q.one("select coalesce(sum(case when a.type='income' then l.credit-l.debit end),0)::bigint income, coalesce(sum(case when a.type='expense' then l.debit-l.credit end),0)::bigint cost from journal_line l join account a on a.code=l.account where l.school_id=$1", [id]);
   const ids = [id, ...["deal", "visit", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk"].flatMap((x) => out[x].map((y: Row) => y.id))]; out.history = await q.q("select a.id, a.at, a.action, a.kind, a.record_id, a.label, a.detail->>'to' \"to\", p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=any($1::uuid[]) order by a.id desc limit 60", [ids]);
+  await relationship(q, me, id, out);
   return out;
+}
+/** What the sales side adds to a school's page: its proposals, its signed papers and one timeline in date order. */
+async function relationship(q: Q, me: Me, id: string, out: Row) {
+  const deals: string[] = out.deal.map((d: Row) => d.id), sells = me.ceo || ["SALES", "OPS", "FIN"].some((d) => inDept(me, d));
+  out.proposals = sells ? (await proposals(q, me, { school: id })).rows : [];
+  out.papers = Object.values(await filesOf(q, "agreement", deals)).flat();
+  const stages = await q.q("select l.id, l.at, l.from_stage, l.to_stage, l.note, l.deal_id, n.name actor from deal_stage_log l left join person n on n.id=l.by_id where l.deal_id=any($1::uuid[]) order by l.at desc limit 100", [deals]);
+  const visits = await q.q("select v.id, v.closed_at at, v.type, v.outcome, v.next_step, v.follow_up_on, n.name actor from visit v left join person n on n.id=v.owner_id where v.id=any($1::uuid[]) and v.stage='done' order by v.closed_at desc limit 100", [out.visit.map((v: Row) => v.id)]);
+  const about = [id, ...deals, ...["launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk", "contact"].flatMap((x) => out[x].map((y: Row) => y.id))];
+  const rest = await q.q("select a.id, a.at, a.action, a.kind, a.record_id, a.label, a.detail->>'to' \"to\", n.name actor from audit a left join person n on n.id=a.actor_id where a.record_id=any($1::uuid[]) and not (a.kind='deal' and a.action='moved') order by a.id desc limit 150", [about]);
+  out.timeline = [...stages.map((s) => ({ key: "s" + s.id, at: s.at, type: "stage", actor: s.actor, from: s.from_stage, to: s.to_stage, note: s.note, href: `deal:${s.deal_id}` })),
+    ...visits.map((v) => ({ key: v.id, at: v.at, type: "touch", actor: v.actor, mode: v.type, note: v.outcome, next: v.next_step, on: v.follow_up_on, href: `visit:${v.id}` })),
+    ...rest.map((a) => ({ key: "a" + a.id, at: a.at, type: "change", actor: a.actor, action: a.action, label: a.label, to: a.to, href: a.record_id === id ? null : `${a.kind}:${a.record_id}` }))].sort((x, y) => +new Date(y.at) - +new Date(x.at));
 }
 export async function salesView(q: Q, me: Me) {
   if (!inDept(me, "SALES")) throw denied(); const all = me.ceo || me.heads.includes("SALES"), from = fyStart(), p = all ? [from] : [from, me.id], w = all ? "" : "and d.owner_id=$2";
