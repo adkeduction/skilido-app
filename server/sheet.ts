@@ -8,9 +8,14 @@ function unzip(b: Buffer): Map<string, () => string> {
   return out;
 }
 const plain = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
+/** A Word document: each table row is a row, and each line outside a table is a single cell. */
+function word(xml: string): string[][] {
+  const text = (s: string) => plain([...s.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map((t) => t[1]).join("")).trim();
+  return [...xml.matchAll(/<w:tr[\s>][\s\S]*?<\/w:tr>|<w:p[\s>][\s\S]*?<\/w:p>/g)].slice(0, 5000).map((m) => (m[0].startsWith("<w:tr") ? [...m[0].matchAll(/<w:tc>([\s\S]*?)<\/w:tc>/g)].map((c) => text(c[1])) : [text(m[0])])).filter((r) => r.some(Boolean));
+}
 export function sheet(b: Buffer): string[][] {
   if (b.subarray(0, 4).toString("hex") !== "504b0304") { if (b.subarray(0, 4).toString("hex") === "d0cf11e0") throw bad("This is an older Excel file (.xls). Open it and save it as .xlsx or CSV."); if (b.subarray(0, 4000).includes(0)) throw bad(OPEN); return csv(b.toString("utf8")); }
-  try { const z = unzip(b), shared = z.has("xl/sharedStrings.xml") ? [...z.get("xl/sharedStrings.xml")!().matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>|<si\s*\/>/g)].map((m) => [...(m[1] || "").matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((t) => plain(t[1])).join("")) : [], first = [...z.keys()].filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort((a, b) => a.length - b.length || a.localeCompare(b))[0], xml = z.get(first)!();
+  try { const z = unzip(b); if (z.has("word/document.xml")) return word(z.get("word/document.xml")!()); const shared = z.has("xl/sharedStrings.xml") ? [...z.get("xl/sharedStrings.xml")!().matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>|<si\s*\/>/g)].map((m) => [...(m[1] || "").matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((t) => plain(t[1])).join("")) : [], first = [...z.keys()].filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort((a, b) => a.length - b.length || a.localeCompare(b))[0], xml = z.get(first)!();
     return [...xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].slice(0, 60_000).map((r) => { const row: string[] = []; for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const ref = /r="([A-Z]+)/.exec(c[1])?.[1], i = ref ? [...ref].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0) - 1 : row.length, t = /t="(\w+)"/.exec(c[1])?.[1], v = /<v>([\s\S]*?)<\/v>/.exec(c[2] || "")?.[1]; if (i > 500) continue; while (row.length < i) row.push(""); row[i] = (t === "s" ? shared[+v!] ?? "" : t === "inlineStr" ? plain(c[2] || "") : plain(v || "")).trim(); } return row; }).filter((r) => r.some(Boolean));
   } catch (e) { if ((e as any).status) throw e; throw bad(OPEN); }
 }
