@@ -2,10 +2,12 @@
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
 import { day, pdf as upload, refused, world, type World } from "./help.ts"; import { setClock } from "../server/util.ts"; import { runJobs } from "../server/jobs.ts";
 let w: World, W: World["who"], cand = "", person = "";
+/** The version the CEO is looking at, which an approval must name. */
+const seen = async (id: string) => ({ stamp: (await W.dileep.get(`/letters/${id}`)).stamp });
 before(async () => { process.env.TRUST_PROXY = "1"; w = await world("2026-09-15"); W = w.who;
   await W.dileep.post("/letters/signatory", { name: "Test Signatory", title: "Director" }); for (const t of (await W.shabana.get("/letters/templates")).rows) if (["offer", "increment", "relieving_experience"].includes(t.type)) await W.dileep.post(`/letters/templates/${t.id}/approve`); });
 after(async () => { delete process.env.TRUST_PROXY; setClock(null); await w.db.close(); });
-const issue = async (id: string) => { await W.shabana.post(`/letters/${id}/send`); refused(await W.shabana.try("POST", `/letters/${id}/issue`), "not before the CEO approves"); await W.dileep.post(`/letters/${id}/approve`); await W.shabana.post(`/letters/${id}/issue`); return W.shabana.get(`/letters/${id}`); };
+const issue = async (id: string) => { await W.shabana.post(`/letters/${id}/send`); refused(await W.shabana.try("POST", `/letters/${id}/issue`), "not before the CEO approves"); await W.dileep.post(`/letters/${id}/approve`, await seen(id)); await W.shabana.post(`/letters/${id}/issue`); return W.shabana.get(`/letters/${id}`); };
 
 test("Application to joining: the offer letter carries the approved terms, and nothing is typed twice", async () => {
   const o = await W.shabana.post("/hiring/openings", { title: "Relationship manager", dept: "OPS", positions: 1 }), token = (await W.shabana.get("/hiring/openings")).rows.find((r: any) => r.id === o.id).token;

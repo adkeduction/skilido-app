@@ -1,5 +1,6 @@
 // The profile: a person's details, attendance, leave, payslips and documents. Work, targets and responsibilities live in the main tabs, not here.
-import { MyBank } from "./bank.tsx"; import "./me.css";
+import { MyBank } from "./bank.tsx"; import { SignatureCard } from "./signature.tsx";
+import "./me.css";
 import { lazy, Suspense, useState } from "react";
 import { CalendarCheck, Download, Eye, FileText, IdCard, LogOut, Pencil, Plane, ReceiptText, Settings as Gear } from "lucide-react";
 import { Link, Redirect } from "wouter";
@@ -27,7 +28,7 @@ export default function Profile({ tab }: { tab: "" | "details" | "attendance" | 
     {tab === "leave" && <MyLeave />}
     {tab === "payslips" && <Payslips id={b.me.id} />}
     {tab === "documents" && <Folder id="me" me={b.me.id} />}
-    {tab === "settings" && <><ThisDevice />{(b.me.ceo || b.money || b.hr || b.me.admin) && <Suspense fallback={null}><Company inside /></Suspense>}</>}
+    {tab === "settings" && <>{b.me.ceo && <SignatureCard />}<ThisDevice />{(b.me.ceo || b.money || b.hr || b.me.admin) && <Suspense fallback={null}><Company inside /></Suspense>}</>}
   </div>}</Load>;
 }
 

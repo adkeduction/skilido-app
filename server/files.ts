@@ -14,6 +14,7 @@ export async function useFileKey(db: Db, file: string) {
 }
 const seal = (b: Buffer) => { const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv), x = Buffer.concat([c.update(b), c.final()]); return Buffer.concat([iv, c.getAuthTag(), x]); };
 const open = (b: Buffer) => { const d = createDecipheriv("aes-256-gcm", key, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]); };
+export const sealBytes = seal, openBytes = open;
 /** Short secrets kept in the database, sealed with the same key as documents. */
 export const sealText = (t: string) => seal(Buffer.from(t, "utf8")).toString("base64"), openText = (s: string) => open(Buffer.from(s, "base64")).toString("utf8");
 const TYPES: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", txt: "text/plain", csv: "text/csv" };
