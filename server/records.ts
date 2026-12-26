@@ -1,5 +1,6 @@
 // Create, read, change and move any record declared in kinds.ts.
 import { KINDS, AREA, doneStages, stageOf, type Kind, type Field } from "./kinds.ts";
+import { versionsOf } from "./content.ts";
 import { scopeSql, canCreate, canEdit, manages, hide, mayAdvance, pickSql, queue, works } from "./scope.ts";
 import { audit, ceoId, headOf, names, nextKey, notify, type Ctx, type Me } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
@@ -135,6 +136,7 @@ export async function open(q: Q, me: Me, kind: string, id: string) {
   const hidden = (k.id === "review" && r.person_id === me.id && !me.ceo) || JSON.stringify(hide(me, k, r)) !== JSON.stringify(r);
   const history = await q.q(`select a.id, a.at, a.action, ${hidden ? "null::jsonb" : "a.detail"} detail, p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=$1 order by a.id desc limit 40`, [id]);
   return { row: hide(me, k, r), names: await labels(q, k, [r]), notes, history, can: { edit, move: (edit || queue(me, k, r)) && works(me, k, r) && (k.id !== "candidate" && k.id !== "review" && k.id !== "need" ? true : mayAdvance(me, k, r)), next: mayAdvance(me, k, r), assign: manages(me, k, r) }, steps: kind === "launch" ? await q.q("select s.*, p.name owner from launch_step s left join person p on p.id=s.owner_id where launch_id=$1 order by pos", [id]) : undefined,
+    versions: kind === "content" ? await versionsOf(q, id) : undefined,
     moves: kind === "item" ? (await q.q("select m.*, s.name school, p.name by_name from move m left join school s on s.id=m.school_id left join person p on p.id=m.by_id where item_id=$1 order by m.id desc limit 30", [id])).map((m) => (hide(me, k, r).value === null ? { ...m, unit_cost: null } : m)) : undefined };
 }
 export async function addNote(c: Ctx, kind: string, id: string, body: string) {

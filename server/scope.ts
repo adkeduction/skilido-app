@@ -11,6 +11,7 @@ export const headsArea = (me: Me) => Object.entries(AREA).filter(([, d]) => me.h
 /** SQL condition for the rows of a kind this person may read. Ids come from the database; only constants are inlined. */
 export function scopeSql(me: Me, k: Kind, a = "r"): string {
   if (me.ceo || me.heads.includes(k.dept) || has(k.readers, me.heads) || k.readers?.includes("*") || (k.shared && (me.depts.includes(k.dept) || (!["lead", "need"].includes(k.id) && has(k.readers, me.depts))))) return "true";
+  if (k.id === "feedback" && me.depts.includes("LND")) return "true";   // what schools say about the material is for everyone who makes it
   const id = lit(me.id), hr = k.dept === "HR", or = hr ? ["false"] : [`${a}.owner_id=${id}`, `${a}.created_by=${id}`], team = me.reports.length ? set(me.reports) : null;
   if (team && !hr) or.push(`${a}.owner_id in ${team}`);
   if (k.routed && headsArea(me).length) or.push(`${a}.area in (${headsArea(me).map((x) => `'${x}'`).join(",")})`);

@@ -514,7 +514,7 @@ create table content (
   rev integer not null default 1,
   sample boolean not null default false,
   title text not null,
-  type text check (type in ('Curriculum', 'Book', 'Kit', 'Lesson', 'Video', 'Assessment')),
+  type text check (type in ('Curriculum', 'Module', 'Lesson plan', 'Workshop', 'Book', 'Kit', 'Lesson', 'Video', 'Assessment')),
   product_id uuid,
   grades text,
   reviewer_id uuid,

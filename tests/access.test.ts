@@ -7,7 +7,7 @@ const READ: Record<string, string[]> = {
   school: ["ops", "arrif", "shabana", "stores", "fatima", "rakesh", "vignesh"], task: [], deal: ["arrif", "vignesh", "shabana"], visit: ["arrif"], quote: ["arrif", "shabana"],
   campaign: ["vignesh", "mkt", "arrif", "fellow1", "fellow2", "shabana", "clerk"], post: ["vignesh", "mkt"], creative: ["vignesh", "mkt"], resource: ["vignesh", "mkt", "arrif", "fellow1", "fellow2"], webstat: ["vignesh", "mkt"], lead: ["vignesh", "mkt", "arrif"], adstat: ["vignesh", "mkt", "arrif", "fellow1", "fellow2", "shabana", "clerk"],
   contact: ["ops", "arrif", "shabana", "stores", "fatima", "rakesh", "vignesh"],
-  launch: ["ops", "arrif", "shabana", "stores", "fatima", "rakesh"], service: ["ops", "rakesh", "fatima", "arrif"], issue: ["ops", "rakesh"], opsvisit: ["ops"], commitment: ["ops", "arrif"], feedback: ["ops", "fatima", "arrif"], risk: ["ops"],
+  launch: ["ops", "arrif", "shabana", "stores", "fatima", "rakesh"], service: ["ops", "rakesh", "fatima", "arrif"], issue: ["ops", "rakesh"], opsvisit: ["ops"], commitment: ["ops", "arrif"], feedback: ["ops", "fatima", "aameah", "arrif"], risk: ["ops"],
   compliance: ["ops"],
   content: ["fatima"], session: ["fatima", "ops"], feature: ["rakesh", "sreenivas"], sprint: ["rakesh", "sreenivas"], release: ["rakesh", "sreenivas"], system: ["rakesh", "sreenivas"], incident: ["rakesh", "sreenivas"],
   vendor: ["stores", "loader", "shabana", "clerk", "rakesh", "sreenivas", "vignesh", "mkt"], item: ["stores", "loader", "shabana", "clerk", "fatima", "aameah", "ops", "opsstaff", "arrif", "fellow1", "fellow2"], need: ["stores", "loader", "ops"], asset: ["stores", "loader", "shabana", "clerk", "hrstaff"],
