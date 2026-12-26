@@ -121,3 +121,10 @@ test("A live school gets a delivery plan that needs proof and reasons, and its h
   const rules = list.rules; refused(await W.ops.try("POST", "/health/rules", { ...rules, green: 40, yellow: 60 })); await W.ops.post("/health/rules", { ...rules, alerts: [120, 45] });
   await W.ops.post("/delivery/templates", { rows: (await W.ops.get("/delivery/templates")).rows, on: true }); refused(await W.fellow1.try("POST", "/delivery/templates", { rows: [] }));
 });
+test("The lifecycle view counts real records, narrows by filter and keeps money to Finance and the CEO", async () => {
+  const get = (d: any, k: string) => d.tiles.find((t: any) => t.key === k), ceo = await W.dileep.get("/lifecycle"), ops = await W.ops.get("/lifecycle"), mine = await W.fellow1.get("/lifecycle");
+  assert.equal(ceo.money, true); assert.ok(get(ceo, "got")); assert.equal(ops.money, false); assert.equal(get(ops, "got"), undefined); assert.equal(mine.filters.owner.length, 0);
+  assert.equal(get(ceo, "new_won").value, get(ceo, "new_won").items.length); assert.ok(get(ceo, "new_won").value >= 1);
+  assert.equal(get(await W.dileep.get("/lifecycle?city=Nowhere"), "schools").value, 0); assert.ok(get(mine, "schools").value <= get(ceo, "schools").value);
+  assert.ok(ceo.tables.some((t: any) => t.key === "people"));
+});
