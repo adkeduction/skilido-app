@@ -54,6 +54,7 @@ export const pendingLoss = async (q: Q, item: string) => Number((await q.one("se
 /** Called by adjust() in flow.ts for damage, a short count or a write-off. Nothing moves yet. */
 export async function askLoss(c: Ctx, x: { item: Row; reason: string; qty: number; counted: number | null; note: string }) {
   if (x.reason === "count" && (await c.one("select 1 from stock_ask where item_id=$1 and reason='count' and stage='waiting'", [x.item.id]))) throw bad("A count for this item is already waiting for Finance.", "qty");
+  if (await c.one("select 1 from stock_ask where item_id=$1 and reason=$2 and qty=$3 and asked_by=$4 and note=$5 and stage='waiting'", [x.item.id, x.reason, x.qty, c.me.id, String(x.note || "").slice(0, 500)])) throw bad("You already asked about this and it is waiting for Finance.", "qty");
   const a = (await c.one("insert into stock_ask(key,item_id,reason,qty,counted,note,asked_by,sample) values($1,$2,$3,$4,$5,$6,$7,$8) returning *", [await nextKey(c, "SA"), x.item.id, x.reason, x.qty, x.counted, String(x.note || "").slice(0, 500), c.sys ? null : c.me.id, c.sample]))!;
   await audit(c, "asked to remove stock", "item", x.item.id, x.item.name, { qty: x.qty, reason: x.reason, ask: a.key }); c.touched.add("item");
   await notify(c, await decider(c, a.asked_by), `Approve: ${-x.qty} × ${x.item.name} ${x.reason === "written_off" ? "written off" : x.reason === "count" ? "short in the count" : "damaged or lost"}`, { detail: `Asked by ${c.sys ? "HQ" : c.me.name}${a.note ? `. ${a.note}` : ""}`, href: "/requests", level: "act" });
