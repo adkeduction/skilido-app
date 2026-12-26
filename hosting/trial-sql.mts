@@ -42,7 +42,7 @@ await db.q("update department set head_id=$1 where code in ('SALES','OPS')", [id
 // Nothing leaves by email on its own: no queued mail, no automatic reminders.
 await db.q("delete from mail where status='waiting'"); await db.q("insert into setting(key,value) values('auto_reminders','false') on conflict(key) do update set value='false'");
 // Only real accounts stay: each invented person's work goes to a real colleague, their personal records go with them.
-const HEIR: Record<string, string> = { vignesh: "dileep", designer: "dileep", ops: "dileep", rm1: "dileep", rm2: "dileep", rm3: "dileep", senior1: "arrif", senior2: "fellow1", senior3: "fellow2", senior4: "fellow3", senior5: "fellow4", senior6: "fellow5", store1: "stores", trainer1: "aameah", trainer2: "fatima", hr1: "shabana", accounts1: "shabana" };
+const HEIR: Record<string, string> = { vignesh: "dileep", designer: "vignesh", ops: "dileep", rm1: "dileep", rm2: "dileep", rm3: "dileep", senior1: "arrif", senior2: "fellow1", senior3: "fellow2", senior4: "fellow3", senior5: "fellow4", senior6: "fellow5", store1: "stores", trainer1: "aameah", trainer2: "fatima", hr1: "shabana", accounts1: "shabana" };
 const invented = (await db.q("select id, username, name from person where username <> all($1::text[])", [Object.keys(team)])) as { id: string; username: string; name: string }[], heirs: [string, string][] = [];
 for (const p of invented) { const to = HEIR[p.username] || "dileep"; heirs.push([p.name, team[to].name]); }
 const links = await db.q("select c.conrelid::regclass::text t, a.attname c from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=c.conkey[1] where c.contype='f' and c.confrelid='person'::regclass");
@@ -61,7 +61,7 @@ for (const p of invented) {
   for (const [t, c] of [["announcement", "people"], ["audit", "detail"], ["candidate", "profile"], ["letter", "fields"], ["setting", "value"]]) await db.q(`update ${t} set "${c}"=replace("${c}"::text,$1,$2)::jsonb where "${c}"::text like '%'||$1||'%'`, [p.id, to]).catch(() => {});
   await db.q("delete from person where id=$1", [p.id]);
 }
-await db.q("update person set manager_id=$1 where id<>$1", [ids.dileep]); await db.q("update department set head_id=null where code='MKT'");
+await db.q("update person set manager_id=$1 where id<>$1", [ids.dileep]);
 await db.q("set session_replication_role = origin");
 // Names written inside sentences (notifications, chat, promises) follow the person.
 const before: [string, string][] = [...heirs];
