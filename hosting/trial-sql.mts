@@ -8,7 +8,10 @@ import { openDb, migrate } from "../server/db.ts"; import { seedOrg } from "../s
 import { act, loadMe } from "../server/ctx.ts"; import * as F from "../server/finance.ts"; import { span } from "../server/util.ts";
 const [teamFile, out] = process.argv.slice(2); if (!out || !process.env.HQ_FILE_KEY) { console.error("Give the team file and an output folder, and set HQ_FILE_KEY."); process.exit(1); } delete process.env.BREVO_API_KEY; mkdirSync(out, { recursive: true });
 const team: Record<string, { name: string; title: string; email: string; super_admin?: boolean }> = JSON.parse(readFileSync(teamFile, "utf8"));
-const db = await openDb({ dir: process.env.HQ_TRIAL_DIR }); await migrate(db); await useFileKey(db, ""); await seedOrg(db); await seedSample(db, Object.keys(team).filter((u) => /^fellow([5-9]|\d\d)$/.test(u))); await db.tx((t) => syncChats(t)); await vapid(db);
+const db = await openDb({ dir: process.env.HQ_TRIAL_DIR }); await migrate(db); await useFileKey(db, ""); await seedOrg(db); // Only the real team is paid, so payroll, payslips and the books never hold an invented person.
+await db.q(`create function team_pay_only() returns trigger language plpgsql as $f$ begin if exists (select 1 from person where id=new.person_id and username <> all('{${Object.keys(team).join(",")}}'::text[])) then new.salary_month := null; end if; return new; end $f$`);
+await db.q("create trigger team_pay_only before insert or update on person_private for each row execute function team_pay_only()");
+await seedSample(db, Object.keys(team).filter((u) => /^fellow([5-9]|\d\d)$/.test(u))); await db.tx((t) => syncChats(t)); await vapid(db);
 // The corners the story doesn't reach, so no section opens empty.
 const ids = Object.fromEntries((await db.q("select username, id from person")).map((r) => [r.username, r.id as string])), schools = (await db.q("select id, name from school where stage='live' order by key limit 6")).map((r) => r)!;
 for (const [i, [item, days, stage]] of ([["Data protection consent from parents", 20, "to_do"], ["Trainer background check renewal", 6, "in_progress"], ["Fire safety certificate for the store room", -4, "overdue"], ["School agreement renewal", 45, "to_do"], ["Child safety policy signed by trainers", -20, "done"], ["Annual insurance for equipment", 75, "to_do"]] as [string, number, string][]).entries())
@@ -38,8 +41,30 @@ for (const [i, r] of (await db.q("select id from candidate order by key limit 4"
 await db.q("update department set head_id=$1 where code in ('SALES','OPS')", [ids.dileep]); await db.q("update person set depts=(select array_agg(distinct x) from unnest(depts||'{SALES,OPS}'::text[]) x) where id=$1", [ids.dileep]);
 // Nothing leaves by email on its own: no queued mail, no automatic reminders.
 await db.q("delete from mail where status='waiting'"); await db.q("insert into setting(key,value) values('auto_reminders','false') on conflict(key) do update set value='false'");
+// Only real accounts stay: each invented person's work goes to a real colleague, their personal records go with them.
+const HEIR: Record<string, string> = { vignesh: "dileep", designer: "dileep", ops: "dileep", rm1: "dileep", rm2: "dileep", rm3: "dileep", senior1: "arrif", senior2: "fellow1", senior3: "fellow2", senior4: "fellow3", senior5: "fellow4", senior6: "fellow5", store1: "stores", trainer1: "aameah", trainer2: "fatima", hr1: "shabana", accounts1: "shabana" };
+const invented = (await db.q("select id, username, name from person where username <> all($1::text[])", [Object.keys(team)])) as { id: string; username: string; name: string }[], heirs: [string, string][] = [];
+for (const p of invented) { const to = HEIR[p.username] || "dileep"; heirs.push([p.name, team[to].name]); }
+const links = await db.q("select c.conrelid::regclass::text t, a.attname c from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=c.conkey[1] where c.contype='f' and c.confrelid='person'::regclass");
+await db.q("set session_replication_role = replica");
+await db.q("delete from chat where kind='direct' and id in (select chat_id from chat_member where person_id = any($1::uuid[]))", [invented.map((p) => p.id)]);
+await db.q("delete from chat_msg where chat_id not in (select id from chat)"); await db.q("delete from chat_member where chat_id not in (select id from chat)");
+for (const p of invented) {
+  const to = ids[HEIR[p.username] || "dileep"];
+  for (const l of links) {
+    if (l.t === "person") continue;
+    if (l.c === "person_id" && !["onboarding", "onboard_item", "onboard_task", "onboard_followup", "growth_proposal", "plan_kpi_proposal"].includes(l.t)) { await db.q(l.t === "candidate" ? `update ${l.t} set person_id=null where person_id=$1` : `delete from ${l.t} where person_id=$1`, [p.id]); continue; }
+    try { await db.q(`update ${l.t} set "${l.c}"=$2 where "${l.c}"=$1`, [p.id, to]); }
+    catch { for (const r of await db.q(`select ctid::text at from ${l.t} where "${l.c}"=$1`, [p.id])) await db.q(`update ${l.t} set "${l.c}"=$2 where ctid=$1::tid`, [r.at, to]).catch(() => db.q(`delete from ${l.t} where ctid=$1::tid`, [r.at])); }
+  }
+  await db.q("update plan_entry set owners=(select coalesce(array_agg(distinct x),'{}') from unnest(array_replace(owners,$1::uuid,$2::uuid)) x) where $1::uuid = any(owners)", [p.id, to]);
+  for (const [t, c] of [["announcement", "people"], ["audit", "detail"], ["candidate", "profile"], ["letter", "fields"], ["setting", "value"]]) await db.q(`update ${t} set "${c}"=replace("${c}"::text,$1,$2)::jsonb where "${c}"::text like '%'||$1||'%'`, [p.id, to]).catch(() => {});
+  await db.q("delete from person where id=$1", [p.id]);
+}
+await db.q("update person set manager_id=$1 where id<>$1", [ids.dileep]); await db.q("update department set head_id=null where code='MKT'");
+await db.q("set session_replication_role = origin");
 // Names written inside sentences (notifications, chat, promises) follow the person.
-const before: [string, string][] = [];
+const before: [string, string][] = [...heirs];
 for (const r of await db.q("select username, name from person")) { const to = team[r.username]; if (to) before.push([r.name, to.name]); else if (!/sample|^Senior Sales|Lead$|Associate|Trainer|Manager/i.test(r.name)) before.push([r.name, `${r.name} (sample)`]); }
 for (const [u, p] of Object.entries(team)) if (!(await db.one("update person set name=$2, title=$3, email=$4, super_admin=super_admin or $5 where username=$1 returning 1 x", [u, p.name, p.title, p.email.toLowerCase(), !!p.super_admin]))) throw new Error(`No sample person ${u}`);
 await db.q("update person set email=null where username <> all($1::text[])", [Object.keys(team)]);   // nobody invented can ask for a code
