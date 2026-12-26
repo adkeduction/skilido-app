@@ -1,4 +1,4 @@
-.sg{display:grid;gap:12px;justify-items:start;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:16px}
+.sg{display:grid;gap:12px;justify-items:start;background:var(--surface);box-shadow:var(--card);border-radius:18px;padding:16px}
 .sg-pad{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,360px);height:120px;border-radius:10px;background:#fff;border:1px solid var(--line);padding:12px;color:#5f6880}
 .sg-pad.none{border-style:dashed}
 .sg-pad img{max-width:100%;max-height:100%;object-fit:contain}
