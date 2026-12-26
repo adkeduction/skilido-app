@@ -356,7 +356,8 @@ export function hiringPublic(db: Db, app: any, o: { ip: (c: any) => string; samp
     const { profile, answers } = applicant(s, r.questions);
     const me = (await loadMe(db, await ceoId(db)))!;
     try { await act(db, me, async (x) => { const row = await insertCandidate(x, { name, email, phone: ph, note, profile, answers, opening_id: r.id, source: "Application form", via: "form" }), saved = await addFile(x, `${name.replace(/[^\p{L}\p{N} .-]+/gu, " ").trim().slice(0, 60) || "resume"} resume.${kind}`, bytes);
-      await x.q("update file set kind='candidate', ref_id=$2, uploaded_by=null where id=$1", [saved.id, row.id]); await x.q("update hire_apply_log set size=$2 where id=$1", [log, bytes.length]); if (!o.sample) await tell(x, row, "received");
+      await x.q("update file set kind='candidate', ref_id=$2, uploaded_by=null where id=$1", [saved.id, row.id]); await x.q("update hire_apply_log set size=$2 where id=$1", [log, bytes.length]); // The form is public, so its thank-you mail is capped for the day: it must never use up the allowance sign-in codes share.
+      if (!o.sample && Number((await x.one("select count(*) n from mail where by_id is null and candidate_id is not null and at>hq_now()-interval '1 day'"))!.n) < 50) await tell(x, row, "received");
       await notify(x, await headOf(x, "HR"), `New applications: ${r.title}`, { detail: "Open Candidates to screen them.", href: "/w/HR/candidate", level: "act", key: `hi-app:${r.id}:${today()}`, self: true }); }, { sys: true, sample: !!o.sample });
     } catch (e) { console.error("Application form:", (e as Error).message); throw new Fail(503, "We couldn't take your application just now. Please try again in a little while."); }
     return c.json({ ok: true });   // nothing about the application is sent back
