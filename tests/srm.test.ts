@@ -1,6 +1,6 @@
 // A sale from first contact to a won school: proposals, discount approval, and what has to be true before each step.
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
-import { LAKH, pdf, product, refused, world, type World } from "./help.ts"; import { setClock } from "../server/util.ts";
+import { LAKH, pdf, product, refused, world, type World } from "./help.ts"; import { setClock } from "../server/util.ts"; import { runJobs } from "../server/jobs.ts";
 let w: World, W: World["who"], p3l = "", leap = "", spot = "", school = "", deal = "", pr = "";
 const log = (who: string, b: any) => W[who].try("POST", "/sales/log", { type: "Visit", outcome: "Met the principal", next_step: "Follow up", follow_up_on: "2026-09-20", follow_up_time: "11:00", ...b });
 const line = (product_id: string, o: any = {}) => ({ product_id, class_from: 1, class_to: 5, students: 200, asked_pct: 25, why: "A large group joining at once", ...o });
@@ -127,4 +127,14 @@ test("The lifecycle view counts real records, narrows by filter and keeps money 
   assert.equal(get(ceo, "new_won").value, get(ceo, "new_won").items.length); assert.ok(get(ceo, "new_won").value >= 1);
   assert.equal(get(await W.dileep.get("/lifecycle?city=Nowhere"), "schools").value, 0); assert.ok(get(mine, "schools").value <= get(ceo, "schools").value);
   assert.ok(ceo.tables.some((t: any) => t.key === "people"));
+});
+test("A late payment, overdue work and a coming renewal are each chased once", async () => {
+  const s = (await w.db.one("select school_id id from deal where id=$1", [deal]))!.id;
+  await w.db.q("update invoice set stage='sent', paid=0, due_on='2026-08-01', issued_on='2026-07-01' where deal_id=$1 and part='advance'", [deal]);
+  const h = (await W.ops.get(`/school/${s}`)).health; assert.equal(h.factors.find((x: any) => x.key === "payments").tone, "red"); assert.equal(h.tone, "red");
+  const failed: string[] = [], was = console.error; console.error = (...a: any[]) => failed.push(a.join(" "));
+  const count = async () => (await w.db.one("select (select count(*) from task where school_id=$1 and title like 'Fix %')::int tasks, (select count(*) from deal where school_id=$1 and title like 'Renewal:%')::int renewals, (select count(*) from notification)::int notes", [s]))!;
+  await runJobs(w.db); const a = await count(); await runJobs(w.db); const b = await count(); console.error = was;
+  assert.deepEqual(failed.filter((x) => /renewals|delivery|reminders/.test(x)), []); assert.ok(a.tasks >= 2, String(a.tasks)); assert.equal(a.renewals, 1); assert.deepEqual(b, a);
+  assert.ok(await w.db.one("select 1 from notification where dedupe like 'renew45:%'")); assert.ok(await w.db.one("select 1 from notification where dedupe like 'dlvlate:%'"));
 });

@@ -20,8 +20,8 @@ export async function lifecycle(q: Q, me: Me, o: Row = {}) {
   // every figure is narrowed to the same set of schools and deals
   const P = [owner, product, city];
   const DEALS = `select d.*, s.name school, s.city, p.name who from deal d join school s on s.id=d.school_id left join person p on p.id=d.owner_id
-    where ($1::uuid is null or d.owner_id=$1) and ($2::uuid is null or d.product_id=$2 or exists(select 1 from proposal pr join proposal_line l on l.proposal_id=pr.id where pr.deal_id=d.id and pr.stage<>'withdrawn' and l.product_id=$2)) and ($3::text is null or s.city=$3)`;
-  const SCHOOLS = `select s.id from school s where ($1::uuid is null or s.owner_id=$1 or exists(select 1 from deal x where x.school_id=s.id and x.owner_id=$1)) and ($2::uuid is null or exists(select 1 from deal x where x.school_id=s.id and x.product_id=$2) or exists(select 1 from service x where x.school_id=s.id and x.product_id=$2)) and ($3::text is null or s.city=$3)`;
+    where ($1::uuid is null or d.owner_id=$1 or s.cs_id=$1) and ($2::uuid is null or d.product_id=$2 or exists(select 1 from proposal pr join proposal_line l on l.proposal_id=pr.id where pr.deal_id=d.id and pr.stage<>'withdrawn' and l.product_id=$2)) and ($3::text is null or s.city=$3)`;
+  const SCHOOLS = `select s.id from school s where ($1::uuid is null or s.owner_id=$1 or s.cs_id=$1 or exists(select 1 from deal x where x.school_id=s.id and x.owner_id=$1)) and ($2::uuid is null or exists(select 1 from deal x where x.school_id=s.id and x.product_id=$2) or exists(select 1 from service x where x.school_id=s.id and x.product_id=$2)) and ($3::text is null or s.city=$3)`;
   const deals = await q.q(DEALS, P), ids = (await q.q(SCHOOLS, P)).map((r) => r.id as string);
   const stages = KINDS.deal.stages, label = (s: string) => stages.find((x) => x.id === s)?.label || s, chance = await weights(q);
   const closedIn = (x: Row) => x.closed_at && new Date(x.closed_at).toISOString().slice(0, 10) >= from;

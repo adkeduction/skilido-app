@@ -200,7 +200,7 @@ export async function healthFor(q: Q, ids: string[]): Promise<Record<string, Row
   return out;
 }
 export async function healthList(q: Q, me: Me) {
-  if (!boss(me) && !me.heads.length && !me.depts.includes("OPS")) throw denied();
+  if (!boss(me) && !me.depts.includes("OPS")) throw denied();
   const schools = await q.q("select s.id, s.name, s.city, s.renewal_on, s.stage, p.name owner from school s left join person p on p.id=coalesce(s.cs_id,s.owner_id) where s.stage in ('onboarding','live','at_risk') order by s.name limit 500");
   const h = await healthFor(q, schools.map((s) => s.id)), order: Row = { red: 0, yellow: 1, grey: 2, green: 3 };
   return { rows: schools.map((s): Row => ({ ...s, ...h[s.id], factors: undefined })).sort((a, b) => order[a.tone] - order[b.tone]), rules: await healthRules(q), factor: FACTOR, can: { manage: boss(me) } };
