@@ -117,13 +117,14 @@ export function ProposalForm({ deal, from, close }: { deal: Any; from?: Any; clo
 /* ───────── prices and closing rules, for management */
 const RULES: [string, string][] = [["proposal", "An approved proposal before “Proposal sent” and later"], ["agreement", "The signed agreement before “Signed”"], ["advance", "The advance received by Finance before “Won”"], ["spotlight", "Spotlight registration before “Won”"]];
 function Prices({ close }: { close: () => void }) {
-  const q = useGet("/pricing"), send = useSend(), [rows, setRows] = useState<Any>({}), [rules, setRules] = useState<Any | null>(null);
+  const q = useGet("/pricing"), send = useSend(), [rows, setRows] = useState<Any>({}), [rules, setRules] = useState<Any | null>(null), [parts, setParts] = useState<boolean | null>(null);
   const now = (r: Any) => ({ price: r.price, offered: r.offered, ...rows[r.id] }), r2 = rules || q.data?.rules || {};
-  const save = async (x: FormEvent) => { x.preventDefault(); if (await send.run("/pricing", { rows: q.data.rows.map((r: Any) => ({ id: r.id, ...now(r) })), rules: r2 }, "Saved")) close(); };
+  const save = async (x: FormEvent) => { x.preventDefault(); if (await send.run("/pricing", { rows: q.data.rows.map((r: Any) => ({ id: r.id, ...now(r) })), rules: r2, ...(parts == null ? {} : { schedule: parts }) }, "Saved")) close(); };
   return <Modal title="Programme prices" close={close}><form onSubmit={save} noValidate>
     <div className="db pr"><p className="soft">Price per student for a year, before GST. New proposals use these; approved ones keep their own figures.</p>
       {q.data?.rows.map((r: Any) => <div className="pr-price" key={r.id}><label className="pr-on"><input type="checkbox" checked={now(r).offered} onChange={(e) => setRows({ ...rows, [r.id]: { ...rows[r.id], offered: e.target.checked } })} /><span>{r.name}</span></label><Field f={{ t: "money", label: "Price", opt: false }} v={now(r).price} set={(x) => setRows((o: Any) => ({ ...o, [r.id]: { ...o[r.id], price: x } }))} /></div>)}
       <fieldset className="pr-part"><legend>A school can't move on without</legend>{RULES.map(([k, l]) => <label className="pr-on" key={k}><input type="checkbox" checked={r2[k] !== false} onChange={(e) => setRules({ ...r2, [k]: e.target.checked })} /><span>{l}</span></label>)}</fieldset>
+      <fieldset className="pr-part"><legend>Billing after a school is won</legend><label className="pr-on"><input type="checkbox" checked={parts ?? !!q.data?.schedule} onChange={(e) => setParts(e.target.checked)} /><span>Bill the rest after the advance in the calendar's instalments, 40 : 30 : 20 in June, September and December. Each is a draft for Finance to check. A sale made after one of those months has passed gets one balance invoice instead.</span></label></fieldset>
     </div>
     <div className="df">{send.e ? <span className="err grow" role="alert">{send.e.message}</span> : <span className="grow" />}<button type="button" className="btn q x-cancel" onClick={close}>Cancel</button><button className="btn p" disabled={send.busy || !q.data}>Save</button></div>
   </form></Modal>;

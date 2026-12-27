@@ -107,7 +107,7 @@ test("A live school gets a delivery plan that needs proof and reasons, and its h
   refused(await W.fellow1.try("POST", "/delivery/plan", { school_id: s }));
   const made = (await W.ops.post("/delivery/plan", { school_id: s })).made; assert.ok(made > 10, String(made));
   assert.equal((await W.ops.post("/delivery/plan", { school_id: s })).made, 0);
-  const rows = (await W.ops.get(`/school/${s}`)).delivery, cal = rows.find((r: any) => r.title === "Agree the academic year calendar"), report = rows.find((r: any) => r.title === "End-of-year impact report"), renew = rows.find((r: any) => r.title === "Start the renewal discussion");
+  const rows = (await W.ops.get(`/school/${s}`)).delivery, cal = rows.find((r: any) => r.title === "Set up app access for teachers and parents"), report = rows.find((r: any) => r.title === "Present the annual impact report"), renew = rows.find((r: any) => r.title === "Renewal sign-off with 10% advance");
   assert.equal(renew.waits_for, report.title);
   refused(await W.ops.try("POST", `/delivery/${cal.id}`, { stage: "done" }));
   await W.ops.post(`/delivery/${cal.id}`, { stage: "done", files: [await pdf(w, W.ops)] });

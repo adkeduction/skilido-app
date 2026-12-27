@@ -45,7 +45,7 @@ const setsPrices = (me: Me) => me.ceo || me.heads.includes("OPS");
 const offered = async (q: Q) => (await setting<string[] | undefined>(q, "proposal_programmes")) || DEFAULT_PROGRAMMES;
 export async function pricing(q: Q, me: Me) {
   const on = await offered(q), rows = await q.q("select id, name, type, price, gst_pct from product where stage='active' order by name");
-  return { rows: rows.map((p) => ({ ...p, price: p.price == null ? null : Number(p.price), offered: on.includes(p.name) })), can: setsPrices(me), max: MAX_DISCOUNT, rules: await wonRules(q) };
+  return { rows: rows.map((p) => ({ ...p, price: p.price == null ? null : Number(p.price), offered: on.includes(p.name) })), can: setsPrices(me), max: MAX_DISCOUNT, rules: await wonRules(q), schedule: (await setting<boolean>(q, "pay_schedule")) === true };
 }
 export async function savePricing(c: Ctx, b: Row) {
   if (!setsPrices(c.me)) throw denied("The CEO or the Head of Operations sets programme prices.");
@@ -58,6 +58,7 @@ export async function savePricing(c: Ctx, b: Row) {
   }
   if (rows.length) await put(c, "proposal_programmes", names);
   if (b.rules) { const was = await wonRules(c), next = Object.fromEntries(Object.keys(was).map((k) => [k, b.rules[k] !== false])); await put(c, "won_rules", next); await audit(c, "changed closing rules", "setting", null, "won_rules", { from: was, to: next }); }
+  if (b.schedule !== undefined && !!b.schedule !== ((await setting<boolean>(c, "pay_schedule")) === true)) { await put(c, "pay_schedule", !!b.schedule); await audit(c, "changed billing instalments", "setting", null, "pay_schedule", { on: !!b.schedule }); }
   c.touched.add("product"); c.touched.add("setting"); return pricing(c, c.me);
 }
 const put = (c: Ctx, key: string, v: unknown) => c.q("insert into setting(key,value) values($1,$2) on conflict(key) do update set value=excluded.value", [key, JSON.stringify(v)]);

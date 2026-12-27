@@ -1,5 +1,6 @@
 // How departments connect. Finished work in one place starts the next piece of work somewhere else.
-import { onLive } from "./delivery.ts";
+import { calendarTick, makePlan, onLive, planOn } from "./delivery.ts";
+import { instalments, yearFor } from "./calendar.ts";
 import { AREA } from "./kinds.ts"; import { pickSql, seesHr  } from "./scope.ts";
 import { create, guard, move as moveRecord, onCreate, onStage } from "./records.ts";
 import { filesOf, attach } from "./files.ts"; import { fromFeed } from "./time.ts"; import { audit, ceoId, headOf, leadOf, nextKey, notify, setting, type Ctx } from "./ctx.ts";
@@ -26,9 +27,9 @@ const tellLead = async (c: Ctx, d: Row) => { const l = await c.one("select * fro
 /** Signing raises the advance invoice, so Finance can receive the money before the school is won. */
 const advanceBill = async (c: Ctx, d: Row) => { const amount = await advanceOf(c, d); if (amount <= 0 || (await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage<>'void'", [d.id]))) return; await bill(c, d, "advance", amount, addDays(today(), 10)); };
 /** One invoice part, split across the programmes of the accepted proposal. */
-async function bill(c: Ctx, d: Row, part: "advance" | "balance", amount: number, due: string) {
+async function bill(c: Ctx, d: Row, part: "advance" | "balance", amount: number, due: string, called: string = part) {
   const lines = await programmes(c, d), all = lines.reduce((s, l) => s + l.value, 0) || 1; let left = amount;
-  await saveInvoice(c, { part, school_id: d.school_id, deal_id: d.id, due_on: due, lines: lines.map((l, i) => { const rate = i === lines.length - 1 ? left : Math.round((amount * l.value) / all); left -= rate; return { description: `${l.name}, ${l.students} students: ${part}`, qty: 1, rate, gst_pct: l.gst_pct ?? 18, product_id: l.product_id }; }).filter((l) => l.rate > 0) });
+  await saveInvoice(c, { part, school_id: d.school_id, deal_id: d.id, due_on: due, lines: lines.map((l, i) => { const rate = i === lines.length - 1 ? left : Math.round((amount * l.value) / all); left -= rate; return { description: `${l.name}, ${l.students} students: ${called}`, qty: 1, rate, gst_pct: l.gst_pct ?? 18, product_id: l.product_id }; }).filter((l) => l.rate > 0) });
 }
 /** What was sold: the proposal's programmes, or the one on the deal. */
 async function programmes(c: Ctx, d: Row): Promise<Row[]> {
@@ -43,14 +44,20 @@ onStage.deal = async (c, d) => { if (d.stage === "signed") { const rules = await
   const needs: Row[] = []; for (const x of sold) for (const n of await c.q("select pi.*, i.name from product_item pi join item i on i.id=pi.item_id where product_id=$1", [x.product_id])) needs.push({ ...n, students: x.students });
   for (const [i, x] of steps.entries()) { const who = await headOf(c, x.dept), skip = (x.auto === "material" && !needs.length) || (["invoice", "money"].includes(x.auto || "") && adv <= 0); await c.q("insert into launch_step(launch_id,pos,dept,owner_id,title,due_on,auto,last,priority,after,needs_proof) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [L.id, i, x.dept, who, x.title, addDays(on, x.day), skip ? null : x.auto || null, !!x.last, x.priority || "Normal", x.after || [], !!x.proof]); await notify(c, who, `${s.name}: ${x.title}`, { detail: `Due ${nice(addDays(on, x.day))}. ${d.title} was won${c.me ? ` by ${c.me.name}` : ""}.`, href: `?r=launch:${L.id}`, level: "act" }); }
   for (const x of sold) await create(c, "service", { title: x.name, school_id: s.id, product_id: x.product_id, students: x.students, starts_on: on, ends_on: addMonths(on, 12), deal_id: d.id, owner_id: ops });
-  await advanceBill(c, d); if (d.value - adv > 0) await bill(c, d, "balance", d.value - adv, addDays(on, 90));
+  await advanceBill(c, d); if (d.value - adv > 0) {
+    const parts = instalments(d.value - adv, yearFor(on));   // a sale after an instalment's month has passed keeps one balance, so nothing falls due all at once
+    if (parts.every((x) => x.due >= `${on.slice(0, 7)}-01`) && (await setting<boolean>(c, "pay_schedule"))) { for (const [i, x] of parts.entries()) if (x.amount > 0) await bill(c, d, "balance", x.amount, x.due > addDays(on, 10) ? x.due : addDays(on, 10), `instalment ${i + 1} of 3`); }
+    else await bill(c, d, "balance", d.value - adv, addDays(on, 90));
+  }
   const paid = await c.one("select stage from invoice where deal_id=$1 and part='advance' and stage<>'void'", [d.id]); if (paid && paid.stage !== "draft") await tickAuto(c, d.id, "invoice"); if (paid?.stage === "paid") await tickAuto(c, d.id, "money");
   for (const n of needs) await create(c, "need", { school_id: s.id, item_id: n.item_id, qty: Math.max(1, Math.ceil(+(n.per_student * n.students).toFixed(6))), needed_on: addDays(on, 18), deal_id: d.id, owner_id: await headOf(c, "LOGI") });
   await c.q("update proposal set stage='accepted', rev=rev+1 where deal_id=$1 and stage in ('approved','sent')", [d.id]);
   await create(c, "session", { title: `Teacher training: ${p.name}`, type: "Teacher training", school_id: s.id, deal_id: d.id, owner_id: await headOf(c, "LND") });
+  if (await planOn(c)) await makePlan(c, s.id);
   await c.q("update lead set stage='won', closed_at=hq_now(), rev=rev+1 where deal_id=$1 and stage<>'won'", [d.id]); c.touched.add("lead"); await notify(c, await ceoId(c), `${s.name} signed: ${inr(d.value)}`, { detail: d.title, href: `?r=school:${s.id}` }); for (const t of ["school", "launch", "invoice"]) c.touched.add(t);
 }); };
 export async function tickAuto(c: Ctx, dealId: string, auto: string) {
+  if (auto === "material" || auto === "training") { const d = await c.one("select school_id from deal where id=$1", [dealId]); if (d) await calendarTick(c, d.school_id, auto, dealId); }
   for (const s of await c.q("select s.* from launch_step s join launch l on l.id=s.launch_id where l.deal_id=$1 and s.auto=$2 and s.done_at is null", [dealId, auto])) await finish(c, s);
 }
 /** When the record behind a step is cancelled, nothing would ever tick it. A person ticks it instead. */

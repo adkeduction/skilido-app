@@ -55,13 +55,13 @@ export function SchoolPlan({ id, rows, can }: { id: string; rows: Any[]; can: bo
     {rows.length > show.length || all ? <button className="btn q s" onClick={() => set(!all)}>{all ? "Show what's open" : `Show all ${rows.length}`}</button> : null}</section>;
 }
 
-export default function Delivery() {
+export default function Delivery({ dept }: { /** Only this department's share of the school year. */ dept?: string }) {
   const [f, setF] = useState("soon"), [pick] = useParam("d"), [edit, setEdit] = useState<"" | "plan" | "health">(""), go = useGo();
-  const q = useGet<Any>(pick ? `/delivery?id=${pick}` : `/delivery?filter=${f}`), h = useGet<Any>("/health/schools"), attention: Any[] = h.data?.rows.filter((r: Any) => r.tone === "red" || r.tone === "yellow") || [], manage = q.data?.can.manage;
-  return <><Head title="Delivery" />
+  const q = useGet<Any>(pick ? `/delivery?id=${pick}` : `/delivery?filter=${f}${dept ? `&dept=${dept}` : ""}`), h = useGet<Any>("/health/schools"), attention: Any[] = h.data?.rows.filter((r: Any) => r.tone === "red" || r.tone === "yellow") || [], manage = q.data?.can.manage;
+  return <>{!dept && <Head title="Delivery" />}
     <div className="row wrap" style={{ marginBottom: 12 }}>{!pick && <select className="in" style={{ width: "auto" }} aria-label="Which work" value={f} onChange={(z) => setF(z.target.value)}><option value="soon">Due in 30 days</option><option value="late">Overdue</option><option value="all">Everything open</option><option value="done">Finished</option></select>}
-      {pick && <button className="btn s" onClick={() => go("/delivery")}>Show all work</button>}<span className="grow" />{manage && <><button className="btn s" onClick={() => setEdit("plan")}>Delivery templates</button><button className="btn s" onClick={() => setEdit("health")}>Health rules</button></>}</div>
-    {!!attention.length && !pick && <section className="sect"><header><h2>Schools needing attention</h2><span className="n small">{attention.length}</span></header><div className="list">{attention.slice(0, 8).map((r: Any) => <button key={r.id} className="item go" onClick={() => go(`?r=school:${r.id}`)}><span className="grow"><span className="ttl">{r.name}</span><span className="sub">{r.why.slice(0, 2).join(", ")}{r.owner ? `. With ${r.owner}` : ""}</span></span><HealthPill tone={r.tone} /></button>)}</div></section>}
+      {pick && <button className="btn s" onClick={() => go("/delivery")}>Show all work</button>}<span className="grow" />{manage && !dept && <><button className="btn s" onClick={() => setEdit("plan")}>Delivery templates</button><button className="btn s" onClick={() => setEdit("health")}>Health rules</button></>}</div>
+    {!!attention.length && !pick && !dept && <section className="sect"><header><h2>Schools needing attention</h2><span className="n small">{attention.length}</span></header><div className="list">{attention.slice(0, 8).map((r: Any) => <button key={r.id} className="item go" onClick={() => go(`?r=school:${r.id}`)}><span className="grow"><span className="ttl">{r.name}</span><span className="sub">{r.why.slice(0, 2).join(", ")}{r.owner ? `. With ${r.owner}` : ""}</span></span><HealthPill tone={r.tone} /></button>)}</div></section>}
     <Load q={q}>{(d) => <section className="sect"><header><h2>Work to deliver</h2><span className="n small">{d.count.late} overdue, {d.count.soon} due in 30 days</span></header>
       {d.rows.length ? <DeliveryList key={f + pick} rows={d.rows} school open={pick} /> : <Empty>{d.on ? "Nothing matches this view." : "The delivery plan is not switched on yet. Check the templates, then switch it on."}</Empty>}</section>}</Load>
     {edit === "plan" && <Templates close={() => setEdit("")} />}{edit === "health" && <Rules close={() => setEdit("")} />}</>;
@@ -74,23 +74,27 @@ function Templates({ close }: { close: () => void }) {
 function Editor({ d, close }: { d: Any; close: () => void }) {
   const [L, set] = useState<Any[]>(d.rows), [on, setOn] = useState<boolean>(d.on), [prog, setProg] = useState(d.programmes[0]), [e, err] = useState(""), ed = (x: Any, c: Any) => set(L.map((y) => (y === x ? { ...y, ...c } : y)));
   const save = () => api("/delivery/templates", { rows: L, on }).then(() => { refresh(); toast("Saved"); close(); }).catch((z: any) => err(z.message)), shown = L.filter((x) => x.programme === prog);
-  return <><div className="db pr"><p className="soft">These are reference steps to start from, not Skilido's agreed schedule. Replace them with your own procedures. Changes apply to plans made from now on.</p>
+  return <><div className="db pr"><p className="soft">These start from the Skilido services and implementation calendar. Changes apply to plans made from now on.</p>
     <label className="row"><input type="checkbox" checked={on} onChange={(z) => setOn(z.target.checked)} />Make a plan automatically when a school goes live</label>
     <div className="row wrap" role="group" aria-label="Programme">{d.programmes.map((p: string) => <button key={p} type="button" className={"btn s" + (p === prog ? " p" : " q")} aria-pressed={p === prog} onClick={() => setProg(p)}>{p}</button>)}</div>
     {shown.map((x) => <div className="tp" key={L.indexOf(x)}>
       <input className="in tp-name" aria-label="Task" value={x.title} onChange={(z) => ed(x, { title: z.target.value })} />
       <label>Type<select className="in" value={x.kind} onChange={(z) => ed(x, { kind: z.target.value })}>{d.kinds.map((k: string) => <option key={k}>{k}</option>)}</select></label>
-      <label>Department<select className="in" value={x.dept} onChange={(z) => ed(x, { dept: z.target.value })}>{["OPS", "LD", "LOGI", "SALES", "TECH", "MKT", "FIN", "HR"].map((k) => <option key={k} value={k}>{DEPT[k]}</option>)}</select></label>
-      <label>First on day<input className="in" inputMode="numeric" value={x.start_day} onChange={(z) => ed(x, { start_day: z.target.value })} /></label>
-      <label>Times<input className="in" inputMode="numeric" value={x.times} onChange={(z) => ed(x, { times: z.target.value })} /></label>
-      <label>Days between<input className="in" inputMode="numeric" value={x.every_days} onChange={(z) => ed(x, { every_days: z.target.value })} /></label>
+      <label>Department<select className="in" value={x.dept} onChange={(z) => ed(x, { dept: z.target.value })}>{["OPS", "LND", "LOGI", "SALES", "TECH", "MKT", "FIN", "HR"].map((k) => <option key={k} value={k}>{DEPT[k]}</option>)}</select></label>
+      <label>From<select className="in" value={x.m_from ?? ""} onChange={(z) => ed(x, z.target.value === "" ? { m_from: null, m_to: null } : { m_from: +z.target.value, m_to: Math.max(+z.target.value, x.m_to ?? +z.target.value), start_day: 0, times: 1, every_days: x.every_days ? 30 : 0 })}><option value="">Days after go-live</option>{MONTHS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      {x.m_from != null ? <><label>Until<select className="in" value={x.m_to ?? x.m_from} onChange={(z) => ed(x, { m_to: +z.target.value })}>{MONTHS.filter(([v]) => v >= x.m_from).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label className="row"><input type="checkbox" checked={!!x.every_days} onChange={(z) => ed(x, { every_days: z.target.checked ? 30 : 0 })} />Every month</label></>
+        : <><label>First on day<input className="in" inputMode="numeric" value={x.start_day} onChange={(z) => ed(x, { start_day: z.target.value })} /></label>
+          <label>Times<input className="in" inputMode="numeric" value={x.times} onChange={(z) => ed(x, { times: z.target.value })} /></label>
+          <label>Days between<input className="in" inputMode="numeric" value={x.every_days} onChange={(z) => ed(x, { every_days: z.target.value })} /></label></>}
       <label>Waits for<select className="in" value={x.after_title} onChange={(z) => ed(x, { after_title: z.target.value })}><option value="">Nothing</option>{L.filter((y) => y !== x && (y.programme === x.programme || y.programme === d.programmes[0])).map((y) => <option key={L.indexOf(y)} value={y.title}>{y.title}</option>)}</select></label>
       <label className="row"><input type="checkbox" checked={!!x.needs_proof} onChange={(z) => ed(x, { needs_proof: z.target.checked })} />Needs proof</label>
       <button type="button" className="btn q s" onClick={() => set(L.filter((y) => y !== x))}>Remove</button></div>)}
-    <div><button type="button" className="btn s" onClick={() => set([...L, { programme: prog, title: "", kind: "Milestone", dept: "OPS", start_day: 30, times: 1, every_days: 0, after_title: "", needs_proof: true }])}>Add a task for {prog}</button></div></div>
+    <div><button type="button" className="btn s" onClick={() => set([...L, { programme: prog, title: "", kind: "Milestone", dept: "OPS", m_from: 1, m_to: 1, lane: "other", start_day: 0, times: 1, every_days: 0, after_title: "", needs_proof: true }])}>Add a task for {prog}</button></div></div>
     <div className="df">{e && <span className="err grow" role="alert">{e}</span>}<button className="btn q x-cancel" onClick={close}>Cancel</button><button className="btn p" onClick={save}>Save</button></div></>;
 }
-const DEPT: Any = { OPS: "Operations", LD: "Learning & Development", LOGI: "Logistics", SALES: "Sales", TECH: "Technology", MKT: "Marketing", FIN: "Finance", HR: "HR" };
+const MONTHS: [number, string][] = [[-6, "Before the year (Dec–Apr)"], [-1, "May"], [0, "June"], [1, "July"], [2, "August"], [3, "September"], [4, "October"], [5, "November"], [6, "December"], [7, "January"], [8, "February"], [9, "March"], [10, "April"]];
+const DEPT: Any = { OPS: "Operations", LND: "Learning & Development", LOGI: "Logistics", SALES: "Sales", TECH: "Technology", MKT: "Marketing", FIN: "Finance", HR: "HR" };
 
 function Rules({ close }: { close: () => void }) {
   const q = useGet<Any>("/health/schools");

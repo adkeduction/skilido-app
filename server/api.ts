@@ -1,6 +1,7 @@
 // The HTTP layer. Thin on purpose: every rule lives in the modules it calls.
 import * as Dl from "./delivery.ts";
 import { lifecycle } from "./lifecycle.ts";
+import { saveSignoff, yearView } from "./year.ts";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import * as S from "./signin.ts";
@@ -21,12 +22,12 @@ import * as X from "./txn.ts"; import { activity, command } from "./command.ts";
 
 type Env = { Variables: { me: Me; real?: Me; portals?: string[]; portal?: string | null } };   // real: who is signed in, while they look at someone else's screens
 const TABS: Record<string, [string, string][]> = {   // what each workspace shows, in order; heads see all, staff see the ones marked with *
-  SALES: [["overview", "Overview"], ["lifecycle*", "Lifecycle"], ["desk*", "My day"], ["team", "Teams"], ["deal*", "Pipeline"], ["proposal*", "Proposals"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"], ["plan*", "Work plan"]],
-  MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"], ["plan*", "Work plan"]],
-  OPS: [["overview", "Overview"], ["lifecycle*", "Lifecycle"], ["proposal*", "Approvals"], ["delivery*", "Delivery"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"], ["compliance*", "Compliance"], ["plan*", "Work plan"]],
-  LOGI: [["overview", "Overview"], ["item*", "Stock"], ["need*", "Deliveries"], ["moves*", "Stock history"], ["orders*", "Orders"], ["vendor*", "Suppliers"], ["asset*", "Assets"], ["plan*", "Work plan"]],
-  LND: [["overview*", "Overview"], ["content*", "Content"], ["session*", "Training"], ["feedback*", "Feedback"], ["need*", "Material needs"], ["plan*", "Work plan"]],
-  TECH: [["overview", "Overview"], ["issue*", "Issues"], ["feature*", "Roadmap"], ["sprint*", "Sprints"], ["release*", "Releases"], ["system*", "Systems"], ["incident*", "Incidents"], ["subscription", "Subscriptions"], ["product*", "Products"], ["plan*", "Work plan"]],
+  SALES: [["overview", "Overview"], ["lifecycle*", "Lifecycle"], ["desk*", "My day"], ["team", "Teams"], ["deal*", "Pipeline"], ["proposal*", "Proposals"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"], ["delivery*", "School work"], ["plan*", "Work plan"]],
+  MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"], ["delivery*", "School work"], ["plan*", "Work plan"]],
+  OPS: [["overview", "This month"], ["calendar*", "Year calendar"], ["lifecycle*", "Lifecycle"], ["proposal*", "Approvals"], ["delivery*", "Delivery"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"], ["compliance*", "Compliance"], ["plan*", "Work plan"]],
+  LOGI: [["overview", "Overview"], ["item*", "Stock"], ["need*", "Deliveries"], ["moves*", "Stock history"], ["orders*", "Orders"], ["vendor*", "Suppliers"], ["asset*", "Assets"], ["delivery*", "School work"], ["plan*", "Work plan"]],
+  LND: [["overview*", "Overview"], ["content*", "Content"], ["session*", "Training"], ["feedback*", "Feedback"], ["need*", "Material needs"], ["delivery*", "School work"], ["plan*", "Work plan"]],
+  TECH: [["overview", "Overview"], ["issue*", "Issues"], ["feature*", "Roadmap"], ["sprint*", "Sprints"], ["release*", "Releases"], ["system*", "Systems"], ["incident*", "Incidents"], ["subscription", "Subscriptions"], ["product*", "Products"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   FIN: [["overview", "Overview"], ["entries", "Money in and out"], ["ledger", "Books"], ["sheet", "Year sheet"], ["invoices", "Invoices"], ["bills", "Bills"], ["claims", "Claims"], ["payroll", "Payroll"], ["subscription", "Subscriptions"], ["filing", "GST and tax"], ["budget", "Budget"], ["profit", "Profit and loss"], ["cash", "Cash flow"], ["spend", "Spending"], ["profitability", "Profitability"], ["plan*", "Work plan"]],
   HR: [["overview", "Overview"], ["opening", "Openings"], ["candidate", "Candidates"], ["interview", "Interviews"], ["people", "People"], ["onboarding", "Onboarding"], ["paper", "Documents"], ["letters", "Letters"], ["concern", "Concerns"], ["attendance", "Attendance"], ["holiday", "Holidays"], ["payroll", "Payroll"], ["plan*", "Work plan"]] };
 export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The address people open, for the fingerprint check. */ site?: string; /** Only for a database that holds nothing but sample records. */ open?: boolean } = {}) {
@@ -162,6 +163,8 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   post("/delivery/plan", (x, b) => Dl.planFor(x, b));
   post("/delivery/:id", (x, b, c) => Dl.setDelivery(x, p(c, "id"), b));
   get("/lifecycle", (me, c) => lifecycle(db, me, c.req.query()));
+  get("/year", (me, c) => yearView(db, me, c.req.query()));
+  post("/year/signoff", (x, b) => saveSignoff(x, b));
   get("/health/schools", (me) => Dl.healthList(db, me));
   post("/health/rules", (x, b) => Dl.saveHealthRules(x, b));
   get("/sales/deal/:id/record", (me, c) => SR.dealRecord(db, me, p(c, "id"))); post("/sales/deal/:id/agreement", (x, b, c) => SR.addAgreement(x, p(c, "id"), b));
