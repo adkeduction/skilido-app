@@ -1,12 +1,26 @@
--- The school year from the services and implementation calendar: plan rows gain the months they belong to, and each year ends in a sign-off.
--- Months are counted from June (0) to April (10); May is -1, and December to April before the year starts is -6 to -2. Nothing is removed.
-alter table delivery_template add column lane text not null default '', add column service integer not null default 0 check (service between 0 and 12),
-  add column m_from integer check (m_from between -6 and 10), add column m_to integer check (m_to between -6 and 10), add column auto text not null default '';
-alter table delivery add column lane text not null default '', add column service integer not null default 0, add column starts_on date, add column year integer, add column auto text not null default '';
-create index on delivery(year, lane);
+-- The school year runs May to April. Each year has its own service calendar, each piece of work keeps a code from year to year, and each year ends in a sign-off.
+-- Months are counted from June (0) to April (10); May is -1. Nothing is removed.
+alter table delivery_template
+  add column year integer check (year between 2024 and 2060),
+  add column code text not null default '', add column service text not null default '',
+  add column step text not null default 'delivery' check (step in ('delivery','reviews')),
+  add column m_from integer check (m_from between -1 and 10), add column m_to integer check (m_to between -1 and 10),
+  add column auto text not null default '', add column point text not null default '', add column after_code text not null default '';
+create unique index on delivery_template(year, code) where year is not null;
+alter table delivery
+  add column service text not null default '', add column step text not null default 'delivery' check (step in ('delivery','reviews')),
+  add column starts_on date, add column year integer, add column auto text not null default '',
+  add column point text not null default '', add column moved boolean not null default false;
+create index on delivery(year, step);
+create table service_year (
+  year integer primary key check (year between 2024 and 2060),
+  rev integer not null default 0, applied integer not null default 0,
+  changed_at timestamptz not null default hq_now(), changed_by uuid references person(id));
+alter table service_year enable row level security;
 
 -- A plan written before the calendar keeps its rows, each under its school year, and the old plan rows retire so the calendar takes their place.
-update delivery d set lane = 'other', year = (extract(year from coalesce(s.starts_on, d.planned_on))::int + (extract(month from coalesce(s.starts_on, d.planned_on))::int = 12)::int) from service s where s.id = d.service_id;
+update delivery d set step = case when d.kind in ('Review','Feedback','Report','Renewal') then 'reviews' else 'delivery' end,
+  year = (extract(year from coalesce(s.starts_on, d.planned_on))::int + (extract(month from coalesce(s.starts_on, d.planned_on))::int = 12)::int) from service s where s.id = d.service_id;
 update delivery_template set active = false;
 -- One piece of work per service, school year and month, so a service that runs a second year can be planned again.
 drop index if exists delivery_service_id_template_id_seq_idx;

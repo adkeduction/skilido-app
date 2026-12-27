@@ -1,92 +1,49 @@
 // What happens to a school after it goes live: the dated delivery plan, how healthy the relationship is, and renewal.
 // The plan and the health rules below are starting references. Management replaces them on screen; nothing here is a promise to a school.
 import type { Q, Row } from "./db.ts";
-import { ANY, CALENDAR, COLS, LANES, coversFrom, firstOf, lastOf, monthName, yearFor, yearNow } from "./calendar.ts";
+import { ANY, coversFrom, slots, yearFor, yearNow } from "./calendar.ts";
+import { calendarFor } from "./servicecal.ts";
 import { audit, headOf, notify, setting, type Ctx, type Me } from "./ctx.ts";
 import { attach, filesOf, fileReaders } from "./files.ts";
-import { addDays, bad, denied, isDate, isId, missing, today } from "./util.ts";
+import { addDays, bad, denied, isDate, isId, missing, monthEnd, today } from "./util.ts";
 
-export { ANY };
-export const KINDS_OF_WORK = ["Calendar", "Milestone", "Training", "Teacher support", "Material", "School visit", "Participation", "Review", "Feedback", "Report", "Renewal"];
 export const DEPT_CODES = ["OPS", "LND", "LOGI", "SALES", "TECH", "FIN", "MKT", "HR"];
 
-const boss = (me: Me) => me.ceo || me.heads.includes("OPS");
-const fits = (programme: string, product: string) => programme === ANY || product.toLowerCase().startsWith(programme.toLowerCase());
+/** The CEO or the Head of Operations. */
+export const boss = (me: Me) => me.ceo || me.heads.includes("OPS");
+export const fits = (programme: string, product: string) => programme === ANY || product.toLowerCase().startsWith(programme.toLowerCase());
 export const planOn = async (q: Q) => (await setting<boolean>(q, "delivery_on")) === true;
-const keep = (c: Ctx, key: string, value: unknown) => c.q("insert into setting(key,value) values($1,$2) on conflict(key) do update set value=excluded.value", [key, JSON.stringify(value)]);
-const rowsOf = (q: Q) => q.q("select * from delivery_template where active order by pos, title");
-async function ensureTemplates(c: Ctx) {
-  if (await c.one("select 1 from delivery_template where lane<>'' limit 1")) return;   // rows from before the calendar don't count
-  for (const [i, x] of CALENDAR.entries()) await c.q("insert into delivery_template(programme,title,kind,dept,start_day,every_days,times,needs_proof,after_title,pos,lane,service,m_from,m_to,auto) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)", [x.programme, x.title, x.kind, x.dept, x.start_day, x.every_days, x.times, x.needs_proof, x.after_title, i, x.lane, x.service, x.m_from, x.m_to, x.auto]);
-}
+export const keep = (c: Ctx, key: string, value: unknown) => c.q("insert into setting(key,value) values($1,$2) on conflict(key) do update set value=excluded.value", [key, JSON.stringify(value)]);
 
-export async function templates(q: Q, me: Me) {
-  if (!boss(me) && !me.heads.length) throw denied();
-  const rows = await rowsOf(q), used = !!(await q.one("select 1 from delivery_template where lane<>'' limit 1"));
-  return { rows: used ? rows : CALENDAR.map((x, i) => ({ ...x, pos: i })), saved: used, on: await planOn(q), kinds: KINDS_OF_WORK, programmes: [ANY, "3L", "LEAP", "Spotlight"], can: { manage: boss(me) } };
-}
-export async function saveTemplates(c: Ctx, b: Row) {
-  if (!boss(c.me)) throw denied("Only the CEO or the Head of Operations changes the delivery plan.");
-  const v = b.rows; if (!Array.isArray(v) || !v.length || v.length > 120) throw bad("Keep between 1 and 120 rows in the plan.");
-  const clean = v.map((x: Row, i: number) => {
-    const title = String(x?.title || "").trim().slice(0, 160), n = (k: string, lo: number, hi: number) => { const y = Number(x[k] ?? lo); if (!Number.isInteger(y) || y < lo || y > hi) throw bad(`Check the numbers for “${title || "row " + (i + 1)}”.`); return y; };
-    if (!title || !KINDS_OF_WORK.includes(x.kind) || !DEPT_CODES.includes(x.dept)) throw bad("Every row needs a name, a type and a department.");
-    const month = (k: string) => (x[k] === "" || x[k] == null ? null : n(k, -6, 10)), from = month("m_from"), to = month("m_to") ?? from;
-    if (from != null && to! < from) throw bad(`“${title}” ends before it starts.`);
-    const times = n("times", 1, 52), every = n("every_days", 0, 366); if (from == null && times > 1 && !every) throw bad(`Say how often “${title}” repeats.`);
-    return { id: isId(x.id) ? x.id : null, vals: [String(x.programme || ANY).trim().slice(0, 80) || ANY, title, x.kind, x.dept, n("start_day", 0, 730), every, times, !!x.needs_proof, String(x.after_title || "").slice(0, 160), i, String(x.lane || "other").slice(0, 40), Number.isInteger(x.service) && x.service >= 0 && x.service <= 12 ? x.service : 0, from, to, ["material", "training"].includes(x.auto) ? x.auto : ""] };
-  });
-  const kept: string[] = [];
-  for (const x of clean) {
-    const r = x.id && (await c.one("update delivery_template set programme=$2,title=$3,kind=$4,dept=$5,start_day=$6,every_days=$7,times=$8,needs_proof=$9,after_title=$10,pos=$11,lane=$12,service=$13,m_from=$14,m_to=$15,auto=$16,active=true where id=$1 returning id", [x.id, ...x.vals]));
-    kept.push(r ? r.id : (await c.one("insert into delivery_template(programme,title,kind,dept,start_day,every_days,times,needs_proof,after_title,pos,lane,service,m_from,m_to,auto) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id", x.vals))!.id);
-  }
-  await c.q("update delivery_template set active=false where id<>all($1::uuid[])", [kept]);
-  if (b.on != null) await keep(c, "delivery_on", !!b.on);
-  await audit(c, "changed", null, null, "Delivery plan", { rows: kept.length, on: b.on });
-}
-
-/** Writes the school's year from the calendar, for every service being set up or running. Running it again adds only what is missing. */
-export async function makePlan(c: Ctx, schoolId: string, o: { manual?: boolean; year?: number; quiet?: boolean } = {}) {
-  await ensureTemplates(c);
-  const list = await rowsOf(c), school = (await c.one("select * from school where id=$1", [schoolId]))!, d = today();
+/** Writes the school's year from the calendar, for every service being set up or running. Running it again adds only what is missing.
+ *  `only` leaves out services whose year comes out different. */
+export async function makePlan(c: Ctx, schoolId: string, o: { manual?: boolean; year?: number; only?: number; quiet?: boolean } = {}) {
+  const school = (await c.one("select * from school where id=$1", [schoolId]))!, d = today(), calendar = new Map<number, Row[]>();
   // newest first, so a renewal's service carries the new year
   const services = await c.q("select s.*, p.name product from service s join product p on p.id=s.product_id where s.school_id=$1 and s.stage in ('to_activate','active') order by s.starts_on desc nulls last, s.created_at desc, s.id", [schoolId]);
   const owner: Record<string, string> = {}, who = async (dept: string) => dept === "OPS" && school.cs_id ? school.cs_id : (owner[dept] ||= await headOf(c, dept));
   const had = new Set((await c.q("select template_id, year, seq from delivery where school_id=$1", [schoolId])).map((r) => `${r.template_id}|${r.year}|${r.seq}`));
   // a year planned before the calendar is left as it is
-  const old = new Set((await c.q("select distinct d.year from delivery d join delivery_template t on t.id=d.template_id where d.school_id=$1 and t.lane=''", [schoolId])).map((r) => r.year));
+  const old = new Set((await c.q("select distinct d.year from delivery d join delivery_template t on t.id=d.template_id where d.school_id=$1 and t.year is null", [schoolId])).map((r) => r.year));
   const proof = await c.q("select l.deal_id, s.auto from launch_step s join launch l on l.id=s.launch_id where l.school_id=$1 and l.stage<>'cancelled' and s.done_at is not null and s.auto is not null", [schoolId]);
   const made: Row[] = [];
   for (const s of services) {
     const start = s.starts_on || d, end = s.ends_on || addDays(start, 365), first = yearFor(start);
     const year = o.year ? Math.max(o.year, first) : Number((await c.one("select max(year) y from delivery where service_id=$1", [s.id]))?.y) || Math.max(first, yearNow(d));
-    if (year < yearNow(d) || old.has(year) || (s.ends_on && s.ends_on < coversFrom(year))) continue;
-    const add = async (x: Row, seq: number, title: string, from: string, due: string) => {
-      const key = `${x.id}|${year}|${seq}`; if (had.has(key)) return; had.add(key);
-      const done = !!x.auto && !!s.deal_id && proof.some((p) => p.deal_id === s.deal_id && p.auto === x.auto);
-      const r = await c.one("insert into delivery(school_id,service_id,template_id,title,kind,dept,owner_id,planned_on,needs_proof,seq,sample,lane,service,starts_on,year,auto,stage,done_on,note) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) on conflict (service_id, template_id, year, seq) do nothing returning *",
-        [schoolId, s.id, x.id, title, x.kind, x.dept, await who(x.dept), due, x.needs_proof, seq, c.sample, x.lane, x.service, from, year, x.auto, done ? "done" : "planned", done ? d : null, done ? "Already confirmed during onboarding" : ""]);
-      if (r) made.push({ ...r, after_title: x.after_title });
-    };
-    for (const x of list) {
+    if (year < yearNow(d) || (o.only && year !== o.only) || old.has(year) || (s.ends_on && s.ends_on < coversFrom(year))) continue;
+    if (!calendar.has(year)) calendar.set(year, await calendarFor(c, year));
+    for (const x of calendar.get(year)!) {
       if (!fits(x.programme, s.product)) continue;
-      if (x.m_from != null && x.every_days) {   // once a month, for the months that are still ahead of the school
-        for (let m = x.m_from; m <= x.m_to; m++) { const due = lastOf(year, m); if (due < start || (o.manual && due < d)) continue; await add(x, m + 10, `${x.title}, ${monthName(year, m)}`, firstOf(year, m), due); }
-      } else if (x.m_from != null) {
-        let from = firstOf(year, x.m_from), due = lastOf(year, x.m_to);
-        if (due < (o.manual ? d : start)) { if (x.m_to > 1) continue; from = d; due = addDays(d, 14); }   // set-up work still has to happen; a passed event doesn't come back
-        await add(x, 1, x.title, from, due);
-      } else if (s.stage === "active") {   // counted from go-live
-        for (let i = 0; i < x.times; i++) {
-          let on = addDays(start, x.start_day + i * x.every_days); if (on > end) break;
-          if (o.manual && on < d) { if (x.times > 1 || x.lane === "first30") continue; on = addDays(d, 14); }
-          await add(x, i + 1, x.times > 1 ? `${x.title} ${i + 1} of ${x.times}` : x.title, on, on);
-        }
+      for (const { seq, title, make } of slots(x as any, year, { start, end, active: s.stage === "active" }, d, !!o.manual)) {
+        const key = `${x.id}|${year}|${seq}`; if (!make || had.has(key)) continue; had.add(key);
+        const done = !!x.auto && !!s.deal_id && proof.some((p) => p.deal_id === s.deal_id && p.auto === x.auto);
+        const r = await c.one("insert into delivery(school_id,service_id,template_id,title,kind,dept,owner_id,planned_on,needs_proof,seq,sample,service,step,starts_on,year,auto,point,moved,stage,done_on,note) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) on conflict (service_id, template_id, year, seq) do nothing returning *",
+          [schoolId, s.id, x.id, title, x.kind, x.dept, await who(x.dept), make.due, x.needs_proof, seq, c.sample, x.service, x.step, make.from, year, x.auto, x.point, make.moved, done ? "done" : "planned", done ? d : null, done ? "Already confirmed during onboarding" : ""]);
+        if (r) made.push({ ...r, after_code: x.after_code });
       }
     }
   }
-  for (const r of made) if (r.after_title) await c.q("update delivery set after_id=(select d.id from delivery d join delivery_template t on t.id=d.template_id where d.school_id=$2 and d.year=$4 and t.title=$3 and d.id<>$1 order by d.seq limit 1) where id=$1", [r.id, schoolId, r.after_title, r.year]);
+  for (const r of made) if (r.after_code) await c.q("update delivery set after_id=(select d.id from delivery d join delivery_template t on t.id=d.template_id where d.school_id=$2 and d.year=$4 and t.code=$3 and d.id<>$1 order by d.seq limit 1) where id=$1", [r.id, schoolId, r.after_code, r.year]);
   const byOwner: Record<string, number> = {}; for (const r of made) byOwner[r.owner_id] = (byOwner[r.owner_id] || 0) + 1;
   if (!o.quiet) for (const [p, n] of Object.entries(byOwner)) await notify(c, p, `${school.name}: ${n} delivery ${n === 1 ? "task is" : "tasks are"} yours this year`, { href: "/delivery", key: `plan:${schoolId}:${d}` });
   if (made.length) await audit(c, "planned delivery", "school", schoolId, school.name, { tasks: made.length });
@@ -123,26 +80,30 @@ export const sees = (me: Me) => boss(me) || me.depts.includes("OPS") ? { sql: "t
 export const canWork = (me: Me, d: Row) => boss(me) || me.heads.includes(d.dept) || d.owner_id === me.id;
 const withFiles = async (q: Q, me: Me, rows: Row[]) => { const files = await filesOf(q, "delivery", rows.map((r) => r.id)); return rows.map((r) => ({ ...r, files: files[r.id] || [], can: canWork(me, r), manage: boss(me) || me.heads.includes(r.dept) })); };
 export const deliveriesOf = async (q: Q, me: Me, schoolId: string) => withFiles(q, me, await q.q(`${SELECT} where d.school_id=$1 order by d.planned_on, d.title limit 400`, [schoolId]));
+/** Work still to be finished. */
+export const OPEN = "d.stage in ('planned','doing')";
+/** Work belongs to a month when it overlaps it. `from` and `to` are the month's first and last day. */
+export const inMonth = (from: string, to: string) => `least(coalesce(d.starts_on,d.planned_on),d.planned_on)<=${to}::date and d.planned_on>=${from}::date`;
+export const readMonth = (v: unknown) => { const m = String(v); if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m)) throw bad("Choose a month."); return m; };
+export const STEPS = ["delivery", "reviews"];
 export async function deliveries(q: Q, me: Me, o: Row = {}) {
-  const s = sees(me), p = [...s.p], w = [s.sql], add = (v: unknown) => `$${p.push(v)}`, d = today();
+  const s = sees(me), p = [...s.p], w = [s.sql], add = (v: unknown) => `$${p.push(v)}`, d = today(), late = String(o.late) === "1";
   if (o.dept) { if (!DEPT_CODES.includes(o.dept)) throw missing(); w.push(`d.dept=${add(o.dept)}`); }
-  if (o.school) { if (!isId(o.school)) throw missing(); w.push(`d.school_id=${add(o.school)}`); }
-  if (o.lane === "other") w.push(`d.lane<>all(${add(["first30", ...LANES.map(([k]) => k)])}::text[])`); else if (o.lane) w.push(`d.lane=${add(String(o.lane))}`);
-  if (o.year) { if (!/^20\d\d$/.test(o.year)) throw missing(); w.push(`d.year=${add(Number(o.year))}`); }
-  if (o.col != null && o.year) {   // one mark of the year map: the same first and last column the map gave it
-    const col = Number(o.col), end = Number(o.end ?? o.col), y = Number(o.year); if (![col, end].every((n) => Number.isInteger(n) && n >= 0 && n < COLS)) throw missing();
-    const a = add(col), z = add(end), yy = add(y), fixed = (f: string) => `(select t.${f} from delivery_template t where t.id=d.template_id and t.every_days=0)`, months = (on: string) => `(extract(year from ${on})::int-${yy}::int)*12+extract(month from ${on})::int-6`, at = (m: string) => `least(${COLS - 1},greatest(0,(${m})+2))`;
-    const from = at(`coalesce(${fixed("m_from")}, ${months("coalesce(d.starts_on,d.planned_on)")})`);
-    w.push(`${from}=${a}::int and greatest(${from}, ${at(`coalesce(${fixed("m_to")}, ${months("d.planned_on")})`)})=${z}::int`); }
-  if (o.name) { const n = add(String(o.name)); w.push(`(d.title=${n} or d.title like ${n}||', ___')`); }
-  if (o.id) { if (!isId(o.id)) throw missing(); w.push(`d.id=${add(o.id)}`); }
-  else if (o.filter === "done") w.push("d.stage in ('done','skipped')");
-  else if (o.filter === "every") { /* a cell of the year map: done and open together */ }
-  else { w.push("d.stage in ('planned','doing')"); if (o.filter === "late") w.push(`d.planned_on<${add(d)}`); else if (o.filter !== "all") w.push(`d.planned_on<=${add(addDays(d, 30))}`); }
-  const rows = await q.q(`${SELECT} where ${w.join(" and ")} order by ${o.filter === "done" ? "d.done_on desc" : o.filter === "every" ? "d.stage in ('done','skipped'), d.planned_on" : "d.planned_on"}, s.name limit 200`, p);
-  const cp: unknown[] = [...s.p, d, addDays(d, 30)], only = o.dept ? ` and d.dept=$${cp.push(o.dept)}` : "";
-  const count = await q.one(`select (count(*) filter (where d.planned_on<$${s.p.length + 1}))::int late, (count(*) filter (where d.planned_on>=$${s.p.length + 1} and d.planned_on<=$${s.p.length + 2}))::int soon from delivery d join school s on s.id=d.school_id where ${s.sql} and d.stage in ('planned','doing')${only}`, cp);
-  return { rows: await withFiles(q, me, rows), count, on: await planOn(q), can: { manage: boss(me) } };
+  if (o.school) { if (!isId(o.school)) throw missing(); w.push(`d.school_id=${add(o.school)}::uuid`); }
+  if (o.step) { if (!STEPS.includes(o.step)) throw missing(); w.push(`d.step=${add(o.step)}`); }
+  if (o.id) { if (!isId(o.id)) throw missing(); w.push(`d.id=${add(o.id)}::uuid`); }
+  else {
+    if (o.work) { if (!isId(o.work)) throw missing(); w.push(`coalesce(d.template_id,d.id)=${add(o.work)}::uuid`); }
+    const month = o.month ? readMonth(o.month) : null;
+    if (late) w.push(OPEN, `d.planned_on<${add(d)}::date`);
+    else if (month) {
+      w.push("d.stage<>'skipped'", inMonth(add(`${month}-01`), add(monthEnd(`${month}-01`))));
+      if (month === d.slice(0, 7)) w.push(`not (${OPEN} and d.planned_on<${add(d)}::date)`);   // already late: listed apart
+    } else if (o.work) w.push("d.stage<>'skipped'");
+    else w.push(OPEN, `d.planned_on<=${add(addDays(d, 30))}::date`);
+  }
+  const rows = await q.q(`${SELECT} where ${w.join(" and ")} order by d.stage in ('done','skipped'), d.planned_on, s.name, d.id limit 201`, p);
+  return { rows: await withFiles(q, me, rows.slice(0, 200)), more: rows.length > 200, can: { manage: boss(me) } };
 }
 fileReaders.delivery = async (q, me, f) => { const s = sees(me); return !!(await q.one(`select 1 from delivery d join school s on s.id=d.school_id where d.id=$${s.p.length + 1} and ${s.sql}`, [...s.p, f.ref_id])); };
 
@@ -154,6 +115,7 @@ export async function setDelivery(c: Ctx, id: string, b: Row) {
   if (b.planned_on !== undefined && b.planned_on !== d.planned_on) { if (!manage) throw denied("Ask the department head to move the date."); if (!isDate(b.planned_on)) throw bad("Choose a date.", "planned_on"); next.planned_on = b.planned_on; }
   for (const k of ["delay_reason", "note"]) if (b[k] !== undefined) next[k] = String(b[k] || "").trim().slice(0, 1000);
   if (b.files?.length) await attach(c, b.files, "delivery", id);
+  const moved = d.moved || next.owner_id !== d.owner_id || next.planned_on !== d.planned_on;   // set by hand: updating the calendar leaves it alone
   if (b.stage !== undefined && b.stage !== d.stage) {
     if (!["planned", "doing", "done", "skipped"].includes(b.stage)) throw bad("That isn't a status.");
     if ((d.stage === "done" || d.stage === "skipped") && !manage) throw denied("Ask the department head to reopen this.");
@@ -165,7 +127,7 @@ export async function setDelivery(c: Ctx, id: string, b: Row) {
     }
     next.stage = b.stage;
   }
-  await c.q("update delivery set stage=$2, owner_id=$3, planned_on=$4, delay_reason=$5, note=$6, done_on=case when $2 in ('done','skipped') then coalesce(done_on,$7::date) end where id=$1", [id, next.stage, next.owner_id, next.planned_on, next.delay_reason, next.note, today()]);
+  await c.q("update delivery set stage=$2, owner_id=$3, planned_on=$4, delay_reason=$5, note=$6, done_on=case when $2 in ('done','skipped') then coalesce(done_on,$7::date) end, moved=$8 where id=$1", [id, next.stage, next.owner_id, next.planned_on, next.delay_reason, next.note, today(), moved]);
   if (next.owner_id !== d.owner_id) await notify(c, next.owner_id, `Yours now: ${d.title}`, { href: `/delivery?d=${id}`, level: "act" });
   await audit(c, next.stage !== d.stage ? (next.stage === "done" ? "delivered" : "updated delivery") : "updated delivery", "school", d.school_id, d.title, next.stage !== d.stage ? { to: next.stage } : null);
   c.touched.add("school");

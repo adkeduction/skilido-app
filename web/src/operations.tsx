@@ -1,7 +1,43 @@
-// Operations: issues that escalate when left open, the compliance register with its evidence, and follow-ups after school visits.
-import { useState } from "react"; import { Paperclip } from "lucide-react";
-import { api, day, refresh, s, toast, useGet, type Any } from "./lib.tsx"; import { Due, Empty, FormModal, Load, Sect, useGo } from "./ui.tsx"; import { Files } from "./files.tsx"; import { KindView } from "./kind.tsx"; import { Kpis } from "./viz.tsx";
+// Operations: the overview, onboarding and reviews, issues that escalate when left open, the compliance register with its evidence, and follow-ups after school visits.
+import { lazy, Suspense, useState } from "react"; import { ChevronRight, Paperclip } from "lucide-react";
+import { api, day, refresh, s, toast, useBoot, useGet, type Any } from "./lib.tsx"; import { Do, Due, Empty, FormModal, Load, Sect, useGo, Wait } from "./ui.tsx"; import { Files } from "./files.tsx"; import { KindView } from "./kind.tsx"; import { Kpis } from "./viz.tsx";
+import { HealthPill, Rules } from "./delivery.tsx"; import { WorkByMonth } from "./work.tsx"; import { SignoffList } from "./signoff.tsx";
 import "./operations.css";
+
+const Dept = lazy(() => import("./dept.tsx").then((m) => ({ default: m.Dept })));
+/** What a school is waiting on, the most pressing first. */
+const standing = (x: Any) => x.late ? `${x.late} late` : x.onboarding ? `Onboarding, ${x.onboarding.done} of ${x.onboarding.total} steps` : x.due ? `${x.due} due this month` : !x.planned ? "No plan yet" : "Up to date";
+/** Three figures, one for each step, then the schools that need something. */
+export function OpsOverview() {
+  const q = useGet("/ops/overview"), b = useBoot(), go = useGo(), [all, setAll] = useState(false), [figures, setFigures] = useState(false), head = b.me.ceo || b.me.heads.includes("OPS");
+  return <Load q={q} n={8}>{(d) => {
+    const month = (label: string, x: Any, href: string) => ({ label, v: x.due, sub: x.late ? `due this month, ${x.late} late` : "due this month, nothing late", state: x.late ? "bad" : undefined, href });
+    const plan = async () => { try { const r = await api("/delivery/plan", { all: true, year: d.year }); refresh(); toast(r.made ? `${s(r.made, "piece")} of work planned` : "Nothing new to plan"); } catch (z: any) { toast(z.message, true); throw z; } };
+    return <>
+      <Kpis rows={[{ label: "Onboarding", v: d.onboarding.schools, sub: d.onboarding.late ? `${d.onboarding.late} with late steps` : "Nothing late", state: d.onboarding.late ? "bad" : undefined, href: "/w/OPS/launch" }, month("Service delivery", d.delivery, "/w/OPS/delivery"), month("Reviews", d.reviews, "/w/OPS/reviews")]} />
+      {d.unplanned > 0 && d.can.plan && <div className="list sect"><div className="item ops-ask"><span className="grow"><span className="ttl">{s(d.unplanned, "school")} {d.unplanned === 1 ? "has" : "have"} no plan yet</span><span className="sub">Planning gives each department its dated work from the calendar.</span></span><Do cls="btn p" run={plan}>Plan their year</Do></div></div>}
+      <Sect title="Schools" n={d.schools.length || undefined}><div className="list">{d.schools.length ? d.schools.slice(0, all ? undefined : 8).map((x: Any) => <button type="button" key={x.id} className="item go ops-school" onClick={() => go(`?r=school:${x.id}`)}>
+        <span className="grow ops-who"><span className="ttl">{x.name}</span><span className="sub">{[x.city, x.owner].filter(Boolean).join(", ")}</span></span>
+        <span className={"small ops-standing" + (x.late ? " bad" : x.onboarding || x.due ? "" : " soft")}>{standing(x)}</span>
+        <span className="ops-tone">{x.tone !== "grey" && <HealthPill tone={x.tone} />}</span><ChevronRight className="chev" aria-hidden /></button>) : <Empty>No schools yet. A school appears here when Sales wins it.</Empty>}
+        {d.schools.length > 8 && <button type="button" className="item more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${d.schools.length}`}</button>}</div></Sect>
+      {head && <><button type="button" className="btn q s" aria-expanded={figures} onClick={() => setFigures(!figures)}>{figures ? "Hide department figures" : "Show department figures"}</button>
+        {figures && <Suspense fallback={<Wait />}><Dept code="OPS" /></Suspense>}</>}
+    </>;
+  }}</Load>;
+}
+
+/** Every school being set up, with the way to the steps they follow. */
+export function OpsOnboarding() {
+  const b = useBoot(), go = useGo();
+  return <KindView kind="launch" extra={(b.me.ceo || b.me.heads.includes("OPS")) && <button className="btn" onClick={() => go("/w/OPS/steps")}>Change the steps</button>} />;
+}
+
+/** The month's reviews, then the year-end sign-off. */
+export function OpsReviews() {
+  const [rules, set] = useState(false);
+  return <><WorkByMonth step="reviews" extra={(d) => d.can.rules && <button type="button" className="btn" onClick={() => set(true)}>Health rules</button>} /><SignoffList />{rules && <Rules close={() => set(false)} />}</>;
+}
 
 const SEV = ["Critical", "High", "Normal"];
 /** Issues, with the head's setting for when an issue nobody updates reaches them and then the CEO. */

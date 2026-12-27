@@ -5,3 +5,39 @@
 .ops-due{flex:none;min-width:84px;text-align:right}
 .ops-row .files{flex:0 1 auto;min-width:0;justify-content:flex-end}
 @media (max-width:640px){.ops-row{flex-wrap:wrap}.ops-open{flex:1 1 100%}.ops-due{min-width:0;text-align:left}}
+
+/* The school year: the month list, the overview's school rows, the calendar, the onboarding steps and the sign-off. */
+.ops-lead{margin:0 0 12px}
+.ops-months{min-width:0}.ops-month{min-width:9.5em;text-align:center}
+.ops-picks{min-width:0;flex-wrap:wrap}
+.ops-bar .ops-narrow{display:none}
+.ops-work{text-align:left}.ops-state{flex:none;text-align:right}.ops-state-in{display:none}
+.ops-under{padding:0 16px 8px;border-bottom:1px solid var(--line)}
+.ops-school{display:grid;grid-template-columns:minmax(0,1fr) auto 140px auto;text-align:left}
+.ops-who{overflow-wrap:anywhere}.ops-standing{text-align:right}.ops-tone{justify-self:end}
+.ops-ask{flex-wrap:wrap}.ops-ask>.grow{min-width:220px}
+.ops-signoff .sect>header{flex-wrap:wrap}
+.sect>header>.acts:has(>.ops-more){align-self:center}
+.ops-sign{margin-top:12px}
+.ops-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px}
+.ops-checks label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--fill);height:100%;cursor:pointer}
+.ops-checks input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent)}
+.ops-checks span{display:grid;font-size:13.5px;font-weight:600}.ops-checks small{font-weight:400;color:var(--ink3);font-size:12px}
+.ops-group h3{margin:0 0 6px}
+.df .ops-left{margin-right:auto}.df .ops-left~.x-cancel{margin-right:0}
+.ops-steps{list-style:none;padding:0}
+.ops-step{gap:10px}.ops-step .ops-open{overflow-wrap:anywhere}.ops-no{flex:none;min-width:2ch;text-align:right}
+.ops-arrows{flex:none;gap:2px}.ops-last{flex:none}
+
+@media (max-width:640px){
+  .ops-months,.ops-picks{width:100%}.ops-month{flex:1;min-width:0}
+  .ops-picks{flex-direction:column;align-items:stretch}
+  .ops-bar .ops-picks select.in{width:100%;max-width:none;flex:none}
+  .ops-bar .ops-wide{display:none}.ops-bar .ops-narrow{display:inline-flex}
+  .ops-state,.ops-of{display:none}.ops-state-in{display:inline}
+  .ops-school{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who tone" "standing standing";row-gap:2px}
+  .ops-school .ops-who{grid-area:who}.ops-school .ops-who .sub,.ops-school .chev{display:none}
+  .ops-school .ops-tone{grid-area:tone}.ops-school .ops-standing{grid-area:standing;text-align:left}
+  .ops-under{padding-inline:12px}
+  .ops-step .chev{display:none}.ops-last{max-width:6em}
+}

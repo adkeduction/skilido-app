@@ -3,14 +3,14 @@ import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
   SALES: [["Overview", ["overview", "team", "results", "lifecycle"]], ["My day", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["School work", ["delivery"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["School work", ["delivery"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
-  OPS: [["This month", ["overview"]], ["Year calendar", ["calendar"]], ["Onboarding", ["launch", "need", "service"]], ["Delivery", ["delivery", "opsvisit"]], ["Support", ["issue", "commitment", "feedback", "risk"]], ["More", ["proposal", "lifecycle", "compliance", "plan"]]],
+  OPS: [["Overview", ["overview", "lifecycle", "proposal", "compliance", "plan"]], ["Onboarding", ["launch", "need"]], ["Service delivery", ["delivery", "service", "opsvisit", "issue", "commitment"]], ["Reviews", ["reviews", "feedback", "risk"]], ["Calendar", ["calendar", "steps"]]],
   LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]], ["School work", ["delivery"]], ["Work plan", ["plan"]]],
   LND: [["Overview", ["overview"]], ["Content", ["content", "need"]], ["Training", ["session", "feedback"]], ["School work", ["delivery"]], ["Work plan", ["plan"]]],
   TECH: [["Overview", ["overview"]], ["Issues", ["issue", "incident", "system"]], ["Roadmap", ["feature", "sprint", "release"]], ["Products", ["product", "subscription"]], ["School work", ["delivery"]], ["Work plan", ["plan"]]],
   FIN: [["Overview", ["overview"]], ["Books", ["entries", "ledger", "sheet"]], ["Invoices", ["invoices"]], ["Money out", ["bills", "claims", "payroll", "subscription"]], ["GST and tax", ["filing"]], ["Reports", ["profit", "cash", "budget", "spend", "profitability"]], ["Work plan", ["plan"]]],
   HR: [["Overview", ["overview"]], ["Hiring", ["opening", "candidate", "interview"]], ["People", ["people", "onboarding", "paper", "letters"]], ["Concerns", ["concern"]], ["Time", ["attendance", "holiday"]], ["Payroll", ["payroll"]], ["Work plan", ["plan"]]],
 };
-const CALL: Any = { "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "OPS/launch": "Checklists", "OPS/need": "Kits and material", "OPS/delivery": "Work due", "OPS/proposal": "Approvals" };
+const CALL: Any = { "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "OPS/overview": "Summary", "OPS/launch": "Schools" };
 /** The same list can belong to two departments. Someone who sees both finds it once, here. */
 const HOME: Record<string, string> = { resource: "MKT", need: "LOGI", feedback: "OPS", subscription: "FIN" };
 /** Where a list has moved to for this person, or nothing when it is at home. */

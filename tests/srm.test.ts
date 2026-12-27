@@ -119,7 +119,8 @@ test("A live school gets a delivery plan that needs proof and reasons, and its h
   assert.equal(tone("pending"), "red"); assert.equal(tone("feedback"), "grey"); assert.equal(tone("renewal"), "red"); assert.ok(["red", "yellow"].includes(h.tone), h.tone);
   const list = await W.ops.get("/health/schools"); assert.ok(list.rows.some((r: any) => r.id === s));
   const rules = list.rules; refused(await W.ops.try("POST", "/health/rules", { ...rules, green: 40, yellow: 60 })); await W.ops.post("/health/rules", { ...rules, alerts: [120, 45] });
-  await W.ops.post("/delivery/templates", { rows: (await W.ops.get("/delivery/templates")).rows, on: true }); refused(await W.fellow1.try("POST", "/delivery/templates", { rows: [] }));
+  const yearly = await W.ops.get("/ops/calendar"), same = { year: yearly.year, rev: yearly.rev, rows: yearly.rows }; await W.ops.post("/ops/calendar", same); refused(await W.fellow1.try("POST", "/ops/calendar", same));
+  await W.ops.post("/ops/calendar/auto", { on: true }); refused(await W.fellow1.try("POST", "/ops/calendar/auto", { on: false }));
 });
 test("The lifecycle view counts real records, narrows by filter and keeps money to Finance and the CEO", async () => {
   const get = (d: any, k: string) => d.tiles.find((t: any) => t.key === k), ceo = await W.dileep.get("/lifecycle"), ops = await W.ops.get("/lifecycle"), mine = await W.fellow1.get("/lifecycle");

@@ -1,7 +1,9 @@
 // The HTTP layer. Thin on purpose: every rule lives in the modules it calls.
 import * as Dl from "./delivery.ts";
 import { lifecycle } from "./lifecycle.ts";
-import { saveSignoff, yearView } from "./year.ts";
+import * as Y from "./year.ts";
+import * as SC from "./servicecal.ts";
+import { readSteps, saveSteps } from "./steps.ts";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import * as S from "./signin.ts";
@@ -24,7 +26,7 @@ type Env = { Variables: { me: Me; real?: Me; portals?: string[]; portal?: string
 const TABS: Record<string, [string, string][]> = {   // what each workspace shows, in order; heads see all, staff see the ones marked with *
   SALES: [["overview", "Overview"], ["lifecycle*", "Lifecycle"], ["desk*", "My day"], ["team", "Teams"], ["deal*", "Pipeline"], ["proposal*", "Proposals"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"], ["delivery*", "School work"], ["plan*", "Work plan"]],
-  OPS: [["overview", "This month"], ["calendar*", "Year calendar"], ["lifecycle*", "Lifecycle"], ["proposal*", "Approvals"], ["delivery*", "Delivery"], ["launch*", "Onboarding"], ["issue*", "Issues"], ["school*", "Schools"], ["service*", "Services"], ["opsvisit*", "Visits"], ["commitment*", "Commitments"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["need*", "Deliveries"], ["compliance*", "Compliance"], ["plan*", "Work plan"]],
+  OPS: [["overview*", "Overview"], ["launch*", "Schools"], ["need*", "Kits and material"], ["delivery*", "Work"], ["service*", "Programmes"], ["opsvisit*", "School visits"], ["issue*", "Issues"], ["commitment*", "Commitments"], ["reviews*", "Reviews"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["calendar*", "Services for the year"], ["steps*", "Onboarding steps"], ["lifecycle*", "Lifecycle"], ["proposal*", "Approvals"], ["compliance*", "Compliance"], ["school*", "Schools"], ["plan*", "Work plan"]],
   LOGI: [["overview", "Overview"], ["item*", "Stock"], ["need*", "Deliveries"], ["moves*", "Stock history"], ["orders*", "Orders"], ["vendor*", "Suppliers"], ["asset*", "Assets"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   LND: [["overview*", "Overview"], ["content*", "Content"], ["session*", "Training"], ["feedback*", "Feedback"], ["need*", "Material needs"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   TECH: [["overview", "Overview"], ["issue*", "Issues"], ["feature*", "Roadmap"], ["sprint*", "Sprints"], ["release*", "Releases"], ["system*", "Systems"], ["incident*", "Incidents"], ["subscription", "Subscriptions"], ["product*", "Products"], ["delivery*", "School work"], ["plan*", "Work plan"]],
@@ -158,13 +160,22 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   app.get("/proposals/:id/pdf", async (c) => { const me = c.get("me"); sells(me); const r = await SR.proposal(db, me, p(c, "id")); if (!r.can.pdf) throw bad("The proposal can be downloaded once it is approved."); c.header("Content-Type", "application/pdf"); c.header("Content-Disposition", `${c.req.query("save") ? "attachment" : "inline"}; filename="${r.key}-${String(r.school.name).replace(/[^\w]+/g, "-")}.pdf"`); return c.body((await proposalPdf(r, (await setting(db, "company"))!)) as any); });
   get("/onboarding/:id/files", async (me, c) => { const l = await R.read(db, me, "launch", p(c, "id")); return filesOf(db, "step", (await db.q("select id from launch_step where launch_id=$1", [l.id])).map((s) => s.id)); });
   get("/delivery", (me, c) => Dl.deliveries(db, me, c.req.query()));
-  get("/delivery/templates", (me) => Dl.templates(db, me));
-  post("/delivery/templates", (x, b) => Dl.saveTemplates(x, b));
   post("/delivery/plan", (x, b) => Dl.planFor(x, b));
   post("/delivery/:id", (x, b, c) => Dl.setDelivery(x, p(c, "id"), b));
   get("/lifecycle", (me, c) => lifecycle(db, me, c.req.query()));
-  get("/year", (me, c) => yearView(db, me, c.req.query()));
-  post("/year/signoff", (x, b) => saveSignoff(x, b));
+  // Operations: the overview, the month's work, the service calendar, the onboarding steps and the year-end sign-off
+  get("/ops/overview", (me) => Y.overview(db, me));
+  get("/ops/work", (me, c) => Y.workByMonth(db, me, c.req.query()));
+  get("/ops/calendar", (me, c) => SC.readCalendar(db, me, c.req.query("year")));
+  post("/ops/calendar", (x, b) => SC.saveCalendar(x, b));
+  app.post("/ops/calendar/read", async (c) => c.json(await SC.readFile(db, c.get("me"), c.req.query("year"), Buffer.from(await c.req.arrayBuffer()))));
+  post("/ops/calendar/apply", (x, b) => SC.applyCalendar(x, b));
+  post("/ops/calendar/auto", (x, b) => SC.setAuto(x, b));
+  get("/ops/steps", (me) => readSteps(db, me));
+  post("/ops/steps", (x, b) => saveSteps(x, b));
+  get("/ops/signoff", (me, c) => Y.signoffList(db, me, c.req.query("year")));
+  get("/ops/signoff/:school", (me, c) => Y.signoffOne(db, me, p(c, "school"), c.req.query("year")));
+  post("/ops/signoff", (x, b) => Y.saveSignoff(x, b));
   get("/health/schools", (me) => Dl.healthList(db, me));
   post("/health/rules", (x, b) => Dl.saveHealthRules(x, b));
   get("/sales/deal/:id/record", (me, c) => SR.dealRecord(db, me, p(c, "id"))); post("/sales/deal/:id/agreement", (x, b, c) => SR.addAgreement(x, p(c, "id"), b));

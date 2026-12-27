@@ -1,6 +1,7 @@
-// The school year from the services and implementation calendar: dating, who does what, what ticks itself, the map and the sign-off.
+// The school year from the services and implementation calendar: dating, who does what, what ticks itself and the sign-off.
 import test from "node:test"; import assert from "node:assert/strict";
-import { CALENDAR, LANES, SERVICES, instalments, yearFor, yearNow } from "../server/calendar.ts";
+import { CALENDAR, instalments, yearFor, yearNow } from "../server/calendar.ts";
+import { SIGNOFF } from "../server/year.ts";
 import { calendarTick, makePlan } from "../server/delivery.ts";
 import { world, day, pdf, deal, win, type World } from "./help.ts";
 import { readFileSync, readdirSync } from "node:fs"; import path from "node:path";
@@ -22,11 +23,12 @@ test("December to May belongs to the coming June; June to November joins the yea
   const parts = instalments(90_000_00, 2027); assert.deepEqual(parts.map((x) => x.amount), [40_000_00, 30_000_00, 20_000_00]); assert.deepEqual(parts.map((x) => x.due), ["2027-06-01", "2027-09-01", "2027-12-01"]);
 });
 
-test("The calendar carries all 12 services and every row of the printed map, for departments that exist", async () => {
+test("Every row of the built-in calendar has a real department, a service and a code and name of its own, and all eight sign-off points are covered", async () => {
   w = await world("2026-12-27");
-  for (let n = 1; n <= SERVICES.length; n++) assert.ok(CALENDAR.some((x) => x.service === n) || n === 6, `service ${n}`);
-  for (const [k] of LANES) assert.ok(CALENDAR.some((x) => x.lane === k), k);
-  const codes = new Set((await w.db.q("select code from department")).map((r) => r.code)); for (const x of CALENDAR) assert.ok(codes.has(x.dept), x.dept);
+  const codes = new Set((await w.db.q("select code from department")).map((r) => r.code)); for (const x of CALENDAR) { assert.ok(codes.has(x.dept), x.dept); assert.ok(x.service, x.title); }
+  for (const k of ["code", "title"] as const) assert.equal(new Set(CALENDAR.map((x) => x[k].toLowerCase())).size, CALENDAR.length, k);
+  assert.ok(CALENDAR.every((x) => !x.after_code || CALENDAR.some((y) => y.code === x.after_code)));
+  assert.deepEqual([...new Set(CALENDAR.map((x) => x.point).filter(Boolean))].sort(), SIGNOFF.map(([k]) => k).sort());
 });
 
 test("A sign-up in December gets next June's year, with each piece of work on the right department and date", async () => {
@@ -37,8 +39,8 @@ test("A sign-up in December gets next June's year, with each piece of work on th
   assert.equal((await mine("3L story episode 1"))!.due, "2027-08-31"); assert.equal((await mine("LEAP theme 4"))!.due, "2028-02-29");
   assert.equal((await mine("Renewal sign-off with 10% advance"))!.due, "2028-04-30");
   const refresh = await w.db.one("select count(*)::int n from delivery where school_id=$1 and title like 'Teacher refresher%'", [school]); assert.equal(refresh!.n, 9);
-  assert.equal(await w.db.one("select 1 from delivery where school_id=$1 and lane='first30'", [school]), undefined, "the first 30 days start at go-live");
-  assert.equal(await w.db.one("select 1 from delivery where school_id=$1 and lane in ('episodes','themes')", [other]), undefined, "3L and LEAP work only for schools that bought them");
+  assert.equal(await mine("First parent update"), undefined, "the first 30 days start at go-live");
+  assert.equal(await w.db.one("select 1 from delivery where school_id=$1 and (title like '3L %' or title like 'LEAP %')", [other]), undefined, "3L and LEAP work only for schools that bought them");
   assert.equal(await w.hq((c) => makePlan(c, school)), 0, "running it again adds nothing");
 });
 
@@ -61,47 +63,22 @@ test("A confirmed delivery ticks the kits on the calendar", async () => {
   const kits = (await mine("Deliver Student Kits and Skill Champion Kits"))!; assert.equal(kits.stage, "done"); assert.match(kits.note, /delivery record/);
 });
 
-test("The year map counts the same work across schools, and each person sees what concerns them", async () => {
-  day("2027-06-10");
-  const all = await w.who.dileep.get("/year?year=2027"), lane = (k: string) => all.lanes.find((l: any) => l.key === k);
-  assert.equal(all.cols.length, 13); assert.equal(all.schools.filter((x: any) => x.planned).length, 2);
-  assert.equal(lane("kits").blocks.find((b: any) => b.name.startsWith("Deliver Student Kits")).total, 2); assert.equal(lane("kits").blocks[0].from, 2);
-  assert.equal(all.services.length, 12); assert.ok(all.depts.some((d: any) => d.dept === "LOGI"));
-  const one = await w.who.dileep.get(`/year?year=2027&school=${school}`); assert.equal(one.schools.length, 1); assert.equal(one.first30.length, 4); assert.equal(one.signoff.points.length, 8);
-  const stores = await w.who.stores.get("/year?year=2027"); assert.ok(stores.depts.every((d: any) => d.dept === "LOGI"));
-  refused(await w.who.fellow2.try("GET", `/year?year=2027&school=${school}`));
-  const cell = await w.who.dileep.get("/delivery?filter=every&year=2027&lane=kits&col=2&name=" + encodeURIComponent("Deliver Student Kits and Skill Champion Kits"));
-  assert.equal(cell.rows.length, 2, "a square of the map opens the same work it counted");
-  const list = await w.who.stores.get("/delivery?dept=LOGI&filter=every"); assert.ok(list.rows.length && list.rows.every((r: any) => r.dept === "LOGI"));
-});
-
 test("Signing off a year needs all eight points, three names and the signed copy", async () => {
-  day("2028-04-20"); const keys = (await w.who.dileep.get(`/year?year=2027&school=${school}`)).signoff.points.map((p: any) => p.key);
+  day("2028-04-20"); const sheet = () => w.who.ops.get(`/ops/signoff/${school}?year=2027`), first = await sheet(), keys = first.points.map((p: any) => p.key);
+  assert.equal(first.planned, true); assert.equal(keys.length, 8); assert.ok(first.points.every((p: any) => p.total > 0), "every point has work behind it"); assert.equal(first.points.find((p: any) => p.key === "sessions").total, 8);
+  assert.equal((await w.who.ops.get(`/ops/signoff/${school}`)).year, 2027, "left out, it is the year still waiting to be signed");
+  refused(await w.who.stores.try("GET", `/ops/signoff/${school}`)); refused(await w.who.fellow2.try("GET", "/ops/signoff"));
   const body = { school_id: school, year: 2027, checks: Object.fromEntries(keys.map((k: string) => [k, true])), owner_name: "A", principal_name: "B", skilido_name: "C", signed_on: "2028-04-20" };
-  refused(await w.who.stores.try("POST", "/year/signoff", { ...body, signed_on: null }));
-  refused(await w.who.ops.try("POST", "/year/signoff", { ...body, checks: {} }));
-  refused(await w.who.ops.try("POST", "/year/signoff", body));   // no signed copy yet
-  await w.who.ops.post("/year/signoff", { ...body, signed_on: null });
-  assert.equal((await w.who.ops.get(`/year?year=2027&school=${school}`)).signoff.points.filter((p: any) => p.checked).length, 8);
-  await w.who.ops.post("/year/signoff", { ...body, files: [await pdf(w, w.who.ops)] });
-  assert.equal((await w.who.ops.get(`/year?year=2027&school=${school}`)).signoff.signed_on.slice(0, 10), "2028-04-20");
-  refused(await w.who.ops.try("POST", "/year/signoff", { ...body, signed_on: null }));   // once signed, only the CEO
-});
-
-const cells = async (year: number) => {
-  const map = await w.who.dileep.get(`/year?year=${year}`);
-  for (const lane of map.lanes.filter((l: any) => l.key !== "money")) for (const b of lane.blocks) {
-    const q = `/delivery?filter=every&year=${year}&lane=${lane.key}&col=${b.from}&end=${b.to}&name=${encodeURIComponent(b.name)}`;
-    assert.equal((await w.who.dileep.get(q)).rows.length, Math.min(b.total, 200), `${lane.key}: ${b.name}`);
-  }
-  return map;
-};
-
-test("Every mark on the map opens exactly the work it counts, months long or not", async () => {
-  day("2027-06-10"); await w.db.q("update delivery set lane='' where school_id=$1 and title='LEAP theme 1'", [school]);
-  const map = await cells(2027);
-  assert.ok(map.lanes.some((l: any) => l.blocks.some((b: any) => b.to > b.from)), "there are marks that span months");
-  assert.ok(map.lanes.some((l: any) => l.key === "other"), "work with no row of its own has somewhere to open");
+  refused(await w.who.stores.try("POST", "/ops/signoff", { ...body, signed_on: null }));
+  refused(await w.who.ops.try("POST", "/ops/signoff", { ...body, checks: {} }));
+  refused(await w.who.ops.try("POST", "/ops/signoff", body));   // no signed copy yet
+  await w.who.ops.post("/ops/signoff", { ...body, signed_on: null });
+  assert.equal((await sheet()).points.filter((p: any) => p.checked).length, 8);
+  const list = await w.who.ops.get("/ops/signoff?year=2027"); assert.deepEqual(list.years.map((y: any) => y.year), [2026, 2027]);
+  assert.deepEqual(list.rows.find((r: any) => r.school_id === school), { school_id: school, name: "Tulip", points: 8, signed_on: null });
+  await w.who.ops.post("/ops/signoff", { ...body, files: [await pdf(w, w.who.ops)] });
+  assert.equal((await sheet()).signed_on.slice(0, 10), "2028-04-20"); assert.equal((await sheet()).files.length, 1);
+  refused(await w.who.ops.try("POST", "/ops/signoff", { ...body, signed_on: null }));   // once signed, only the CEO
 });
 
 test("A renewal gets a whole year of its own, and an ended programme never doubles the common work", async () => {
@@ -115,7 +92,7 @@ test("A renewal gets a whole year of its own, and an ended programme never doubl
   await w.db.q("insert into service(key,title,school_id,product_id,students,starts_on,ends_on,stage,owner_id) select 'S-renewal','LEAP',$1,id,100,'2028-05-02','2029-05-02','active',(select head_id from department where code='OPS') from product where name='LEAP'", [s]);
   await w.hq((c) => makePlan(c, s));
   const next = await count(2028); assert.equal(next.kits, 1); assert.ok(next.n > 35, `the whole year, not ${next.n} rows`);
-  assert.equal(await w.db.one("select 1 from delivery where school_id=$1 and year=2028 and lane='episodes'", [s]), undefined, "3L was not renewed");
+  assert.equal(await w.db.one("select 1 from delivery where school_id=$1 and year=2028 and title like '3L %'", [s]), undefined, "3L was not renewed");
   await w.who.dileep.post("/delivery/plan", { all: true, year: 2028 }); assert.equal((await count(2028)).n, next.n, "planning again adds nothing");
   refused(await w.who.dileep.try("POST", "/delivery/plan", { all: true, year: 2026 }));
   await w.hq((c) => calendarTick(c, s, "material"));
@@ -143,9 +120,16 @@ test("A plan written before the calendar is kept, gets its school year, and is n
   const p = await id("insert into product(key,name) values('old','LEAP') returning id");
   const sv = await id("insert into service(key,title,school_id,product_id,students,starts_on,stage) values('old','Old',$1,$2,10,'2026-07-01','active') returning id", [s, p]);
   const t = await id("insert into delivery_template(programme,title,kind,dept,pos) values('Every programme','Old row','Milestone','LD',0) returning id");
-  await db.q("insert into delivery(school_id,service_id,template_id,title,kind,dept,planned_on,seq) values($1,$2,$3,'Old row','Milestone','LD','2027-03-01',1)", [s, sv, t]);
+  await db.q("insert into delivery(school_id,service_id,template_id,title,kind,dept,planned_on,seq) values($1,$2,$3,'Old row','Milestone','LD','2027-03-01',1),($1,$2,$3,'Old review','Review','LD','2027-03-02',2)", [s, sv, t]);
   await db.exec(readFileSync(path.join(dir, files[at]), "utf8"));
-  assert.deepEqual(await db.one("select year, lane, dept from delivery"), { year: 2026, lane: "other", dept: "LND" });
+  assert.deepEqual(await db.q("select year, step, dept from delivery order by seq"), [{ year: 2026, step: "delivery", dept: "LND" }, { year: 2026, step: "reviews", dept: "LND" }]);
   assert.equal((await db.one("select active from delivery_template"))!.active, false);
   await db.close();
+});
+
+test("A school whose year was planned the old way is not planned a second time", async () => {
+  day("2026-12-27"); const s = await addSchool("Orchid", ["LEAP"], "active", "2026-08-01");
+  const t = await w.id("insert into delivery_template(programme,title,kind,dept,pos,active) values('Every programme','Old row','Milestone','OPS',0,false) returning id");
+  await w.db.q("insert into delivery(school_id,service_id,template_id,title,kind,dept,planned_on,seq,year) select $1,id,$2,'Old row','Milestone','OPS','2027-03-01',1,2026 from service where school_id=$1", [s, t]);
+  assert.equal(await w.hq((c) => makePlan(c, s, { manual: true })), 0);
 });
