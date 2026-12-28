@@ -21,7 +21,7 @@ export function AddMenu({ close, pick }: { close: () => void; pick: (x: string) 
     ...(hasFinance(b) ? [{ id: "scan", l: "Scan a bill", I: ScanLine, words: "camera upload invoice vendor", group: "For me" }] : []),
     ...(b.me.admin ? [{ id: "a:news", l: "Announcement", I: Megaphone, words: "notice tell everyone message", group: "For me" }] : []),
   ];
-  const kinds: Item[] = Object.values(b.kinds as Any).filter((k: Any) => k.create && k.id !== "task").map((k: Any) => ({ id: "k:" + k.id, l: k.one, I: DEPT[k.dept] || Briefcase, words: `${WORDS[k.id] || ""} ${k.label}`, group: dept(k.dept) }));
+  const kinds: Item[] = Object.values(b.kinds as Any).filter((k: Any) => k.create && k.id !== "task" && k.id !== "quote").map((k: Any) => ({ id: "k:" + k.id, l: k.one, I: DEPT[k.dept] || Briefcase, words: `${WORDS[k.id] || ""} ${k.label}`, group: dept(k.dept) }));
   const own = b.me.depts.map(dept), rank = (g: string) => (g === "For me" ? 0 : own.includes(g) ? 1 : 2);
   const q = t.trim().toLowerCase(), found = [...mine, ...kinds].filter((x) => !q || q.split(/\s+/).every((w) => `${x.l} ${x.words} ${x.group}`.toLowerCase().includes(w))).sort((a, z) => rank(a.group) - rank(z.group) || a.group.localeCompare(z.group));
   const groups = [...new Set(found.map((x) => x.group))];

@@ -1,4 +1,5 @@
 // Selling to a school: proposals, the discount Operations approves, programme prices, and what a deal has been through.
+import { Share } from "./acts.tsx";
 import { useState, type FormEvent } from "react"; import { Download, FileText, Plus, Tags } from "lucide-react";
 import { api, day, inr, iso, plus, refresh, toast, useBoot, useGet, when, type Any, ApiError } from "./lib.tsx"; import { Empty, Field, Head, Load, Modal, Pill, Sect, useGo, useParam } from "./ui.tsx"; import { FileField, Files } from "./files.tsx"; import "./srm.css";
 
@@ -32,7 +33,7 @@ export default function Proposals() {
       <span className="grow"><span className="ttl">{r.school}</span><span className="sub">{r.city}, {r.owner}, {r.academic_year}{r.version > 1 ? `, version ${r.version}` : ""}</span></span>
       <span className="pr-money"><b className="num">{inr(r.total)}</b><span className="sub">{r.pct ? `${r.pct}% discount` : "No discount"}</span></span><State s={r.stage} /></button>)}</div>
       : <div className="list"><Empty>No proposals yet. Open a deal in the pipeline and choose “Make proposal”.</Empty></div>}</Load>
-    {open && <ProposalView id={open} close={() => setOpen("")} />}{prices && <Prices close={() => setPrices(false)} />}
+    {open && <ProposalView id={open} close={() => setOpen("")} />}{prices && <Prices close={() => setPrices(false)} />}{location.pathname.startsWith("/w/SALES") && <p><a className="btn q s" href="/w/SALES/quote">Quotations made earlier</a></p>}
   </>;
 }
 /** The page a notification opens. */
@@ -61,7 +62,7 @@ export function ProposalView({ id, close }: { id: string; close: () => void }) {
       <details className="pr-log"><summary>History ({p.history.length})</summary>{p.history.map((h: Any) => <p key={h.id}><b>{h.by_name || "HQ"}</b> {h.action}, version {h.version}, {inr(h.snapshot?.total)} <span className="sub">{when(h.at)}{h.note && `: ${h.note}`}</span></p>)}</details>
     </>}</div>
     {p && <div className="df">{send.e && <span className="err grow" role="alert">{send.e.message}</span>}<span className="grow" />
-      {p.can.pdf && <a className="btn" href={`/api/proposals/${id}/pdf?save=1`} download><Download />Download</a>}
+      {p.can.pdf && <><a className="btn" href={`/api/proposals/${id}/pdf?save=1`} download><Download />Download</a><Share pdf={`/api/proposals/${id}/pdf`} name={`Proposal ${p.key}.pdf`} text={`Hello, this is our proposal ${p.key} for ${p.school.name}. Please tell me if you have any questions.`} /></>}
       {p.can.edit && !p.can.decide && <button className="btn" onClick={() => setEdit(true)}>Change</button>}
       {p.can.decide && <><button className="btn q" disabled={send.busy} onClick={() => decide("info")}>Ask for information</button><button className="btn" disabled={send.busy} onClick={() => decide("reject")}>Reject</button><button className="btn p" disabled={send.busy} onClick={() => decide("approve")}>{Object.values(pct).some((x) => x !== "") ? "Approve revised" : "Approve"}</button></>}
       {p.can.submit && <button className="btn p" disabled={send.busy} onClick={() => send.run(`/proposals/${id}/submit`, {}, p.lines.some((l: Any) => l.asked_pct > 0) ? "Sent to Operations" : "Approved, no discount asked")}>{p.lines.some((l: Any) => l.asked_pct > 0) ? "Send for approval" : "Confirm"}</button>}
@@ -149,4 +150,19 @@ export function DealSale({ deal }: { deal: Any }) {
     </Sect>
     {form && <ProposalForm deal={deal} close={() => setForm(false)} />}{view && <ProposalView id={view} close={() => setView("")} />}
   </>;
+}
+
+/** A school's commercial papers in one place: make a proposal, follow its approval, and open what was sent before. */
+export function Commercials({ d }: { d: Any }) {
+  const b = useBoot(), go = useGo(), [view, setView] = useState(""), [form, setForm] = useState<Any | null>(null), proposals: Any[] = d.proposals || [], quotes: Any[] = d.quote || [];
+  const mine = (x: Any) => b.me.ceo || x.owner_id === b.me.id || b.me.heads?.includes("SALES");
+  const open: Any[] = (d.deal || []).filter((x: Any) => !["won", "lost"].includes(x.stage) && mine(x) && !proposals.some((p) => p.deal_id === x.id && p.stage !== "withdrawn"));
+  if (!d.parts.includes("proposals")) return null;
+  return <section className="sect"><header><h2>Proposals and quotes</h2><span className="n small">{proposals.length + quotes.length || ""}</span><span className="grow" />{open.map((x) => <button type="button" className="btn s" key={x.id} onClick={() => setForm(x)}><Plus />{open.length > 1 ? `Proposal for ${x.title}` : "Make proposal"}</button>)}</header>
+    {proposals.length + quotes.length ? <div className="list">
+      {proposals.map((x) => <button type="button" className="item go" key={x.id} onClick={() => setView(x.id)}><span className="grow trunc">Proposal {x.academic_year}, {x.pct ? `${x.pct}% discount` : "no discount"}</span>{x.total != null && <span className="num">{inr(x.total)}</span>}<State s={x.stage} /></button>)}
+      {quotes.map((x) => <button type="button" className="item go" key={x.id} onClick={() => go(`?r=quote:${x.id}`)}><span className="grow trunc">Earlier quotation, {x.title}</span>{x.total != null && <span className="num">{inr(x.total)}</span>}<span className="sub">{x.stage}</span></button>)}
+    </div> : <p className="soft small">{open.length ? "Nothing made for this school yet." : "Proposals appear here once a sale is open."}</p>}
+    {form && <ProposalForm deal={{ id: form.id, students: form.students }} close={() => setForm(null)} />}{view && <ProposalView id={view} close={() => setView("")} />}
+  </section>;
 }

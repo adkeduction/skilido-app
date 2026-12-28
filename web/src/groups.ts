@@ -12,7 +12,7 @@ const G: Record<string, [string, string[]][]> = {
 };
 const CALL: Any = { "SALES/school": "All schools", "MKT/school": "All schools", "LOGI/school": "All schools", "LND/school": "All schools", "TECH/school": "All schools", "SALES/delivery": "School work", "MKT/delivery": "School work", "LOGI/delivery": "School work", "LND/delivery": "School work", "TECH/delivery": "School work", "OPS/delivery": "Services", "OPS/opsvisit": "Visits", "OPS/reviews": "Reviews", "OPS/need": "Kits", "OPS/issue": "Issues", "OPS/commitment": "Promises", "OPS/calendar": "Year plan", "OPS/steps": "30-day steps", "OPS/proposal": "Approvals", "OPS/plan": "Work plan", "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "OPS/overview": "Schools", "OPS/launch": "Onboarding records" };
 /** Still open from a link or from inside a school, but not offered as a chip: the school's own view covers them. */
-const QUIET = ["OPS/launch", "OPS/lifecycle", "OPS/service"];
+const QUIET = ["OPS/launch", "OPS/lifecycle", "OPS/service", "SALES/quote"];
 /** Someone whose schools are the Operations tab has no second Schools list in the menu. */
 export const opsHome = (b: Any): boolean => b.portal === "OPS" || (!b.me.ceo && b.me.depts.includes("OPS") && !b.me.depts.includes("SALES"));
 /** The CEO and the Super Admin see every school from the main menu. Everyone else finds schools inside their department. */
