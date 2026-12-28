@@ -294,7 +294,6 @@ td .row:has(>.pill+.btn){flex-wrap:wrap;gap:2px}.cal.time .tiny{overflow:hidden;
 .pbody{display:contents}.pbody[hidden]{display:none}.pv-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.panel .pv-stage{padding:12px}.panel .pv-stage:has(.pv-frame){padding:0}
 button.filechip{cursor:pointer;border:0;font:inherit}button.filechip:hover{background:var(--fill2)}button.pic{padding:0;border:0;cursor:zoom-in}
 @media (prefers-reduced-motion:reduce){.pv-paper.wait{animation:none}}
-@media print{body.printdoc>*:not(dialog){display:none!important}body.printdoc dialog.pv{position:static;width:auto;height:auto;max-height:none;box-shadow:none;overflow:visible}body.printdoc .dh,body.printdoc .pv-bar,body.printdoc .pv-head,body.printdoc .pv-sub,body.printdoc .pv-side{display:none}body.printdoc .pv-body{display:block}body.printdoc .pv-stage{background:none;padding:0;overflow:visible;display:block}body.printdoc .pv-paper{box-shadow:none}body.printdoc .pv-paper.tab td{white-space:normal}}
 
 /* ===== Finance 360: the transaction side panel (tx-) and the Finance home (fh-). Everything for both lives in this one block. ===== */
 .tx-who{display:flex;flex-direction:column;min-width:0;gap:1px}.tx-who b{font-size:16px;font-weight:640;letter-spacing:-.012em}
@@ -422,3 +421,4 @@ button.tx-row{cursor:pointer;transition:background .12s}button.tx-row>.grow{disp
 .bankpair{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.bankpair>div{flex:1 1 220px;max-width:340px;display:grid;justify-items:start;gap:2px;background:var(--fill);border-radius:12px;padding:8px 12px;font-size:13px}.bankpair>div.new{background:var(--accent-soft)}.bankpair small{color:var(--ink3);font-size:12px}
 
 .bk-due .bk-dn{display:flex;flex-wrap:wrap;column-gap:8px;text-align:left}
+.splash{min-height:100dvh;display:grid;place-content:center;justify-items:center}.splash img{width:134px;height:auto}

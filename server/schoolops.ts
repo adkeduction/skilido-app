@@ -6,6 +6,7 @@ import { yearNow } from "./calendar.ts";
 import { DEPT_CODES, STEPS, boss } from "./delivery.ts";
 import { KINDS, stageOf } from "./kinds.ts";
 import { scopeSql } from "./scope.ts";
+import { allSteps, schoolView } from "./schoolaccess.ts";
 import { missingToWin } from "./srm.ts";
 import { bad, days, denied, isDate, isId, missing, nice, today } from "./util.ts";
 
@@ -42,8 +43,9 @@ export async function standings(q: Q, schools: Row[], launches = "true") {
 }
 /** The school's panel: the same answers as its row in the list. Operations sees every school's launch there, as the list does. */
 export async function opsOf(q: Q, me: Me, school: Row) {
-  const { lost, ...s } = (await standings(q, [school], me.ceo || me.depts.includes("OPS") ? "true" : scopeSql(me, KINDS.launch, "l"))).get(school.id)!;
-  return { ...s, can: { steps: boss(me), services: boss(me) } };
+  const view = schoolView(me, school); if (!view.full && !view.parts.has("invoices")) return null;   // where onboarding stands: the whole view, Sales and Finance
+  const { lost, ...s } = (await standings(q, [school], view.full ? "true" : scopeSql(me, KINDS.launch, "l"))).get(school.id)!;
+  return { ...s, track: view.full || allSteps(me) ? s.track : null, can: { steps: boss(me), services: boss(me) } };   // the track names every department's steps
 }
 
 /* ───────── changes for one school */

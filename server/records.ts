@@ -2,8 +2,9 @@ import { filesOf } from "./files.ts";
 // Create, read, change and move any record declared in kinds.ts.
 import { KINDS, AREA, doneStages, stageOf, type Kind, type Field } from "./kinds.ts";
 import { versionsOf } from "./content.ts";
+import { allSteps, FIELDS, fieldSql, marketingOnly, schoolView, stepSql } from "./schoolaccess.ts";
 import { scopeSql, canCreate, canEdit, manages, hide, mayAdvance, pickSql, queue, works } from "./scope.ts";
-import { audit, ceoId, headOf, names, nextKey, notify, type Ctx, type Me } from "./ctx.ts";
+import { audit, ceoId, headOf, loadMe, names, nextKey, notify, type Ctx, type Me } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
 import { BOOKED, POST_STATUS, postDateChange } from "./marketing2.ts";
 import { bad, denied, Fail, isDate, isId, missing, monthName, today, whole } from "./util.ts";
@@ -13,9 +14,14 @@ export const kindOf = (id: string): Kind => { const k = Object.hasOwn(KINDS, id)
 const ON_HAND = "coalesce((select sum(m.qty) from move m where m.item_id=r.id),0)", HELD = "coalesce((select sum(n.qty) from need n where n.item_id=r.id and n.stage in ('allocated','packed')),0)";
 const EXTRA: Record<string, string> = {
   item: `, ${ON_HAND}::int on_hand, (${ON_HAND}-${HELD})::int free, coalesce((select round(sum(m.qty*m.unit_cost)) from move m where m.item_id=r.id),0)::bigint as value`,
-  launch: ", (select count(*) filter (where s.done_at is not null)::text||' of '||count(*) from launch_step s where s.launch_id=r.id) progress, (select s.title from launch_step s where s.launch_id=r.id and s.done_at is null order by s.due_on, s.pos limit 1) next_step, (select s.due_on from launch_step s where s.launch_id=r.id and s.done_at is null order by s.due_on, s.pos limit 1) next_due",
   campaign: `, ((select count(*)::int from lead l where l.campaign_id=r.id)+(select count(*)::int from deal d where d.campaign_id=r.id and not exists(select 1 from lead l where l.deal_id=d.id))) leads, (select count(*)::int from deal d where d.campaign_id=r.id and d.stage='won') won, ${BOOKED("r.id")}::bigint spent, coalesce((select sum(d.value) from deal d where d.campaign_id=r.id and d.stage='won'),0)::bigint won_value`,
   get post() { return `, ${POST_STATUS(today())} status`; } };
+/** A launch's progress counts only the steps this person receives. */
+function extra(me: Me, kind: string): string {
+  if (kind !== "launch") return EXTRA[kind] || "";
+  const mine = `s.launch_id=r.id and ${stepSql(me, "s", "r.school_id")}`, next = (c: string) => `(select s.${c} from launch_step s where ${mine} and s.done_at is null order by s.due_on, s.pos limit 1)`;
+  return `, (select count(*) filter (where s.done_at is not null)::text||' of '||count(*) from launch_step s where ${mine}) progress, ${next("title")} next_step, ${next("due_on")} next_due`;
+}
 
 function value(f: Field, v: any, c: string): any {
   if (v === "" || v === undefined || v === null) { if (f.req) throw bad(`${f.label} is needed.`, c); return null; }
@@ -35,7 +41,7 @@ function value(f: Field, v: any, c: string): any {
 }
 export async function read(c: Q, me: Me, kind: string, id: string): Promise<Row> {
   const k = kindOf(kind); if (!isId(id)) throw missing();
-  const r = await c.one(`select r.*${EXTRA[kind] || ""} from ${k.table} r where r.id=$1 and ${scopeSql(me, k)}`, [id]); if (!r) throw missing(); return r;
+  const r = await c.one(`select r.*${extra(me, kind)} from ${k.table} r where r.id=$1 and ${scopeSql(me, k)}`, [id]); if (!r) throw missing(); return r;
 }
 /** Names for every linked id in these rows, so the screen never shows a raw id. */
 export async function labels(q: Q, k: Kind, rows: Row[]): Promise<Row> {
@@ -48,14 +54,16 @@ export async function labels(q: Q, k: Kind, rows: Row[]): Promise<Row> {
 const FIGURES: Record<string, string[]> = { item: ["on_hand", "free", "value"], launch: ["next_due", "next_step"] };
 function orderBy(me: Me, k: Kind, c: string, down: boolean): string | null {
   const way = `${down ? "desc" : "asc"} nulls last`; if (c === "stage") return `array_position(array[${k.stages.map((s) => `'${s.id}'`).join(",")}], r.stage) ${way}`;
-  if (c !== k.title && !k.list.includes(c)) return null; if (FIGURES[k.id]?.includes(c)) return c === "value" && hide(me, k, { value: 1 }).value === null ? null : `${c} ${way}`;
+  if (c !== k.title && !k.list.includes(c)) return null; if (hide(me, k, { owner_id: null }).hidden?.includes(c) && k.id !== "school") return null;
+  if (FIGURES[k.id]?.includes(c)) return c === "value" && hide(me, k, { value: 1 }).value === null ? null : `${c} ${way}`;
+  if (k.id === "school" && FIELDS[c]) return `(case when ${fieldSql(me, c)} then r.${c} end) ${way}`;
   const f = c === "owner_id" ? { t: "person" } as Field : Object.hasOwn(k.f, c) ? k.f[c] : null; if (!f) return null;
   return f.t === "person" ? `(select lower(name) from person where id=r.${c}) ${way}` : f.t === "ref" ? `(select lower(${KINDS[f.ref!].title}) from ${KINDS[f.ref!].table} where id=r.${c}) ${way}` : f.t === "select" ? `array_position(array[${f.o!.map((x) => `'${x.replace(/'/g, "''")}'`).join(",")}], r.${c}) ${way}` : ["text", "long", "url"].includes(f.t) ? `lower(r.${c}) ${way}` : `r.${c} ${way}`;
 }
 export async function list(q: Q, me: Me, kind: string, o: Row = {}) {
   const k = kindOf(kind), p: any[] = [], w = [scopeSql(me, k)], add = (s: string, v: any) => { p.push(v); w.push(s.replaceAll("?", `$${p.length}`)); };
   if (o.owner) { if (!isId(o.owner)) throw bad("Unknown person."); add("r.owner_id=?", o.owner); } if (o.mine) add("r.owner_id=?", me.id);
-  for (const [c, f] of Object.entries(k.f)) if (o[c] && ["ref", "person", "select", "month"].includes(f.t)) { if (!["select", "month"].includes(f.t) && !isId(o[c])) throw bad("Unknown link."); add(`r.${c}=?`, o[c]); }
+  for (const [c, f] of Object.entries(k.f)) if (o[c] && ["ref", "person", "select", "month"].includes(f.t)) { if (!["select", "month"].includes(f.t) && !isId(o[c])) throw bad("Unknown link."); add(`r.${c}=?${k.id === "school" && FIELDS[c] ? ` and ${fieldSql(me, c)}` : ""}`, o[c]); }
   if (o.cal && k.due && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.cal)) { p.push(`${o.cal}-01`); w.push(`(r.${k.due} between $${p.length}::date and ($${p.length}::date + interval '1 month' - interval '1 day')::date or (r.${k.due} is null and r.closed_at is null))`); }
   if (o.q) add(`(r.${k.title} ilike ? or r.key ilike ?${k.f.school_id ? " or exists(select 1 from school sc where sc.id=r.school_id and (sc.name ilike ? or sc.city ilike ?))" : ""})`, `%${String(o.q).slice(0, 80).replace(/[%_\\]/g, "\\$&")}%`);
   // how many sit at each stage, before one stage is picked, so a list can offer them as filters
@@ -63,7 +71,7 @@ export async function list(q: Q, me: Me, kind: string, o: Row = {}) {
   if (o.stage) add("r.stage=any(?::text[])", String(o.stage).split(",")); if (o.open) add("not(r.stage=any(?::text[]))", doneStages(k));
   if (o.late && k.due) add(`r.${k.due}<? and not(r.stage=any('{${doneStages(k).join(",")}}'))`, today());
   const chosen = orderBy(me, k, String(o.sort || ""), o.dir === "desc"), sort = chosen ? `${chosen}, r.created_at desc` : o.sort === "new" || !k.due ? "r.created_at desc" : `r.${k.due} asc nulls last, r.created_at desc`, limit = whole(o.limit, 60, 1, 200), offset = whole(o.offset, 0, 0, 1e6), where = w.join(" and ");
-  const rows = await q.q(`select r.*${EXTRA[kind] || ""} from ${k.table} r where ${where} order by ${sort}, r.id limit ${limit + 1} offset ${offset}`, p), more = rows.length > limit; if (more) rows.pop();
+  const rows = await q.q(`select r.*${extra(me, kind)} from ${k.table} r where ${where} order by ${sort}, r.id limit ${limit + 1} offset ${offset}`, p), more = rows.length > limit; if (more) rows.pop();
   const counts = o.stage || o.open || (o.late && k.due) ? Object.fromEntries((await q.q(`select r.stage, count(*)::int n from ${k.table} r where ${where} group by 1`, p)).map((r) => [r.stage, r.n])) : stages;
   return { rows: rows.map((r) => hide(me, k, r)), names: await labels(q, k, rows), counts, stages, late: tally.reduce((a, r) => a + r.late, 0), more, total: Object.values(counts).reduce((a: number, n) => a + Number(n), 0) };
 }
@@ -103,6 +111,8 @@ export async function update(c: Ctx, kind: string, id: string, b: Row, moving = 
   if (!c.sys && !canEdit(c.me, k, was) && !(moving && queue(c.me, k, was) && Object.keys(b).every((f) => f === "rev" || ONWARD[k.id]?.includes(f)))) throw denied("You can see this but not change it.");
   if (!c.sys && b.owner_id !== undefined && b.owner_id !== was.owner_id && !works(c.me, k, was)) throw denied("You asked for this, so the person doing it decides who takes it.");
   if (b.rev != null && Number(b.rev) !== was.rev) throw new Fail(409, "Someone else changed this a moment ago. The latest version is showing now.");
+  // Refused whatever the value, so a blank on screen can't wipe what is stored and a guess can't be confirmed.
+  const unseen: string[] = c.sys ? [] : hide(c.me, k, was).hidden || [], blind = unseen.find((f) => b[f] !== undefined); if (blind) throw denied(`${k.f[blind].label} isn't shown to you, so you can't change it.`);
   const row: Row = {}; for (const [f, v] of Object.entries(b)) { const d = k.f[f]; if (!d || (d.ro && !c.sys)) continue; const x = value(d, v, f); if (x !== was[f]) row[f] = x; }
   if (k.id === "review" && was.stage === "shared" && ["self_note", "manager_note", "agreed"].some((f) => f in row)) throw bad("This review has been shared, so it can't be changed.");
   if (k.id === "subscription" && row.next_on) row.bill_day = null;
@@ -133,17 +143,25 @@ export async function move(c: Ctx, kind: string, id: string, to: string, b: Row 
 }
 export async function open(q: Q, me: Me, kind: string, id: string) {
   const k = kindOf(kind), r = await read(q, me, kind, id), edit = canEdit(me, k, r);
-  const notes = await q.q("select n.*, p.name author from note n join person p on p.id=n.author_id where n.kind=$1 and n.record_id=$2 order by n.at", [kind, id]);
-  const hidden = (k.id === "review" && r.person_id === me.id && !me.ceo) || JSON.stringify(hide(me, k, r)) !== JSON.stringify(r);
-  const history = await q.q(`select a.id, a.at, a.action, ${hidden ? "null::jsonb" : "a.detail"} detail, p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=$1 order by a.id desc limit 40`, [id]);
-  return { row: hide(me, k, r), names: await labels(q, k, [r]), notes, history, can: { edit, move: (edit || queue(me, k, r)) && works(me, k, r) && (k.id !== "candidate" && k.id !== "review" && k.id !== "need" ? true : mayAdvance(me, k, r)), next: mayAdvance(me, k, r), assign: manages(me, k, r) }, steps: kind === "launch" ? await q.q("select s.*, p.name owner from launch_step s left join person p on p.id=s.owner_id where launch_id=$1 order by pos", [id]) : undefined,
+  // A school's comments and history go with the view of the school; Marketing follows a deal without what was said about it.
+  const view = kind === "school" ? schoolView(me, r) : null, told = !view || view.parts.has("history"), mktDeal = kind === "deal" && r.owner_id !== me.id && marketingOnly(me);
+  const notes = told ? await q.q("select n.*, p.name author from note n join person p on p.id=n.author_id where n.kind=$1 and n.record_id=$2 and ($3::uuid is null or n.author_id=$3) order by n.at", [kind, id, mktDeal ? me.id : null]) : [];
+  const hidden = (k.id === "review" && r.person_id === me.id && !me.ceo) || (kind === "launch" && !allSteps(me)) || JSON.stringify(hide(me, k, r)) !== JSON.stringify(r);
+  const history = told ? await q.q(`select a.id, a.at, a.action, ${hidden ? "null::jsonb" : "a.detail"} detail, p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=$1 order by a.id desc limit 40`, [id]) : [];
+  return { row: hide(me, k, r), names: await labels(q, k, [r]), notes, history, can: { edit, move: (edit || queue(me, k, r)) && works(me, k, r) && (k.id !== "candidate" && k.id !== "review" && k.id !== "need" ? true : mayAdvance(me, k, r)), next: mayAdvance(me, k, r), assign: manages(me, k, r), note: told }, steps: kind === "launch" ? await q.q(`select s.*, p.name owner from launch_step s left join person p on p.id=s.owner_id where launch_id=$1 and ${stepSql(me, "s", "(select school_id from launch where id=s.launch_id)")} order by pos`, [id]) : undefined,
     versions: kind === "content" ? await versionsOf(q, id) : undefined,
     proof: kind === "visit" ? (await filesOf(q, "visit", [id]))[id] || [] : undefined,
     moves: kind === "item" ? (await q.q("select m.*, s.name school, p.name by_name from move m left join school s on s.id=m.school_id left join person p on p.id=m.by_id where item_id=$1 order by m.id desc limit 30", [id])).map((m) => (hide(me, k, r).value === null ? { ...m, unit_cost: null } : m)) : undefined };
 }
 export async function addNote(c: Ctx, kind: string, id: string, body: string) {
   const r = await read(c, c.me, kind, id), k = kindOf(kind), t = String(body || "").trim(); if (!t || t.length > 4000) throw bad("Write a comment of up to 4,000 characters.", "body");
+  if (!(await c.one(`select 1 from ${k.table} r where r.id=$1 and ${scopeSql(c.me, k, "r", false)}`, [id]))) throw denied("You can see this but not comment on it.");
+  if (kind === "school" && !schoolView(c.me, r).parts.has("history")) throw denied("School comments are for Sales and Operations.");
   await c.q("insert into note(kind,record_id,author_id,body) values($1,$2,$3,$4)", [kind, id, c.me.id, t]); c.touched.add(kind);
-  for (const p of new Set([r.owner_id, r.created_by])) await notify(c, p, `${c.me.name} commented on ${r[k.title]}`, { detail: t.slice(0, 140), href: `?r=${kind}:${id}` });
+  for (const p of new Set([r.owner_id, r.created_by])) {   // the words go only to someone who may read them on the record
+    const them = p && ["school", "deal"].includes(kind) ? await loadMe(c, p) : null;
+    if (them && kind === "school" && !schoolView(them, r).parts.has("history")) continue;
+    await notify(c, p, `${c.me.name} commented on ${r[k.title]}`, { detail: them && kind === "deal" && p !== r.owner_id && marketingOnly(them) ? "" : t.slice(0, 140), href: `?r=${kind}:${id}` });
+  }
 }
 export const whoIsCeo = ceoId;

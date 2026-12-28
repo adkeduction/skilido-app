@@ -39,7 +39,7 @@ function Summary({ d, id, aspect, setAspect, full }: { d: Any; id: string; aspec
   const says: Record<Aspect, [string, boolean?]> = {
     on: late ? [`${late} late`, true] : [o.state === "onboarding" ? "On time" : o.state === "waiting" ? "Waiting" : steps.length ? "Done" : "Not started"],
     services: lateServices ? [`${lateServices} late`, true] : [!d.delivery.length ? "No plan" : d.delivery.some(open) ? "On time" : "Up to date"],
-    issues: issues.length ? [`${issues.length} open`, issues.some((x: Any) => x.severity === "Critical")] : lateReviews ? [`${lateReviews} late`, true] : ["None open"],
+    issues: issues.length ? [`${issues.length} open`, issues.some((x: Any) => x.severity === "Critical")] : lateReviews ? [`${lateReviews} late`, true] : [d.own.includes("issue") ? "None for you" : "None open"],
     health: [TONE_SHORT[tone] || "Not known", tone === "red"],
   };
   const keys = (e: KeyboardEvent) => { const i = ASPECTS.findIndex(([k]) => k === on), n = e.key === "ArrowRight" ? (i + 1) % 4 : e.key === "ArrowLeft" ? (i + 3) % 4 : e.key === "Home" ? 0 : e.key === "End" ? 3 : -1; if (n < 0) return; e.preventDefault(); setAspect(ASPECTS[n][0]); document.getElementById("sv-tab-" + ASPECTS[n][0])?.focus(); };
@@ -138,7 +138,7 @@ function Issues({ id, d, issues, can }: { id: string; d: Any; issues: Any[]; can
     <div className="list sv-rows">
       <h3 className="sv-group">Open issues</h3>
       {[...issues].sort((x, y) => SEV[x.severity] - SEV[y.severity] || String(x.created_at).localeCompare(String(y.created_at))).map((x) => item("issue", x, x.title, <><span className={x.severity === "Critical" ? "bad" : ""}>{x.severity}</span>, {age(x)}, {x.owner || "Nobody"}</>))}
-      {!issues.length && <p className="sv-none">No open issues.</p>}
+      {!issues.length && <p className="sv-none">{d.own.includes("issue") ? "No open issues among yours." : "No open issues."}</p>}
       {!!reviews.length && <><h3 className="sv-group">Reviews</h3>{!!doing.length && <Work rows={doing} can={can} />}{!!finished.length && <More label="Done or dropped" n={finished.length} open={done} set={setDone}><Work rows={finished} can={can} /></More>}</>}
       {!!d.feedback.length && <><h3 className="sv-group">Feedback</h3>{d.feedback.slice(0, 6).map((x: Any) => item("feedback", x, x.summary, [x.score ? `${x.score} of 5` : "", day(x.created_at)].filter(Boolean).join(", ")))}</>}
       {!!(risks.length + promises.length) && <><h3 className="sv-group">Risks and promises</h3>{risks.map((x: Any) => item("risk", x, x.title, ["Risk", x.impact && `${String(x.impact).toLowerCase()} impact`, x.owner].filter(Boolean).join(", ")))}{promises.map((x: Any) => item("commitment", x, x.promise, <>Promise{x.due_on && <span className={x.due_on < iso() ? "bad" : ""}>, due {day(x.due_on)}</span>}, {x.owner || "Nobody"}</>))}</>}

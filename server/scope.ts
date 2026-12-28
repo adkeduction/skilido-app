@@ -3,20 +3,26 @@
 import { AREA, KINDS, type Kind } from "./kinds.ts";
 import type { Me } from "./ctx.ts";
 import type { Row } from "./db.ts";
+import { cutSale, cutSchool, FIELDS } from "./schoolaccess.ts";
 const lit = (id: string) => `'${id.replace(/[^0-9a-f-]/gi, "")}'::uuid`;
 const set = (ids: string[]) => `(${ids.map(lit).join(",")})`;
 const has = (a: string[] | undefined, b: string[]) => !!a?.some((x) => b.includes(x));
 export const headsArea = (me: Me) => Object.entries(AREA).filter(([, d]) => me.heads.includes(d)).map(([a]) => a);
 
-/** SQL condition for the rows of a kind this person may read. Ids come from the database; only constants are inlined. */
-export function scopeSql(me: Me, k: Kind, a = "r"): string {
+/** What anyone in Operations may also read, to follow a school from sale to renewal. Reading only. */
+const OPS_READS = ["school", "deal", "visit", "quote", "contact"];
+/** SQL condition for the rows of a kind this person may read. Ids come from the database; only constants are inlined.
+ *  `follow` false leaves out Operations' read-only view, for deciding who may write. */
+export function scopeSql(me: Me, k: Kind, a = "r", follow = true): string {
+  if (follow && me.depts.includes("OPS") && OPS_READS.includes(k.id)) return "true";
   if (me.ceo || me.heads.includes(k.dept) || has(k.readers, me.heads) || k.readers?.includes("*") || (k.shared && (me.depts.includes(k.dept) || (!["lead", "need"].includes(k.id) && has(k.readers, me.depts))))) return "true";
   if (k.id === "feedback" && me.depts.includes("LND")) return "true";   // what schools say about the material is for everyone who makes it
   const id = lit(me.id), hr = k.dept === "HR", or = hr ? ["false"] : [`${a}.owner_id=${id}`, `${a}.created_by=${id}`], team = me.reports.length ? set(me.reports) : null;
   if (team && !hr) or.push(`${a}.owner_id in ${team}`);
   if (k.routed && headsArea(me).length) or.push(`${a}.area in (${headsArea(me).map((x) => `'${x}'`).join(",")})`);
   if (k.id === "school") or.push(`${a}.cs_id=${id}`, ...["deal", "visit", "issue", "session", "task", "need", "opsvisit", "service"].map((t) => `exists(select 1 from ${t} x where x.school_id=${a}.id and x.owner_id=${id} and x.created_by is distinct from ${id})`), `exists(select 1 from launch x join launch_step s on s.launch_id=x.id where x.school_id=${a}.id and s.owner_id=${id})`);
-  if (k.id === "contact") or.push(`exists(select 1 from school sx where sx.id=${a}.school_id and ${scopeSql(me, KINDS.school, "sx")})`);
+  // a school opens its people only to the departments that deal with them, and to the school's own people
+  if (k.id === "contact") or.push(`exists(select 1 from school sx where sx.id=${a}.school_id and ${has(FIELDS.contact_name, [...me.depts, ...me.heads]) ? scopeSql(me, KINDS.school, "sx", follow) : `(sx.owner_id=${id} or sx.cs_id=${id} or (sx.created_by=${id} and sx.stage='prospect'))`})`);
   if (k.id === "lead") or.push(`exists(select 1 from deal dx where dx.id=${a}.deal_id and dx.owner_id=${id})`);
   if (k.id === "launch") or.push(`exists(select 1 from launch_step s where s.launch_id=${a}.id and s.owner_id=${id})`);
   for (const [kind, col] of [["content", "reviewer_id"], ["candidate", "interviewer_id"], ["review", "person_id"], ["paper", "person_id"], ["course", "person_id"], ["asset", "holder_id"]]) if (k.id === kind) { or.push(`${a}.${col}=${id}`); if (team && (kind === "review" || kind === "course")) or.push(`${a}.person_id in ${team}`); }
@@ -35,6 +41,8 @@ export function canEdit(me: Me, k: Kind, r: Row): boolean {
 }
 /** Columns hidden from this person on a row they can otherwise read. */
 export function hide(me: Me, k: Kind, r: Row): Row {
+  if (k.id === "school") return cutSchool(me, r);
+  if (k.id === "deal" || k.id === "quote") return cutSale(me, k.id, r);
   if (k.id === "review" && r.person_id === me.id && !me.ceo && r.stage !== "shared") return { ...r, manager_note: null, agreed: null };
   if (k.id === "review" && r.person_id !== me.id && r.stage === "self_view" && r.self_note) return { ...r, self_note: null };   // a draft is the writer's own until it is sent
   if (k.id === "item" && !me.ceo && !me.heads.includes("LOGI") && !me.heads.includes("FIN")) return { ...r, value: null };

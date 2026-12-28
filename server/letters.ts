@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { isCeo, liveSignature, removeSignature, setSignature, signatureCard } from "./signature.ts";
 import { act, audit, ceoId, headOf, nextKey, notify, setting, type Ctx, type Me } from "./ctx.ts"; import type { Db, Q, Row } from "./db.ts"; import type { Get, Post } from "./mod.ts";
 import { addFile, fileReaders, openText, readFile } from "./files.ts"; import { seesHr, seesMoney } from "./scope.ts"; import { mailReady, sendMail } from "./mail.ts"; import type { Company } from "./finance.ts";
-import { invoicePdf, words } from "./pdf.ts"; import { leaveLeft } from "./flow.ts"; import { INK, L, NAVY, SIGN, SOFT, TINT, W, finish, money, page, pagesOf, sendPdf, type Page } from "./brand.ts";
+import { invoicePdf, words } from "./pdf.ts"; import { leaveLeft } from "./flow.ts"; import { INK, L, NAVY, SOFT, TINT, W, finish, money, page, pagesOf, sendPdf, unprintable, type Page } from "./brand.ts";
 import { bad, denied, inr, isDate, isId, missing, monthName, monthStart, nice, span, today } from "./util.ts";
 
 export const LETTERS: Record<string, string> = { offer: "Offer letter", revised_offer: "Revised offer letter", appointment: "Appointment letter", confirmation: "Confirmation letter", increment: "Increment letter", promotion: "Promotion letter", probation: "Probation completion letter", employment: "Employment certificate", relieving: "Relieving letter", experience: "Experience letter", relieving_experience: "Relieving and experience letter" };
@@ -46,6 +46,8 @@ async function blockers(q: Q, l: Row): Promise<string[]> {
   const t = await wording(q, l), out: string[] = [], a = await autoOf(q, l); if (!t) return ["Its template no longer exists. Choose another template."];
   if (t.state === "draft") out.push(`The template "${t.name}" is not approved yet. The CEO approves it under Templates.`);
   const empty = holes(t.body).filter((k) => !AUTO.includes(k) && !show((l.fields || {})[k])); if (empty.length) out.push(`Not filled in: ${empty.map(label).join(", ")}.`);
+  const odd = [["The template's wording", t.body], ["The name", l.to_name], ...holes(t.body).map((k) => [label(k), (l.fields || {})[k] ?? (a as Row)[k]])].filter(([, v]) => unprintable(v)).map(([k]) => k);
+  if (odd.length) out.push(`Written in a script the PDF can't print yet: ${[...new Set(odd)].join(", ")}. Type it in English letters.`);
   if (!a.company_name) out.push("The company name is not set in Settings."); if (!a.signatory_name) out.push("No signatory is set. The CEO sets the signatory's name and title under Templates.");
   return out;
 }
@@ -54,17 +56,19 @@ const ADDRESSED = ["offer", "revised_offer", "appointment", "confirmation", "inc
 async function addressee(q: Q, l: Row, d: Page) {
   const p = l.person_id ? await q.one("select p.employee_code, x.address from person p left join person_private x on x.person_id=p.id where p.id=$1", [l.person_id]) : null;
   if (ADDRESSED.includes(l.type)) { if (l.to_name) d.cards([{ label: "To", name: l.to_name, lines: [p?.employee_code && `Employee ID ${p.employee_code}`, p?.address] }]); }
-  else if (p?.employee_code) d.kv([["Employee ID", p.employee_code]]);
+  else if (p?.employee_code) { d.kv([["Employee ID", p.employee_code]]); d.y += 6; }
 }
 /** A print of everything the CEO reads before approving. An approval that carries an older print is refused. The date is left out: it is given on issue. */
 async function stampOf(q: Q, l: Row) {
   const t = await wording(q, l), a = await autoOf(q, l);
   return createHash("sha256").update(JSON.stringify([l.id, l.type, t?.id, t?.body, Object.entries(l.fields || {}).sort(([x], [y]) => (x < y ? -1 : 1)), l.to_name, a.company_name, a.signatory_name, a.signatory_title])).digest("hex").slice(0, 32);
 }
+/** A letter's wording and, under it, who signs. The last lines are carried over with the signature, so it is never on a page of its own. */
+const write = (d: Page, body: string, who: Parameters<Page["sign"]>[0]) => { d.para(body, { s: 10.5, gap: 4, keep: d.signHeight(who) }); d.sign(who); };
 /** The letter as a PDF. Until it is issued it carries a DRAFT mark, and anything not filled in is shown in square brackets. */
 async function letterPdf(q: Q, l: Row, final = false, signed?: { image: Buffer; note: string }) {
   const t = await wording(q, l), a = await autoOf(q, l), d = page(await company(q), { title: LETTERS[l.type], ref: l.ref || "Given when issued", date: a.date, confidential: "Confidential. Meant only for the person named in this letter.", stamp: final ? undefined : "DRAFT" });
-  await addressee(q, l, d); d.para(fill(t?.body || "", { ...l.fields, ...a }, (k) => `[${label(k)}]`), { keep: SIGN }); d.sign({ name: a.signatory_name || "[Signatory not set]", title: a.signatory_title, ...signed }); return finish(d);
+  await addressee(q, l, d); write(d, fill(t?.body || "", { ...l.fields, ...a }, (k) => `[${label(k)}]`), { name: a.signatory_name || "[Signatory not set]", title: a.signatory_title, ...signed }); return finish(d);
 }
 
 /* ───────── letters */
@@ -172,28 +176,28 @@ async function approveTemplate(c: Ctx, id: string) { if (!c.me.ceo && !c.sys) th
 /** A draft version nobody wants is removed. The approved version, and every issued letter, is untouched. */
 async function dropTemplate(c: Ctx, id: string) { if (!seesHr(c.me)) throw denied("HR and the CEO look after letter templates."); const t = isId(id) && (await c.one("select * from letter_template where id=$1 for update", [id])); if (!t) throw missing("That template doesn't exist."); if (t.state !== "draft") throw bad("Only a draft version can be removed."); if (t.version === 1 && (await c.one("select 1 from letter where template_root=$1 and state in ('draft','review','approved') limit 1", [t.root_id]))) throw bad("Letters are being written from this template. Finish or drop them first."); await c.q("delete from letter_template where id=$1", [id]); await audit(c, "removed a draft template", "letter_template", id, t.name, { version: t.version }); c.touched.add("letter"); }
 /** A template on the letterhead with its blanks showing, so its wording can be read as it will print. */
-async function templatePdf(q: Q, id: string) { const t = isId(id) && (await q.one("select * from letter_template where id=$1", [id])); if (!t) throw missing("That template doesn't exist."); const a = await autoOf(q, {}), d = page(await company(q), { title: LETTERS[t.type], ref: "Given when issued", date: today(), stamp: t.state === "approved" ? undefined : "DRAFT" }); d.para(fill(t.body, { ...a, ref: "" }, (k) => `[${label(k)}]`), { keep: SIGN }); d.sign({ name: a.signatory_name || "[Signatory not set]", title: a.signatory_title }); return finish(d); }
+async function templatePdf(q: Q, id: string) { const t = isId(id) && (await q.one("select * from letter_template where id=$1", [id])); if (!t) throw missing("That template doesn't exist."); const a = await autoOf(q, {}), d = page(await company(q), { title: LETTERS[t.type], ref: "Given when issued", date: today(), stamp: t.state === "approved" ? undefined : "DRAFT" }); write(d, fill(t.body, { ...a, ref: "" }, (k) => `[${label(k)}]`), { name: a.signatory_name || "[Signatory not set]", title: a.signatory_title }); return finish(d); }
 
 /* ───────── finance documents, each printed from its own record */
-const amountCols = [{ h: "Particulars", w: 340 }, { h: "Amount (INR)", w: W - 340, a: "right" as const }];
+const amountCols = [{ h: "Particulars", w: 340 }, { h: "Amount (₹)", w: W - 340, a: "right" as const }];
 const one = async (q: Q, sql: string, id: string) => { const r = isId(id) && (await q.one(sql, [id])); if (!r) throw missing(); return r; };
 async function receiptPdf(q: Q, id: string) {
   const r = await one(q, "select x.*, i.number, i.bill_to, i.address, i.state, i.gstin, i.issued_on, i.total, i.paid, p.name by_name from receipt x join invoice i on i.id=x.invoice_id left join person p on p.id=x.by_id where x.id=$1", id), d = page(await company(q), { title: "Payment receipt", date: r.on_date });
-  d.hero("Amount received", `INR ${money(r.amount)}`, words(r.amount)); d.cards([{ label: "Received from", name: r.bill_to, lines: [r.address, r.state, r.gstin && `GSTIN ${r.gstin}`] }]); d.kv([["Against invoice", r.number], ["Invoice date", nice(r.issued_on)], ["Received on", nice(r.on_date)], ["How it was paid", r.mode], ["Payment reference", r.reference], ["Recorded by", r.by_name]]); d.y += 8;
-  d.grid(amountCols, [[`Received by ${String(r.mode).toLowerCase()}`, money(r.amount)], ...(r.tds ? [["TDS kept back by the payer", money(r.tds)]] : [])], { foot: [[`Settled against ${r.number}`, money(r.amount + r.tds)]] }); d.y += 6; d.kv([["Invoice total", `INR ${money(r.total)}`], [`Still to receive, as on ${nice(today())}`, `INR ${money(r.total - r.paid)}`]], { kw: 220 });
+  d.hero("Amount received", `₹ ${money(r.amount)}`, words(r.amount)); d.cards([{ label: "Received from", name: r.bill_to, lines: [r.address, r.state, r.gstin && `GSTIN ${r.gstin}`] }]); d.kv([["Against invoice", r.number], ["Invoice date", nice(r.issued_on)], ["Received on", nice(r.on_date)], ["How it was paid", r.mode], ["Payment reference", r.reference], ["Recorded by", r.by_name]]); d.y += 8;
+  d.grid(amountCols, [[`Received by ${String(r.mode).toLowerCase()}`, money(r.amount)], ...(r.tds ? [["TDS kept back by the payer", money(r.tds)]] : [])], { foot: [[`Settled against ${r.number}`, money(r.amount + r.tds)]] }); d.y += 6; d.room(48); d.kv([["Invoice total", `₹ ${money(r.total)}`], [`Still to receive, as on ${nice(today())}`, `₹ ${money(r.total - r.paid)}`]]);
   return { file: await finish(d), name: `Receipt ${r.reference}.pdf` };
 }
 async function billPaymentPdf(q: Q, id: string) {
   const r = await one(q, "select x.*, b.key, b.title, b.vendor_ref, b.on_date bill_on, b.total, b.paid, v.name vendor, v.gstin, v.state, p.name by_name from bill_payment x join bill b on b.id=x.bill_id join vendor v on v.id=b.vendor_id left join person p on p.id=x.by_id where x.id=$1", id), d = page(await company(q), { title: "Payment acknowledgement", date: r.on_date });
-  d.hero("Amount paid", `INR ${money(r.amount)}`, words(r.amount)); d.cards([{ label: "Paid to", name: r.vendor, lines: [r.state, r.gstin && `GSTIN ${r.gstin}`] }]); d.kv([["For", r.title], ["Their bill number", r.vendor_ref], ["Our reference", r.key], ["Bill date", nice(r.bill_on)], ["Paid on", nice(r.on_date)], ["Payment reference", r.reference], ["Recorded by", r.by_name]]); d.y += 8;
-  d.grid(amountCols, [["Paid from the bank", money(r.amount)], ...(r.tds ? [["TDS kept back", money(r.tds)]] : [])], { foot: [[`Settled against ${r.vendor_ref || r.key}`, money(r.amount + r.tds)]] }); d.y += 6; d.kv([["Bill total", `INR ${money(r.total)}`], [`Still to pay, as on ${nice(today())}`, `INR ${money(r.total - r.paid)}`]], { kw: 220 });
+  d.hero("Amount paid", `₹ ${money(r.amount)}`, words(r.amount)); d.cards([{ label: "Paid to", name: r.vendor, lines: [r.state, r.gstin && `GSTIN ${r.gstin}`] }]); d.kv([["For", r.title], ["Their bill number", r.vendor_ref], ["Our reference", r.key], ["Bill date", nice(r.bill_on)], ["Paid on", nice(r.on_date)], ["Payment reference", r.reference], ["Recorded by", r.by_name]]); d.y += 8;
+  d.grid(amountCols, [["Paid from the bank", money(r.amount)], ...(r.tds ? [["TDS kept back", money(r.tds)]] : [])], { foot: [[`Settled against ${r.vendor_ref || r.key}`, money(r.amount + r.tds)]] }); d.y += 6; d.room(48); d.kv([["Bill total", `₹ ${money(r.total)}`], [`Still to pay, as on ${nice(today())}`, `₹ ${money(r.total - r.paid)}`]]);
   return { file: await finish(d), name: `Payment ${r.reference}.pdf` };
 }
 /** A claim opens for the person who asked, the people who approve it, Finance once it is approved, and the CEO: the same people as its side panel. */
 async function claimRow(q: Q, me: Me, id: string) { const r = await one(q, "select r.*, p.name who, a.name account_name, b.name paid_by_name from request r join person p on p.id=r.requester_id left join account a on a.code=r.account left join person b on b.id=r.paid_by where r.id=$1 and r.type='expense'", id), steps = await q.q("select s.approver_id, s.decision, p.name from request_step s join person p on p.id=s.approver_id where s.request_id=$1 order by s.seq", [id]); if (!(me.ceo || r.requester_id === me.id || steps.some((s) => s.approver_id === me.id) || (seesMoney(me) && ["approved", "awaiting", "paid"].includes(r.stage)))) throw denied("This claim is for the person who asked, the people who approve it, and Finance."); return { r, steps }; }
 async function claimPdf(q: Q, me: Me, id: string) {
   const { r, steps } = await claimRow(q, me, id); if (r.stage !== "paid") throw bad("This claim has not been paid yet, so there is no statement."); const d = page(await company(q), { title: "Reimbursement statement", ref: r.key, date: r.paid_on, confidential: true });
-  d.hero("Amount paid back", `INR ${money(r.amount)}`, words(r.amount)); d.cards([{ label: "Paid to", name: r.who }, { label: "Claim", name: r.key, lines: [r.account_name] }]); d.kv([["Claim", r.title], ["Details", r.detail], ["Cost head", r.account_name], ["Asked on", nice(ist(r.created_at))], ["Approved by", steps.filter((s) => s.decision === "approved").map((s) => s.name).join(", ")], ["Paid on", r.paid_on && nice(r.paid_on)], ["Payment reference", r.paid_ref], ["Paid by", r.paid_by_name], ["Receipt confirmed", r.received_at ? `Yes, on ${nice(ist(r.received_at))}` : ""]]); d.y += 8;
+  d.hero("Amount paid back", `₹ ${money(r.amount)}`, words(r.amount)); d.cards([{ label: "Paid to", name: r.who }, { label: "Claim", name: r.key, lines: [r.account_name] }]); d.kv([["Claim", r.title], ["Details", r.detail], ["Cost head", r.account_name], ["Asked on", nice(ist(r.created_at))], ["Approved by", steps.filter((s) => s.decision === "approved").map((s) => s.name).join(", ")], ["Paid on", r.paid_on && nice(r.paid_on)], ["Payment reference", r.paid_ref], ["Paid by", r.paid_by_name], ["Receipt confirmed", r.received_at ? `Yes, on ${nice(ist(r.received_at))}` : ""]]); d.y += 8;
   d.grid(amountCols, [[r.title, money(r.amount)]], { foot: [["Paid back", money(r.amount)]] }); return { file: await finish(d), name: `Reimbursement ${r.key}.pdf` };
 }
 /** How a month's salary is shown as income, in parts per thousand. From the company's own salary slip; basic takes what rounding leaves. */
@@ -211,22 +215,24 @@ async function slipSheet(q: Q, d: Page, r: Row) {
   const from = r.month as string, to = new Date(Date.UTC(+from.slice(0, 4), +from.slice(5, 7), 0)).toISOString().slice(0, 10);
   const att = await q.q("select status from attendance where person_id=$1 and on_date between $2 and $3", [r.person_id, from, to]), attended = att.reduce((a, v) => a + (["present", "remote"].includes(v.status) ? 1 : v.status === "half" ? 0.5 : 0), 0);
   const taken = await q.q("select leave_type t, coalesce(sum(least(to_on,$3::date)-greatest(from_on,$2::date)+1),0)::int n from request where requester_id=$1 and type='leave' and stage in ('approved','done') and from_on<=$3 and to_on>=$2 group by 1", [r.person_id, from, to]), used = (t: string) => Number(taken.find((v) => v.t === t)?.n || 0), left = await leaveLeft(q, r.person_id);
-  let y = d.y; const W5 = [104, 146, 104, 73, 72], at = (i: number) => L + W5.slice(0, i).reduce((a, v) => a + v, 0);
-  const cell = (i: number, span: number, h: number, v: any, o: { label?: boolean; fill?: string; c?: string; b?: boolean; a?: "left" | "right" | "center" } = {}) => { const w = W5.slice(i, i + span).reduce((a, n) => a + n, 0); if (o.label || o.fill) d.save().rect(at(i), y, w, h).fill(o.fill || TINT).restore(); d.rect(at(i), y, w, h).lineWidth(0.6).strokeColor("#cfd6e6").stroke(); d.t(v === "" || v == null ? "-" : v, at(i) + 8, y + (h - 10) / 2, { s: 9, w: w - 16, b: o.b ?? o.label, c: o.c || (o.label ? NAVY : INK), a: o.a }); };
+  let y = d.y; const W5 = [104, 146, 104, 73, 72], at = (i: number) => L + W5.slice(0, i).reduce((a, v) => a + v, 0), wide = (i: number, span: number) => W5.slice(i, i + span).reduce((a, n) => a + n, 0), said = (v: any) => (v === "" || v == null ? "-" : v);
+  type Cell = { label?: boolean; c?: string; b?: boolean; a?: "left" | "right" | "center" };
+  const cell = (i: number, span: number, h: number, v: any, o: Cell = {}) => { const w = wide(i, span), t = { s: 9, w: w - 16, b: o.b ?? o.label, c: o.c || (o.label ? NAVY : INK), a: o.a }; if (o.label) d.save().rect(at(i), y, w, h).fill(TINT).restore(); d.rect(at(i), y, w, h).lineWidth(0.6).strokeColor("#cfd6e6").stroke(); d.t(said(v), at(i) + 8, y + (h - d.tall(said(v), w - 16, t)) / 2 + 1, t); };
+  const tall = (v: any, w: number, b = false) => d.tall(said(v), w - 16, { s: 9, b }) + 11;
   const mask = (v: any, n: string) => (v ? n + v : "");
   const facts: [string, any, string, any[]][] = [["Employee name", r.name, "Date of joining", [x.joined_on ? nice(x.joined_on) : ""]], ["Employee ID", r.employee_code, "Total working days", [Number(to.slice(8))]], ["Designation", r.title, "Days attended", [att.length ? attended : ""]], ["PAN", mask(x.pan_last4, "XXXXXX"), "Leaves", ["Casual", "Sick"]], ["Bank account no.", mask(x.bank_last4, "XXXX XXXX "), "Leaves taken", [used("Casual"), used("Sick")]], ["Bank name", x.bank_name, "Balance leaves", [left.Casual ?? "", left.Sick ?? ""]], ["IFSC", x.ifsc, "UAN", [x.uan || ""]]];
-  for (const [a, av, b, bv] of facts) { cell(0, 1, 27, a, { label: true }); cell(1, 1, 27, av); cell(2, 1, 27, b, { label: true }); if (bv.length === 1) cell(3, 2, 27, bv[0], { a: "center" }); else bv.forEach((v, k) => cell(3 + k, 1, 27, v, { a: "center", b: b === "Leaves" })); y += 27; }
-  y += 16;
-  const half = W / 2, pair = (h: number, l: [string, any] | null, rr: [string, any] | null, o: { fill?: string; c?: string; b?: boolean } = {}) => { [l, rr].forEach((v, k) => { const bx = L + k * half; if (o.fill) d.save().rect(bx, y, half, h).fill(o.fill).restore(); d.rect(bx, y, half, h).lineWidth(0.6).strokeColor("#cfd6e6").stroke(); d.moveTo(bx + 160, y).lineTo(bx + 160, y + h).stroke(); if (v) { d.t(v[0], bx + 8, y + (h - 10) / 2, { s: 9, w: 148, b: o.b, c: o.c }); d.t(v[1], bx + 166, y + (h - 10) / 2, { s: 9, w: half - 174, a: "right", b: o.b, c: o.c }); } }); y += h; };
-  ["Income", "Deductions"].forEach((h, k) => { d.save().rect(L + k * half, y, half, 24).fill(NAVY).restore(); d.t(h, L + k * half, y + 7, { b: 1, s: 10, c: "#ffffff", w: half, a: "center" }); }); y += 24;
-  pair(22, ["Particulars", "Amount (INR)"], ["Particulars", "Amount (INR)"], { fill: TINT, b: true, c: NAVY });
+  for (const [a, av, b, bv] of facts) { const h = Math.max(24, tall(a, W5[0], true), tall(av, W5[1]), tall(b, W5[2], true), ...bv.map((v) => tall(v, bv.length === 1 ? wide(3, 2) : W5[3]))); d.y = y; y = d.room(h); cell(0, 1, h, a, { label: true }); cell(1, 1, h, av); cell(2, 1, h, b, { label: true }); if (bv.length === 1) cell(3, 2, h, bv[0], { a: "center" }); else bv.forEach((v, k) => cell(3 + k, 1, h, v, { a: "center", b: b === "Leaves" })); y += h; }
+  d.y = y + 16; y = d.room(24 + 22 + 8 * 22 + 24);
+  const half = W / 2, pair = (l: [string, any] | null, rr: [string, any] | null, o: { fill?: string; c?: string; b?: boolean } = {}) => { const t = { s: 9, b: o.b, c: o.c }, h = Math.max(22, ...[l, rr].map((v) => (v ? Math.max(d.tall(v[0], 148, t), d.tall(v[1], half - 174, t)) + 9 : 0))); [l, rr].forEach((v, k) => { const bx = L + k * half; if (o.fill) d.save().rect(bx, y, half, h).fill(o.fill).restore(); d.rect(bx, y, half, h).lineWidth(0.6).strokeColor("#cfd6e6").stroke(); d.moveTo(bx + 160, y).lineTo(bx + 160, y + h).stroke(); if (v) { const at = y + (h - d.tall(v[0], 148, t)) / 2 + 1; d.t(v[0], bx + 8, at, { ...t, w: 148 }); d.t(v[1], bx + 166, at, { ...t, w: half - 174, a: "right" }); } }); y += h; };
+  ["Income", "Deductions"].forEach((h, k) => { d.save().rect(L + k * half, y, half, 24).fill(NAVY).restore(); d.t(h, L + k * half, y + 6, { b: 1, s: 10, c: "#ffffff", w: half, a: "center" }); }); y += 24;
+  pair(["Particulars", "Amount (₹)"], ["Particulars", "Amount (₹)"], { fill: TINT, b: true, c: NAVY });
   const parts = SPLIT.map(([n, k]) => [n, Math.round((r.salary * k) / 1000)] as [string, number]), basic = r.salary - parts.reduce((a, v) => a + v[1], 0);
   const income: [string, string][] = [["Basic salary", basic] as [string, number], ...parts, ["PF (employer contribution)", 0] as [string, number], ["Attendance bonus", 0] as [string, number]].map(([n, v]) => [n, money(v)]);
   const why = [Number(r.unpaid_days) ? `${Number(r.unpaid_days)} unpaid` : "", r.late_cut ? `${r.late_marks} late` : ""].filter(Boolean).join(", ");
   const out: [string, string][] = [["PF (employee)", money(0)], ["PF (employer)", money(0)], ["Professional tax", money(0)], [why ? `Leave deduction (${why})` : "Leave deduction", money(r.cut)], ["Tax deducted", money(r.tax || 0)]];
-  for (let i = 0; i < income.length; i++) pair(22, income[i], out[i] || null);
-  pair(24, ["Total", money(r.salary)], ["Total", money(r.cut + (r.tax || 0))], { fill: TINT, b: true });
-  d.y = y + 16; d.x = L; d.hero("Net salary", `INR ${money(r.net)}`, words(r.net));
+  for (let i = 0; i < income.length; i++) pair(income[i], out[i] || null);
+  pair(["Total", money(r.salary)], ["Total", money(r.cut + (r.tax || 0))], { fill: TINT, b: true });
+  d.y = y + 16; d.x = L; d.hero("Net salary", `₹ ${money(r.net)}`, words(r.net));
 }
 /** A payslip opens for the person it belongs to once the salary is paid, and for HR and the CEO at any stage. */
 async function payslipPdf(q: Q, me: Me, payroll: string, person: string) {

@@ -1,7 +1,8 @@
 // One view of the whole journey, sale to renewal. Every figure carries the records it was counted from, so it can be opened.
 import type { Q, Row } from "./db.ts";
 import type { Me } from "./ctx.ts";
-import { healthFor } from "./delivery.ts";
+import { healthFor, sees } from "./delivery.ts";
+import { noPrices, schoolView } from "./schoolaccess.ts";
 import { weights } from "./sales2.ts";
 import { KINDS } from "./kinds.ts";
 import { inDept, seesMoney } from "./scope.ts";
@@ -22,23 +23,25 @@ export async function lifecycle(q: Q, me: Me, o: Row = {}) {
   const DEALS = `select d.*, s.name school, s.city, p.name who from deal d join school s on s.id=d.school_id left join person p on p.id=d.owner_id
     where ($1::uuid is null or d.owner_id=$1 or s.cs_id=$1) and ($2::uuid is null or d.product_id=$2 or exists(select 1 from proposal pr join proposal_line l on l.proposal_id=pr.id where pr.deal_id=d.id and pr.stage<>'withdrawn' and l.product_id=$2)) and ($3::text is null or s.city=$3)`;
   const SCHOOLS = `select s.id from school s where ($1::uuid is null or s.owner_id=$1 or s.cs_id=$1 or exists(select 1 from deal x where x.school_id=s.id and x.owner_id=$1)) and ($2::uuid is null or exists(select 1 from deal x where x.school_id=s.id and x.product_id=$2) or exists(select 1 from service x where x.school_id=s.id and x.product_id=$2)) and ($3::text is null or s.city=$3)`;
-  const deals = await q.q(DEALS, P), ids = (await q.q(SCHOOLS, P)).map((r) => r.id as string);
+  const prices = !noPrices(me), deals = (await q.q(DEALS, P)).map((x) => (prices || x.owner_id === me.id ? x : { ...x, value: null })), ids = (await q.q(SCHOOLS, P)).map((r) => r.id as string);
   const stages = KINDS.deal.stages, label = (s: string) => stages.find((x) => x.id === s)?.label || s, chance = await weights(q);
   const closedIn = (x: Row) => x.closed_at && new Date(x.closed_at).toISOString().slice(0, 10) >= from;
   const open = deals.filter((x) => !x.closed_at), won = deals.filter((x) => x.stage === "won" && closedIn(x)), lost = deals.filter((x) => x.stage === "lost" && closedIn(x));
   const sum = (rows: Row[], k = "value") => rows.reduce((a, x) => a + Number(x[k] || 0), 0);
   const deal = (x: Row): Item => ({ title: x.school, sub: [label(x.stage), x.who, x.next_on && !x.closed_at ? `next ${nice(x.next_on)}` : ""].filter(Boolean).join(", "), right: x.value ? inr(Number(x.value)) : "", href: `deal:${x.id}` });
+  const amount = (v: unknown) => (prices ? inr(Number(v || 0)) : "–");
   const tile = (key: string, group: string, name: string, value: number | string | null, items: Item[], sub = "") => ({ key, group, label: name, value, sub, items: items.slice(0, 200) });
 
   const proposals = await q.q(`select pr.id, pr.key, pr.stage, pr.total, pr.discount, pr.gross, pr.sent_at, pr.decided_at, s.name school, p.name who, pr.owner_id, (select max(asked_pct) from proposal_line l where l.proposal_id=pr.id) asked, (select max(coalesce(ok_pct,asked_pct)) from proposal_line l where l.proposal_id=pr.id) given from proposal pr join school s on s.id=pr.school_id join person p on p.id=pr.owner_id where pr.stage<>'withdrawn' and pr.deal_id=any($1::uuid[])`, [deals.map((x) => x.id)]);
-  const prop = (x: Row): Item => ({ title: x.school, sub: [x.key, x.who, `asked ${Number(x.asked)}%, given ${x.stage === "pending" ? "not yet decided" : `${Number(x.given)}%`}`].join(", "), right: inr(Number(x.total)), href: `/proposals?p=${x.id}` });
+  const prop = (x: Row): Item => ({ title: x.school, sub: [x.key, x.who, `asked ${Number(x.asked)}%, given ${x.stage === "pending" ? "not yet decided" : `${Number(x.given)}%`}`].join(", "), right: prices ? inr(Number(x.total)) : "", href: `/proposals?p=${x.id}` });
   const pending = proposals.filter((x) => x.stage === "pending"), sent = proposals.filter((x) => x.sent_at && new Date(x.sent_at).toISOString().slice(0, 10) >= from), decided = proposals.filter((x) => ["approved", "sent", "accepted"].includes(x.stage) && Number(x.discount) > 0);
 
   const schools = await q.q("select s.*, p.name cs from school s left join person p on p.id=s.cs_id where s.id=any($1::uuid[])", [ids]);
   const school = (x: Row, sub = ""): Item => ({ title: x.name, sub: sub || [x.city, x.cs && `with ${x.cs}`].filter(Boolean).join(", "), href: `school:${x.id}` });
   const active = schools.filter((s) => ["live", "at_risk"].includes(s.stage)), h = await healthFor(q, active.map((s) => s.id)), risky = active.filter((s) => h[s.id].tone === "red"), watch = active.filter((s) => h[s.id].tone === "yellow");
   const launches = await q.q("select l.id, l.title, l.school_id, (select count(*)::int from launch_step x where x.launch_id=l.id) n, (select count(*)::int from launch_step x where x.launch_id=l.id and x.done_at is not null) done, (select count(*)::int from launch_step x where x.launch_id=l.id and x.done_at is null and x.due_on<$2) late from launch l where l.stage='running' and l.school_id=any($1::uuid[]) order by late desc", [ids, d]);
-  const work = await q.q("select x.id, x.title, x.dept, x.stage, x.planned_on, x.done_on, s.name school from delivery x join school s on s.id=x.school_id where x.school_id=any($1::uuid[]) and x.stage<>'skipped'", [ids]);
+  const seen = schoolView(me).full ? { sql: "true", p: [] as unknown[] } : sees(me);   // planned work as the person's own work list holds it
+  const work = await q.q(`select d.id, d.title, d.dept, d.stage, d.planned_on, d.done_on, s.name school from delivery d join school s on s.id=d.school_id where d.school_id=any($${seen.p.length + 1}::uuid[]) and d.stage<>'skipped' and ${seen.sql}`, [...seen.p, ids]);
   const task = (x: Row): Item => ({ title: x.title, sub: x.school, right: nice(x.planned_on), href: `/delivery?d=${x.id}` });
   const openWork = work.filter((x) => x.stage !== "done"), upcoming = openWork.filter((x) => x.planned_on >= d && x.planned_on <= addDays(d, 30)).sort((a, b) => a.planned_on.localeCompare(b.planned_on)), overdue = openWork.filter((x) => x.planned_on < d);
   const dueWork = work.filter((x) => x.planned_on < d && x.planned_on >= from), onTime = dueWork.filter((x) => x.done_on && x.done_on <= addDays(x.planned_on, 7));
@@ -71,6 +74,7 @@ export async function lifecycle(q: Q, me: Me, o: Row = {}) {
     tile("renewals", "Retention", "Renewing in 90 days", renewals.length, renewals.map((s) => school(s, `renews ${nice(s.renewal_on)}`))),
     tile("retention", "Retention", "Renewals kept", pct(renewed.length, renewed.length + gone.length) == null ? null : `${pct(renewed.length, renewed.length + gone.length)}%`, [...renewed, ...gone].map(deal), `${renewed.length} renewed, ${gone.length} lost`),
   ];
+  if (!prices) for (let i = tiles.length - 1; i >= 0; i--) if (["pipeline", "likely", "signed"].includes(tiles[i].key)) tiles.splice(i, 1);
   if (money) {
     const got = await q.q("select r.amount, r.on_date, i.number, s.name school, i.id from receipt r join invoice i on i.id=r.invoice_id join school s on s.id=i.school_id where r.on_date>=$1 and i.school_id=any($2::uuid[]) order by r.on_date desc", [from, ids]);
     const owed = await q.q("select i.id, i.number, i.total-i.paid left_, i.due_on, s.name school from invoice i join school s on s.id=i.school_id where i.stage not in ('draft','void','paid') and i.school_id=any($1::uuid[]) order by i.due_on", [ids]);
@@ -78,13 +82,13 @@ export async function lifecycle(q: Q, me: Me, o: Row = {}) {
       tile("owed", "Money", "Outstanding", inr(sum(owed, "left_")), owed.map((x) => ({ title: x.school, sub: `${x.number}, due ${nice(x.due_on)}`, right: inr(Number(x.left_)), href: `/w/FIN/invoices/${x.id}` })), `${owed.filter((x) => x.due_on < d).length} past due`));
   }
 
-  const funnel = stages.filter((s) => !["won", "lost"].includes(s.id)).map((s) => { const rows = open.filter((x) => x.stage === s.id); return { key: s.id, label: s.label, n: rows.length, value: inr(sum(rows)), items: rows.slice(0, 200).map(deal) }; });
+  const funnel = stages.filter((s) => !["won", "lost"].includes(s.id)).map((s) => { const rows = open.filter((x) => x.stage === s.id); return { key: s.id, label: s.label, n: rows.length, value: amount(sum(rows)), items: rows.slice(0, 200).map(deal) }; });
   const by = <T extends Row>(rows: T[], k: (x: T) => string) => rows.reduce((m: Record<string, T[]>, x) => ((m[k(x)] ||= []).push(x), m), {});
   const people = Object.entries(by(deals.filter((x) => x.who), (x) => x.owner_id)).map(([id, rows]) => { const w = rows.filter((x) => x.stage === "won" && closedIn(x)), l = rows.filter((x) => x.stage === "lost" && closedIn(x)), op = rows.filter((x) => !x.closed_at), disc = decided.filter((x) => x.owner_id === id);
-    return { id, cells: [rows[0].who, String(op.length), inr(sum(op)), String(w.length), String(l.length), pct(w.length, w.length + l.length) == null ? "–" : `${pct(w.length, w.length + l.length)}%`, inr(sum(w)), String(op.filter((x) => x.next_on && x.next_on < d).length), disc.length ? `${Math.round(disc.reduce((a, x) => a + Number(x.given), 0) / disc.length)}%` : "–"], v: sum(w) + sum(op) / 1e6 }; }).sort((a, b) => b.v - a.v);
+    return { id, cells: [rows[0].who, String(op.length), amount(sum(op)), String(w.length), String(l.length), pct(w.length, w.length + l.length) == null ? "–" : `${pct(w.length, w.length + l.length)}%`, amount(sum(w)), String(op.filter((x) => x.next_on && x.next_on < d).length), disc.length ? `${Math.round(disc.reduce((a, x) => a + Number(x.given), 0) / disc.length)}%` : "–"], v: sum(w) + sum(op) / 1e6 }; }).sort((a, b) => b.v - a.v);
   const lines = await q.q("select pr.name, count(distinct p.school_id)::int schools, coalesce(sum(l.net),0)::bigint value, coalesce(sum(l.discount),0)::bigint off, coalesce(sum(l.students),0)::int students from proposal_line l join proposal p on p.id=l.proposal_id join product pr on pr.id=l.product_id where p.stage='accepted' and p.deal_id=any($1::uuid[]) group by 1 order by 3 desc", [deals.map((x) => x.id)]);
   const svc = await q.q("select pr.name, count(*)::int n from service x join product pr on pr.id=x.product_id where x.stage='active' and x.school_id=any($1::uuid[]) group by 1", [ids]);
-  const programmes = [...new Set([...lines.map((x) => x.name), ...svc.map((x) => x.name)])].map((n) => { const l = lines.find((x) => x.name === n); return { id: n, cells: [n, String(svc.find((x) => x.name === n)?.n || 0), String(l?.schools || 0), String(l?.students || 0), inr(Number(l?.value || 0)), inr(Number(l?.off || 0))] }; });
+  const programmes = [...new Set([...lines.map((x) => x.name), ...svc.map((x) => x.name)])].map((n) => { const l = lines.find((x) => x.name === n); return { id: n, cells: [n, String(svc.find((x) => x.name === n)?.n || 0), String(l?.schools || 0), String(l?.students || 0), amount(l?.value), amount(l?.off)] }; });
   const depts = Object.entries(by(work, (x) => x.dept)).map(([k, rows]) => { const due = rows.filter((x) => x.planned_on < d), ok = rows.filter((x) => x.stage === "done"); return { id: k, cells: [k, String(rows.length), String(ok.length), String(due.filter((x) => x.stage !== "done").length)] }; });
   const names = await q.q("select code, name from department"); for (const r of depts) r.cells[0] = names.find((x) => x.code === r.cells[0])?.name || r.cells[0];
   const onboarding = await q.one(`select round(avg(${IST("l.closed_at")}-${IST("d.closed_at")}))::int days, count(*)::int n from launch l join deal d on d.id=l.deal_id where l.stage='live' and l.school_id=any($1::uuid[]) and l.closed_at is not null and d.closed_at is not null and ${IST("l.closed_at")}>=$2`, [ids, from]);

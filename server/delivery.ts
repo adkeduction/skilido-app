@@ -80,7 +80,8 @@ export const deptsSeen = (me: Me) => me.depts.filter((d) => d !== "SALES" || me.
 export const sees = (me: Me) => boss(me) || me.depts.includes("OPS") ? { sql: "true", p: [] as unknown[] } : { sql: "(d.owner_id=$1 or d.dept=any($2::text[]) or s.cs_id=$1 or s.owner_id=$1)", p: [me.id, deptsSeen(me)] as unknown[] };
 export const canWork = (me: Me, d: Row) => boss(me) || me.heads.includes(d.dept) || d.owner_id === me.id;
 const withFiles = async (q: Q, me: Me, rows: Row[]) => { const files = await filesOf(q, "delivery", rows.map((r) => r.id)); return rows.map((r) => ({ ...r, files: files[r.id] || [], can: canWork(me, r), manage: boss(me) || me.heads.includes(r.dept) })); };
-export const deliveriesOf = async (q: Q, me: Me, schoolId: string) => withFiles(q, me, await q.q(`${SELECT} where d.school_id=$1 order by d.planned_on, d.title limit 400`, [schoolId]));
+/** One school's planned work. `full` for someone who sees the whole school; otherwise the same rows their own work list holds. */
+export const deliveriesOf = async (q: Q, me: Me, schoolId: string, full = false) => { const s = full ? { sql: "true", p: [] as unknown[] } : sees(me); return withFiles(q, me, await q.q(`${SELECT} where d.school_id=$${s.p.length + 1} and ${s.sql} order by d.planned_on, d.title limit 400`, [...s.p, schoolId])); };
 /** Work still to be finished. */
 export const OPEN = "d.stage in ('planned','doing')";
 /** Work belongs to a month when it overlaps it. `from` and `to` are the month's first and last day. */

@@ -45,7 +45,7 @@ export default function Install() {
     <div className="top"><a className="brand" href="/"><img src="/skilido.webp" alt="Skilido" width="134" height="40" /><b>HQ</b></a><a className="btn" href="/">Open HQ</a></div>
     {done ? <div className="ok"><h1>HQ is on this phone</h1><p>Open it from your home screen.</p></div> : <>
       <header className="hero"><div><h1>Get Skilido HQ on your phone</h1><p>{phone ? "Three taps. No app store needed." : "Point your phone's camera at the code, then follow the steps for your phone."}</p></div>
-        <figure className="qr"><span><img src="/install-qr.svg" alt="QR code for hq.skilido.com/install" width="220" height="220" /><img className="mark" src="/mark.png" alt="" /></span><figcaption>hq.skilido.com/install</figcaption></figure></header>
+        <figure className="qr"><span><img src="/install-qr.svg" alt="QR code for hq.skilido.com/install" width="220" height="220" /><img className="mark" src="/mark.png?v=2" alt="" /></span><figcaption>hq.skilido.com/install</figcaption></figure></header>
       <div className={"kinds" + (phone ? " mine" : "")}>{(DROID ? ["droid", "apple"] as const : ["apple", "droid"] as const).map(card)}</div>
     </>}
   </main>;

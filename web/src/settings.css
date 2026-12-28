@@ -1,0 +1,16 @@
+/* Settings. Uses HQ's own list, button, chip and switch styles; only the layout is here. */
+.st .sect{margin-bottom:26px}
+.st-note{margin-top:8px}
+.st .item .grow{min-width:0;overflow-wrap:anywhere}
+.st .item .btn{flex:none}
+.st-box{padding:14px 16px;display:grid;gap:14px}
+.st-box .chips2 button[aria-checked=true]{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.st-box .chips2 button{min-width:52px;min-height:40px}
+.st-times{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.st-times label{display:grid;gap:5px;flex:1 1 120px;max-width:180px;min-width:0}
+.st-times .in{width:100%;font-size:16px}
+.st-times .btn{margin-left:auto}
+.st select.in{font-size:16px;max-width:100%}
+.st .switch[disabled]{opacity:.55}
+.st-add{margin-top:10px}
+@media (prefers-reduced-motion:reduce){.st .switch,.st .switch i{transition:none}}

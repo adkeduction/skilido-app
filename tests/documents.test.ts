@@ -1,10 +1,8 @@
 // Payslips and letters follow the details people keep: the account in use when a month was paid, and the personal address for letters about leaving.
-import { after, before, test } from "node:test"; import assert from "node:assert/strict"; import { inflateSync } from "node:zlib"; import { writeFileSync } from "node:fs";
-import { LAKH, world, type Person, type World } from "./help.ts"; import { setClock } from "../server/util.ts";
+import { after, before, test } from "node:test"; import assert from "node:assert/strict"; import { writeFileSync } from "node:fs";
+import { LAKH, world, type Person, type World } from "./help.ts"; import { words } from "./pdftext.ts"; import { setClock } from "../server/util.ts";
 let w: World, W: World["who"]; before(async () => { w = await world("2026-09-15"); W = w.who; }); after(async () => { setClock(null); await w.db.close(); });
 const bytes = async (by: Person, path: string) => { const r = await w.app.request("/api" + path, { headers: { cookie: by.cookie } }); assert.equal(r.status, 200, `${path} answered ${r.status}`); return Buffer.from(await r.arrayBuffer()); };
-/** The words drawn in a PDF: each compressed stream is opened and its hex text decoded. */
-const words = (b: Buffer) => { let out = "", at = 0; while ((at = b.indexOf("stream\n", at)) >= 0) { const end = b.indexOf("\nendstream", at); try { const s = inflateSync(b.subarray(at + 7, end)).toString("latin1"); for (const m of s.matchAll(/<([0-9a-f]+)>/g)) out += Buffer.from(m[1], "hex").toString("latin1"); out += "\n"; } catch {} at = end + 9; } return out; };
 const keep = (n: string, b: Buffer) => { if (process.env.DOCS_OUT) writeFileSync(`${process.env.DOCS_OUT}/${n}.pdf`, b); };
 const acc = (n: string) => ({ holder: "Fellow One", account: n, account_again: n, ifsc: "TEST0001234", bank_name: "Test Bank", pan: "ABCDE1234F", uan: "100200300400", why: "Moved banks" });
 

@@ -32,9 +32,50 @@ export const ceoId = async (q: Q) => (await q.one("select head_id from departmen
 export const headOf = async (q: Q, dept: string) => ((await q.one("select head_id from department where code=$1", [dept]))?.head_id as string) || ceoId(q);
 export async function nextKey(q: Q, pre: string) { const r = await q.one("insert into counter(name,n) values($1,101) on conflict(name) do update set n=counter.n+1 returning n", [pre]); return `${pre}-${r!.n}`; }
 export const audit = (c: Ctx, action: string, kind: string | null, id: string | null, label = "", detail: any = null) => c.q("insert into audit(actor_id,action,kind,record_id,label,detail) values($1,$2,$3,$4,$5,$6)", [c.sys ? null : c.me.id, action, kind, id, label, detail && JSON.stringify(detail)]);
-export async function notify(c: Ctx, person: string | null | undefined, text: string, o: { detail?: string; href?: string; level?: "info" | "act" | "warn"; key?: string; self?: boolean } = {}) {
+/* ───────── which alerts reach a phone or computer. The notification itself is always written; these choices only hold back the alert. */
+export const CATEGORIES = ["approval", "due", "team", "chat", "reminder", "announcement", "dept"] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type Pref = { alerts?: { off?: string[]; quiet?: { from: string; to: string } | null }; dept?: { off?: string[]; home?: string } };
+type Said = { text: string; href: string; level: string; key: string };
+const at = (re: RegExp, words?: RegExp) => (x: Said) => re.test(x.href) && (!words || words.test(x.text));
+/** A department's own subjects. Each one matches notices HQ already sends. */
+export const TOPICS: Record<string, [id: string, label: string, is: (x: Said) => boolean][]> = {
+  SALES: [["followups", "Follow-ups due", (x) => /^\?r=(deal|visit|lead):/.test(x.href) && (/^(due|quiet):/.test(x.key) || /^(Due |No next step)/.test(x.text))], ["leads", "New leads and deals", at(/^\?r=(lead|deal):/, /^(Lead|Deal) (for you|is now yours)/)]],
+  MKT: [["posts", "Posts due", at(/^\?r=post:/)], ["creative", "Creative requests", at(/^\?r=creative:/)]],
+  OPS: [["late", "Late steps", at(/^\?r=launch:/, /late|held up|^Due (today|tomorrow)/i)], ["critical", "Critical and open issues", at(/^\?r=issue:/, /^(Critical:|Issue left open|Issue still open)/)]],
+  LOGI: [["stock", "Low stock", at(/^\/w\/LOGI\//, /^Reorder /)], ["deliveries", "Deliveries due", at(/^(\?r=need:|\/delivery)/, /^(Due |\d+ days late|Did it arrive)/)]],
+  LND: [["reviews", "Content to review", at(/^\?r=content:/, /^Please review/)], ["trainings", "Trainings", at(/^\?r=session:/)]],
+  TECH: [["critical", "Critical issues", at(/^\?r=issue:/, /^Critical:/)], ["incidents", "Incidents", at(/^\?r=incident:/)]],
+  FIN: [["bills", "Bills due", at(/^\/w\/FIN\/bills/, /^Bill (due|past)/)], ["late", "Late payments", at(/^\/w\/FIN\/invoices/, /late|past its due date/)]],
+  HR: [["candidates", "Candidates and interviews", at(/^\/w\/HR\/(candidate|interview)/)], ["documents", "Expiring documents", (x) => /(expires on|has expired)/.test(x.text)]],
+};
+/** Which choice governs a notice. `topic` is set when it is one of the person's own department subjects. */
+export function categoryOf(x: Said, depts: string[] = []): { cat: Category; topic?: string } {
+  if (x.href.startsWith("/announcements")) return { cat: "announcement" };
+  if (x.href.startsWith("/chat") && x.href !== "/chat/safety") return { cat: "chat" };
+  if (/^(Approve\b|To decide|Still waiting for you|Also needs you|Clear for packing|Asked again|KPI target proposed)|\bto approve\b/i.test(x.text) || (x.href === "/requests" && x.level === "act" && !/paid|sent back/i.test(x.text))) return { cat: "approval" };
+  if (/^(reminder|routine):/.test(x.key)) return { cat: "reminder" };
+  for (const d of depts) for (const [id, , is] of TOPICS[d] || []) if (is(x)) return { cat: "dept", topic: `${d}.${id}` };
+  return { cat: /^(Due |Bill due|Bill past)|\blate\b|overdue|past due|expires|expired/i.test(x.text) ? "due" : "team" };
+}
+const clockNow = () => new Date(now().getTime() + 330 * 60_000).toISOString().slice(11, 16);
+/** Approvals waiting for the person, and announcements they must confirm (`must`), always alert. */
+export function mayAlert(pref: Pref | null | undefined, category: Category, time = clockNow(), o: { topic?: string; must?: boolean } = {}) {
+  if (!pref || category === "approval" || o.must) return true;
+  if (pref.alerts?.off?.includes(category) || (o.topic && pref.dept?.off?.includes(o.topic))) return false;
+  const q = pref.alerts?.quiet; if (!q?.from || !q.to) return true;
+  return !(q.from < q.to ? time >= q.from && time < q.to : time >= q.from || time < q.to);   // quiet hours may run over midnight
+}
+/** Whether this notice should also reach their devices. */
+async function alerts(q: Q, person: string, x: Said, cat?: Category) {
+  const p = await q.one("select f.alerts, f.dept, x.depts || array(select code from department where head_id=x.id) depts from person_pref f join person x on x.id=f.person_id where f.person_id=$1", [person]); if (!p) return true;
+  const found = cat ? { cat } : categoryOf(x, [...new Set<string>(p.depts)]), id = found.cat === "announcement" ? x.href.split("/")[2] : null;
+  const must = !!id && /^[0-9a-f-]{36}$/i.test(id) && !!(await q.one("select 1 from announcement where id=$1 and needs_ack", [id]));
+  return mayAlert(p as Pref, found.cat, clockNow(), { topic: (found as { topic?: string }).topic, must });
+}
+export async function notify(c: Ctx, person: string | null | undefined, text: string, o: { detail?: string; href?: string; level?: "info" | "act" | "warn"; key?: string; self?: boolean; cat?: Category } = {}) {
   if (!person || (person === c.me.id && !c.sys && !o.self)) return;
-  await c.q("insert into notification(person_id,text,detail,href,level,dedupe) values($1,$2,$3,$4,$5,$6) on conflict(dedupe) do nothing returning id", [person, text, o.detail || "", o.href || "/", o.level || "info", o.key ? `${o.key}:${person}` : null]).then((r) => { if (r.length) c.sends.push({ to: [person], event: "push", data: { title: text, body: o.detail || "", href: o.href || "/" } }); }); c.people.add(person);
+  await c.q("insert into notification(person_id,text,detail,href,level,dedupe) values($1,$2,$3,$4,$5,$6) on conflict(dedupe) do nothing returning id", [person, text, o.detail || "", o.href || "/", o.level || "info", o.key ? `${o.key}:${person}` : null]).then(async (r) => { if (r.length && (await alerts(c, person, { text, href: o.href || "/", level: o.level || "info", key: o.key || "" }, o.cat))) c.sends.push({ to: [person], event: "push", data: { title: text, body: o.detail || "", href: o.href || "/" } }); }); c.people.add(person);
 }
 export async function setting<T = any>(q: Q, key: string): Promise<T> { return (await q.one("select value from setting where key=$1", [key]))?.value as T; }
 export const names = async (q: Q, ids: string[]): Promise<Row> => Object.fromEntries((await q.q("select id, name from person where id = any($1::uuid[])", [ids])).map((r) => [r.id, r.name]));

@@ -18,7 +18,7 @@ test("sign in by email code, then PIN or fingerprint, for 30 days", async () => 
   assert.equal((await go("/signin/code", { email: "shabana@gmail.com" })).status, 400);
   assert.equal((await go("/signin/code", { email: "nobody@skilido.com" })).status, 200); assert.equal(sent.length, 0, "no mail to a stranger");
   assert.equal((await go("/signin/code", { email: "Shabana@Skilido.com" })).status, 200);
-  assert.equal(sent.length, 1); assert.match(sent[0].subject, /^\d{6} is your Skilido HQ sign-in code$/); assert.ok(sent[0].htmlContent && !/<a |<img /.test(sent[0].htmlContent));
+  assert.equal(sent.length, 1); assert.match(sent[0].subject, /^\d{6} is your Skilido HQ sign-in code$/); assert.ok(sent[0].htmlContent && !/<a /.test(sent[0].htmlContent), "no links"); assert.deepEqual(sent[0].htmlContent.match(/<img [^>]*src="[^"]*"/g), ['<img src="https://hq.skilido.com/skilido-email.png"'], "no picture but the logo");
   assert.ok(!(await w.db.one("select hash from signin_code"))!.hash.includes(code()), "kept hashed");
   const wrong = code() === "000000" ? "111111" : "000000";
   assert.equal((await go("/signin/verify", { email: "shabana@skilido.com", code: wrong })).status, 401);

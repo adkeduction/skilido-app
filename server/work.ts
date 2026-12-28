@@ -4,6 +4,7 @@ import { proposals } from "./srm.ts";
 // Work across every kind of record: Today, Team, search, approvals, the 360 view of a school, sales and campaign results.
 import { KINDS, AREA, doneStages } from "./kinds.ts";
 import { scopeSql, seesMoney, inDept, hide } from "./scope.ts";
+import { fieldSql, noPrices, schoolView, stepSql } from "./schoolaccess.ts";
 import { setting, type Me } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
 import { filesOf } from "./files.ts"; import { duties, kpis, kpisFor, leads } from "./people.ts";
@@ -55,7 +56,7 @@ export async function person(q: Q, me: Me, id: string) {
 }
 export async function search(q: Q, me: Me, text: string) {
   const t = text.trim().slice(0, 80); if (t.length < 2) return []; const like = `%${t.replace(/[%_\\]/g, "\\$&")}%`, sub = (k: any) => (k.f.school_id && k.id !== "school" ? "(select name from school where id=r.school_id)" : k.f.city ? "r.city" : "null");
-  const rows = await q.q(Object.values(KINDS).map((k) => `(select '${k.id}' kind, r.id, r.key, r.${k.title} title, r.stage, ${sub(k)} sub, r.updated_at from ${k.table} r where (r.${k.title} ilike $1 or r.key ilike $1${k.id === "school" ? " or r.contact_name ilike $1" : ""}) and ${scopeSql(me, k)} order by r.updated_at desc limit 6)`).join(" union all "), [like]);
+  const rows = await q.q(Object.values(KINDS).map((k) => `(select '${k.id}' kind, r.id, r.key, r.${k.title} title, r.stage, ${sub(k)} sub, r.updated_at from ${k.table} r where (r.${k.title} ilike $1 or r.key ilike $1${k.id === "school" ? ` or (r.contact_name ilike $1 and ${fieldSql(me, "contact_name")})` : ""}) and ${scopeSql(me, k)} order by r.updated_at desc limit 6)`).join(" union all "), [like]);
   const town = await q.q(`select 'city' kind, r.city id, count(*)::text as key, r.city title, '' stage, null sub, max(r.updated_at) updated_at from school r where r.city ilike $1 and ${scopeSql(me, KINDS.school)} group by r.city order by count(*) desc limit 2`, [like]);
   if (seesMoney(me)) rows.push(...(await q.q("select 'invoice' kind, id, coalesce(number,'Draft') as key, bill_to title, stage, number sub, updated_at from invoice where number ilike $1 or bill_to ilike $1 order by updated_at desc limit 6", [like])));
   if (me.ceo || me.reports.length) rows.push(...(await q.q(`select 'person' kind, id, username as key, name title, status stage, title sub, created_at updated_at from person where name ilike $1 and status='active' and (${me.ceo ? "true" : "id=any($2::uuid[])"}) limit 5`, me.ceo ? [like] : [like, me.reports])));
@@ -68,10 +69,11 @@ const TURNED: Record<string, string> = { name: "name desc", city: "city desc nul
 export async function schools(q: Q, me: Me, o: Row) {
   const p: any[] = [today()], pay = me.ceo || me.heads.some((h) => ["FIN", "OPS", "SALES"].includes(h)), sort = Object.hasOwn(ORDER, o.sort || "") ? o.sort : "name", order = (o.dir === "turn" && !["cs", "owner"].includes(sort) && TURNED[sort]) || ORDER[sort], add = (s: string, v: any) => { p.push(v); w.push(s.replaceAll("?", `$${p.length}`)); }, w: string[] = ["true"];
   if (o.q) add("(name ilike ? or city ilike ? or key ilike ? or contact_name ilike ?)", `%${String(o.q).trim().slice(0, 80).replace(/[%_\\]/g, "\\$&")}%`); if (o.city) add("city=?", String(o.city).slice(0, 300)); if (isId(o.cs)) add("cs_id=?", o.cs); if (isId(o.owner)) add("owner_id=?", o.owner); if (isId(o.product)) add("exists(select 1 from service v where v.school_id=s.id and v.product_id=? and v.stage<>'ended')", o.product);
-  const base = `with s0 as (select r.id, r.key, r.name, r.city, r.stage, r.students, r.contact_name, r.owner_id, r.cs_id, r.renewal_on, r.created_at, o.name owner, c.name cs,
+  const shown = (c: string) => `case when ${fieldSql(me, c)} then r.${c} end ${c}`;   // search, order and attention then work only on what is shown
+  const base = `with s0 as (select r.id, r.key, r.name, r.city, r.stage, r.students, ${shown("contact_name")}, r.owner_id, r.cs_id, ${shown("renewal_on")}, r.created_at, o.name owner, c.name cs,
     (select count(*)::int from issue i where i.school_id=r.id and i.stage<>'resolved' and ${scopeSql(me, KINDS.issue, "i")}) issues,
     (select i.title from issue i where i.school_id=r.id and i.stage<>'resolved' and i.severity='Critical' and ${scopeSql(me, KINDS.issue, "i")} limit 1) critical,
-    (select json_build_object('title',x.title,'days',$1::date-x.due_on) from launch l join launch_step x on x.launch_id=l.id where l.school_id=r.id and l.stage='running' and x.done_at is null and x.due_on<$1 and ${scopeSql(me, KINDS.launch, "l")} order by x.due_on, x.pos limit 1) step,
+    (select json_build_object('title',x.title,'days',$1::date-x.due_on) from launch l join launch_step x on x.launch_id=l.id where l.school_id=r.id and l.stage='running' and x.done_at is null and x.due_on<$1 and ${scopeSql(me, KINDS.launch, "l")} and ${stepSql(me, "x", "l.school_id")} order by x.due_on, x.pos limit 1) step,
     ${pay ? "(select $1::date-min(v.due_on) from invoice v where v.school_id=r.id and v.stage in ('approved','sent','part_paid') and v.due_on<$1)" : "null::int"} unpaid
     from school r left join person o on o.id=r.owner_id left join person c on c.id=r.cs_id where ${scopeSql(me, KINDS.school)}),
     s as (select s0.*, case when critical is not null then 5 when stage='at_risk' then 4 when step is not null then 3 when unpaid is not null then 2 when stage='live' and renewal_on between $1 and $1::date+30 then 1 else 0 end level from s0)`, rest = w.join(" and ");
@@ -80,29 +82,37 @@ export async function schools(q: Q, me: Me, o: Row) {
   const ids = (await q.q(`${base} select id from s where ${rest}${stage} order by ${order}, id limit 2000`, p)).map((r) => r.id), total = o.stage ? counts[o.stage] || 0 : counts.all;
   const rows = await q.q(`${base} select * from s where ${rest}${stage} order by ${order}, id limit ${size} offset ${(page - 1) * size}`, p), group = ["city", "cs", "owner"].includes(sort) && !o.flat ? Object.fromEntries((await q.q(`${base} select coalesce(${sort},'') g, count(*)::int n from s where ${rest}${stage} group by 1`, p)).map((r) => [r.g, r.n])) : null;
   const seen = (col: string) => q.q(`select p.id, p.name, count(*)::int n from school r join person p on p.id=r.${col} where ${scopeSql(me, KINDS.school)} group by 1,2 order by 2`);
-  return { rows, ids, total, page, size, counts, group, cities: await q.q(`select r.city, count(*)::int n from school r where r.city<>'' and ${scopeSql(me, KINDS.school)} group by 1 order by 1`), cs: await seen("cs_id"), owners: await seen("owner_id") };
+  const may = schoolView(me).fields;
+  return { can: { contact: may.has("contact_name"), renewal: may.has("renewal_on") }, rows, ids, total, page, size, counts, group, cities: await q.q(`select r.city, count(*)::int n from school r where r.city<>'' and ${scopeSql(me, KINDS.school)} group by 1 order by 1`), cs: await seen("cs_id"), owners: await seen("owner_id") };
 }
 export async function school360(q: Q, me: Me, id: string) {
   const k = KINDS.school, r = isId(id) && (await q.one(`select r.*, o.name owner, c.name cs, v.name vertical from school r left join person o on o.id=r.owner_id left join person c on c.id=r.cs_id left join vertical v on v.id=r.vertical_id where r.id=$1 and ${scopeSql(me, k)}`, [id])); if (!r) throw missing();
-  const get = (kind: string, order = "r.created_at desc") => q.q(`select r.*, p.name owner from ${KINDS[kind].table} r left join person p on p.id=r.owner_id where r.school_id=$1 and ${scopeSql(me, KINDS[kind])} order by ${order} limit 50`, [id]);
-  const out: Row = { school: hide(me, k, r) }; for (const x of ["deal", "visit", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk", "quote"]) out[x] = await get(x); out.contact = await get("contact", "r.stage='left', array_position(array['Decides','Influences','Day to day','Accounts'],r.decides), r.name");
-  out.steps = await q.q(`select s.*, p.name owner from launch_step s join launch r on r.id=s.launch_id left join person p on p.id=s.owner_id where r.school_id=$1 and ${scopeSql(me, KINDS.launch)} order by s.launch_id, pos`, [id]);
-  const money = seesMoney(me), status = money || me.heads.some((h) => ["OPS", "SALES"].includes(h)) || r.owner_id === me.id;   // heads of Operations and Sales, and the account owner, see whether bills are paid
+  // Only the sections this view holds are fetched. The rows inside each are still those the person may open.
+  const view = schoolView(me, r), has = (part: string) => view.parts.has(part);
+  const get = async (kind: string, order = "r.created_at desc") => has(kind) ? (await q.q(`select r.*, p.name owner from ${KINDS[kind].table} r left join person p on p.id=r.owner_id where r.school_id=$1 and ${kind === "launch" && view.full ? "true" : scopeSql(me, KINDS[kind])} order by ${order} limit 50`, [id])).map((x) => hide(me, KINDS[kind], x)) : [];
+  const out: Row = { school: hide(me, k, r), full: view.full, parts: [...view.parts] }; for (const x of ["deal", "visit", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk", "quote"]) out[x] = await get(x); out.contact = await get("contact", "r.stage='left', array_position(array['Decides','Influences','Day to day','Accounts'],r.decides), r.name");
+  // the sections where this person receives only some records, so the screen never calls one empty
+  out.own = ["issue", "commitment", "feedback", "risk"].filter((x) => !has(x) || scopeSql(me, KINDS[x]) !== "true");
+  if (!view.full && !["SALES", "FIN"].some((d) => inDept(me, d))) out.deal = out.deal.map((d: Row) => ({ id: d.id, key: d.key, title: d.title, stage: d.stage, source: d.source, campaign_id: d.campaign_id, school_id: d.school_id, created_at: d.created_at }));   // Marketing: stage, source and campaign
+  out.steps = has("steps") ? await q.q(`select s.*, p.name owner from launch_step s join launch r on r.id=s.launch_id left join person p on p.id=s.owner_id where r.school_id=$1 and ${view.full ? "true" : `${scopeSql(me, KINDS.launch)} and ${stepSql(me, "s", "r.school_id")}`} order by s.launch_id, pos`, [id]) : [];
+  const money = seesMoney(me), status = money || has("invoices");   // whether bills are paid; amounts stay with Finance and the CEO
   if (status) { out.invoices = await q.q("select id, number, stage, total, paid, issued_on, due_on from invoice where school_id=$1 and stage<>'void' and (stage<>'draft' or $2) order by created_at", [id, money]); if (!money) out.invoices = out.invoices.map((i: Row) => ({ id: i.id, number: i.number, stage: i.stage, due_on: i.due_on, late: i.stage !== "paid" && i.due_on < today() })); }
   if (money) out.profit = await q.one("select coalesce(sum(case when a.type='income' then l.credit-l.debit end),0)::bigint income, coalesce(sum(case when a.type='expense' then l.debit-l.credit end),0)::bigint cost from journal_line l join account a on a.code=l.account where l.school_id=$1", [id]);
-  const ids = [id, ...["deal", "visit", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk"].flatMap((x) => out[x].map((y: Row) => y.id))]; out.history = await q.q("select a.id, a.at, a.action, a.kind, a.record_id, a.label, a.detail->>'to' \"to\", p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=any($1::uuid[]) order by a.id desc limit 60", [ids]);
+  out.history = [];
+  if (has("history")) { const ids = [id, ...["deal", "visit", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk"].flatMap((x) => out[x].map((y: Row) => y.id))]; out.history = await q.q("select a.id, a.at, a.action, a.kind, a.record_id, a.label, a.detail->>'to' \"to\", p.name actor from audit a left join person p on p.id=a.actor_id where a.record_id=any($1::uuid[]) order by a.id desc limit 60", [ids]); }
   await relationship(q, me, id, out);
-  out.delivery = await deliveriesOf(q, me, id); out.health = (await healthFor(q, [id]))[id];
-  if (!status) for (const x of out.health.factors) if (x.key === "payments") x.value = null;
+  out.delivery = await deliveriesOf(q, me, id, view.full); out.health = null;
+  if (has("health")) { out.health = (await healthFor(q, [id]))[id]; if (!status) for (const x of out.health.factors) if (x.key === "payments") x.value = null; }
   out.can_plan = (me.ceo || me.heads.includes("OPS")) && out.service.some((x: Row) => ["to_activate", "active"].includes(x.stage));
   out.ops = await opsOf(q, me, r);
   return out;
 }
 /** What the sales side adds to a school's page: its proposals, its signed papers and one timeline in date order. */
 async function relationship(q: Q, me: Me, id: string, out: Row) {
-  const deals: string[] = out.deal.map((d: Row) => d.id), sells = me.ceo || ["SALES", "OPS", "FIN"].some((d) => inDept(me, d));
-  out.proposals = sells ? (await proposals(q, me, { school: id })).rows : [];
-  out.papers = Object.values(await filesOf(q, "agreement", deals)).flat();
+  const deals: string[] = out.deal.map((d: Row) => d.id), has = (part: string) => out.parts.includes(part);
+  out.proposals = has("proposals") ? (await proposals(q, me, { school: id })).rows : [];
+  out.papers = has("papers") && !noPrices(me) ? Object.values(await filesOf(q, "agreement", deals)).flat() : [];   // a signed agreement carries the price
+  out.timeline = []; if (!has("history")) return;
   const stages = await q.q("select l.id, l.at, l.from_stage, l.to_stage, l.note, l.deal_id, n.name actor from deal_stage_log l left join person n on n.id=l.by_id where l.deal_id=any($1::uuid[]) order by l.at desc limit 100", [deals]);
   const visits = await q.q("select v.id, v.closed_at at, v.type, v.outcome, v.next_step, v.follow_up_on, n.name actor from visit v left join person n on n.id=v.owner_id where v.id=any($1::uuid[]) and v.stage='done' order by v.closed_at desc limit 100", [out.visit.map((v: Row) => v.id)]);
   const about = [id, ...deals, ...["launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk", "contact"].flatMap((x) => out[x].map((y: Row) => y.id))];

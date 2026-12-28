@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, typ
 import { api, ApiError, useToast, type Any, boot } from "./lib.tsx"; import { Drawn, Empty, Wait } from "./ui.tsx"; import { Preview } from "./preview.tsx"; import "./hiring.css";
 
 const MyInterviews = lazy(() => import("./hiring.tsx").then((m) => ({ default: m.MyInterviews }))), MOST = 5_000_000;
-const Top = ({ children }: { children?: ReactNode }) => <header className="hi-ptop"><span className="brand"><img src="/mark.png" alt="" width="28" height="28" />Skilido</span>{children}</header>;
+// The official wordmark as it is: the white one on the navy head, the dark one elsewhere.
+const Top = ({ children, navy }: { children?: ReactNode; navy?: boolean }) => <header className="hi-ptop"><span className="brand"><img src={navy ? "/skilido-light.webp" : "/skilido.webp"} alt="Skilido" style={{ width: "auto", height: 30 }} /></span>{children}</header>;
 const Say = () => { const t = useToast(); return <div className="toasts">{t && <div key={t.n} className={"toast" + (t.bad ? " bad" : "")} role={t.bad ? "alert" : "status"}><Drawn bad={t.bad} />{t.text}</div>}</div>; };
 
 export default function Apply() { const [, p] = useRoute("/apply/:token"), token = p?.token || ""; return token === "interviews" ? <Mine /> : <Opening token={token} />; }
@@ -21,7 +22,7 @@ function Opening({ token }: { token: string }) {
   if (!o) return <div className="hi-page"><Top />{e ? <main className="hi-thanks"><h1>{e.status === 404 ? "This opening isn't taking applications" : "The page couldn't be opened"}</h1><p>{e.status === 404 ? "It may have been filled, or the link may be incomplete. Check the link with whoever sent it to you." : e.message}</p>{e.status !== 404 && <button type="button" className="btn" onClick={() => q.refetch()}>Try again</button>}</main> : <main className="hi-apply" aria-busy><Wait n={5} /></main>}</div>;
   const route = ["Apply", ...o.steps.map((x: string) => STEP[x]), "Offer"], facts: [any, string][] = [[Building2, o.dept], [MapPin, o.location], [Clock, o.job_type], [Briefcase, o.experience && `${o.experience} experience`], [Users, o.positions > 1 ? `${o.positions} openings` : ""]];
   return <div className="hi-page">
-    <div className="hi-hero"><Top />
+    <div className="hi-hero"><Top navy />
       <div className="hi-head"><h1>{sent ? "Your application is in" : o.title}</h1>
         {sent ? <p className="hi-lead">Thank you for applying for {o.title}. We have sent a note to your email address, and we will write again about the next step.</p>
           : <><ul className="hi-facts">{facts.filter(([, v]) => v).map(([I, v]) => <li key={v}><I aria-hidden />{v}</li>)}</ul><a className="hi-jump" href="#apply" onClick={(x) => { x.preventDefault(); document.getElementById("apply")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }}>Apply now<ArrowDown aria-hidden /></a></>}

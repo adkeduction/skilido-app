@@ -1,5 +1,5 @@
 // One viewer for every document in HQ. A download or an attachment opens here first: in the side panel when one is open, otherwise in a preview window.
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react"; import { ArrowLeft, Download, ExternalLink, Minus, Plus, Printer } from "lucide-react"; import { Modal } from "./ui.tsx";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react"; import { ArrowLeft, Download, ExternalLink, Minus, Plus, Printer } from "lucide-react"; import { Modal } from "./ui.tsx"; import "./print.css";
 export type Doc = { name: string; src?: string; save?: string; table?: { head: string[]; rows: any[][]; file: () => Blob }; sub?: string; /** Reference, date, who it is for, state: shown beside the document in the preview window. */ info?: { label: string; value: string }[] };
 let cur: Doc | null = null; const subs = new Set<() => void>(), tell = () => subs.forEach((f) => f());
 /** Opens the preview window. */

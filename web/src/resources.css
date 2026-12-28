@@ -1,0 +1,90 @@
+/* Resources: the list, the dialogs' few extras, the protected viewer and what may be printed. */
+.ws .tools{margin-bottom:14px}
+.ws-row{gap:6px;padding:6px 12px 6px 6px}
+.ws-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:4px 10px;border-radius:10px}
+.ws-open:hover{background:var(--fill)}
+.ws-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--fill);color:var(--ink2);flex:none}
+.ws-ico.folder{background:var(--accent-soft);color:var(--accent)}
+.ws-ico svg{width:17px;height:17px}
+.ws-name{display:block;font-weight:580;overflow-wrap:anywhere}
+.ws-row .sub,.ws-up .sub{display:block;font-size:13px}
+.ws-chips{display:flex;flex-wrap:wrap;gap:4px}
+.ws-chips:not(:empty){margin-top:3px}
+.ws-star.on svg{fill:var(--sun);color:#b07d00}
+.ws-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin-bottom:12px;min-height:36px}
+.ws-crumbs>span{display:inline-flex;align-items:center;gap:2px;min-width:0}
+.ws-crumbs svg{width:15px;height:15px;color:var(--ink3)}
+.ws-crumbs button:not(.btn){color:var(--accent-ink);padding:6px 8px;border-radius:8px}
+.ws-crumbs b{padding:6px 8px;overflow-wrap:anywhere}
+.ws-perm{margin-left:auto}
+.ws-count{margin-bottom:8px}
+.ws-links{margin-top:28px}
+.ws-up{margin-top:14px}
+.ws-up progress{width:100%;height:6px;accent-color:var(--accent)}
+.ws-levels{border:0;padding:0;margin:0;display:grid;gap:6px}
+.ws-levels legend{font-size:13px;color:var(--ink2);margin-bottom:6px;padding:0}
+.ws-levels label,.ws-check,.ws-people label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.ws-levels label{padding:9px 11px;border:1px solid var(--line2);border-radius:11px}
+.ws-levels label:has(:checked){border-color:var(--accent);background:var(--accent-soft)}
+.ws-levels small,.ws-people small{display:block;color:var(--ink2);font-size:12px}
+.ws-levels input,.ws-check input,.ws-people input{width:16px;height:16px;margin-top:3px;accent-color:var(--accent);flex:none}
+.ws-people{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:5px;display:grid;gap:2px}
+.ws-people label{padding:6px 8px;border-radius:7px;overflow-wrap:anywhere}
+.ws-people p{padding:8px}
+.in.ws-file{height:auto;padding:8px 10px}
+
+/* the viewer */
+dialog.wsv-dlg,dialog.wsv-dlg[open]{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;background:#1a1d2e;transform:none;transition:opacity .16s ease-out}
+.wsv{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);width:100%;height:100%;background:#1a1d2e;color:#fff}
+.wsv-bar{display:flex;align-items:center;gap:8px;min-height:60px;padding:8px 12px;background:#0f111e;border-bottom:1px solid rgba(255,255,255,.08)}
+.wsv-title{flex:1;min-width:0}
+.wsv-title b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wsv-title small{display:block;color:#a9aec8;font-size:12px}
+.wsv-tools{display:flex;align-items:center;gap:6px}
+.wsv-b{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:rgba(255,255,255,.08);color:#fff}
+.wsv-b:hover{background:rgba(255,255,255,.18)}
+.wsv-b.go{background:var(--sun);color:#2b1f00}
+.wsv-b svg{width:18px;height:18px}
+.wsv :focus-visible{outline:2px solid #9ec0ff;outline-offset:2px}
+.wsv-pg{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d2d6ea;white-space:nowrap}
+.wsv-pg input{width:56px;height:36px;border:0;border-radius:8px;text-align:center;background:rgba(255,255,255,.12);color:#fff;font-size:16px}
+.wsv-main{position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.wsv-body{overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:safe center;gap:28px;padding:20px 12px 48px}
+.wsv-body[hidden]{display:none}
+.wsv-body.book{justify-content:safe center;touch-action:pan-y}
+.wsv-page{position:relative;background:#fff;flex:none;box-shadow:0 10px 30px -12px rgba(0,0,0,.6)}
+.wsv-page canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wsv-page .n{position:absolute;right:8px;bottom:-22px;font-size:11px;color:#a9aec8}
+.wsv-page.wait{background:#eceef3}
+.wsv-spread{display:flex}
+.wsv-media{position:relative;max-width:100%;margin:auto}
+.wsv-media canvas,.wsv-media video{display:block;max-width:100%;max-height:calc(100dvh - 130px)}
+.wsv-wm{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.wsv-wm span{position:absolute;white-space:nowrap;font-weight:700;font-size:15px;color:rgba(255,255,255,.22);text-shadow:0 0 1px rgba(0,0,0,.25);transform:rotate(-28deg)}
+.wsv-msg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:24px;color:#d2d6ea}
+.wsv-info{position:absolute;right:0;top:0;bottom:0;width:min(320px,100%);overflow:auto;z-index:5;background:#fff;color:var(--ink);padding:20px;display:grid;gap:12px;align-content:start}
+.wsv-info dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:13px}
+.wsv-info dt{color:var(--ink3)}.wsv-info dd{margin:0;overflow-wrap:anywhere}
+.wsv-note{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;max-width:calc(100% - 24px);width:max-content;background:#fff;color:var(--ink);border-radius:10px;padding:8px 14px;font-size:13px}
+.wsv-note:empty{display:none}
+.wsv.protect{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wsv-veil{position:absolute;inset:0;z-index:50;display:grid;place-items:center;text-align:center;background:#0f111e;color:#d2d6ea;padding:24px}
+.wsv-veil b,.wsv-veil small{display:block}.wsv-veil b{font-size:18px;color:#fff;margin-bottom:6px}.wsv-veil small{opacity:.7;margin-top:6px}
+/* screenshot shield: the pages are not painted at all while it's up */
+.wsv.shield .wsv-body,.wsv.shield .wsv-wm{visibility:hidden}
+
+@media (max-width:760px){
+  .wsv-bar{flex-wrap:wrap}
+  .wsv-title{flex:1 1 calc(100% - 56px)}
+  .wsv-tools{width:100%;overflow-x:auto;scrollbar-width:none;padding:2px}
+  .wsv-pg{font-size:12px}.wsv-pg input{width:48px}
+}
+@media (prefers-reduced-motion:reduce){dialog.wsv-dlg{transition:none}}
+
+#ws-print{display:none}
+@media print{
+  body.ws-view>*{display:none!important}
+  body.ws-view.ws-can-print>#ws-print{display:block!important}
+  #ws-print img{display:block;width:100%;page-break-after:always}
+  body.ws-view.ws-no-print:not(.ws-can-print)::after{content:"Printing is turned off for this file.";display:block;padding:40px;font:16px/1.5 sans-serif}
+}

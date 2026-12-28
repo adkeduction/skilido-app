@@ -1,0 +1,15 @@
+/* Printing from the browser: the preview window's page on A4. PDFs made by HQ are printed by the PDF viewer and need none of this. */
+@page{size:A4;margin:14mm}
+@media print{
+  body.printdoc>*:not(dialog){display:none!important}
+  body.printdoc dialog.pv{position:static;width:auto;max-width:none;height:auto;max-height:none;margin:0;border:0;box-shadow:none;overflow:visible;background:#fff;color:#000}
+  body.printdoc .dh,body.printdoc .pv-bar,body.printdoc .pv-head,body.printdoc .pv-sub,body.printdoc .pv-side,body.printdoc button,body.printdoc .btn{display:none!important}
+  body.printdoc .pv-body{display:block;background:none}
+  body.printdoc .pv-stage{display:block;background:none;padding:0;overflow:visible;height:auto;max-height:none}
+  body.printdoc .pv-paper{box-shadow:none;border:0;border-radius:0;width:auto;max-width:none;margin:0;padding:0;overflow:visible}
+  body.printdoc .pv-paper.tab table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  body.printdoc .pv-paper.tab th,body.printdoc .pv-paper.tab td{white-space:normal;overflow-wrap:anywhere;position:static}
+  body.printdoc thead{display:table-header-group}
+  body.printdoc tr,body.printdoc img{break-inside:avoid}
+  body.printdoc .pv-paper.pic img{max-width:100%;height:auto}
+}

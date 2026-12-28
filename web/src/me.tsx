@@ -13,8 +13,9 @@ import { PunchCard } from "./punch.tsx";
 import { canBio, enrolBio } from "./gate.tsx";
 import { Folder, MyCalendar, MyLeave } from "./hr.tsx";
 
+const Mine = lazy(() => import("./settings.tsx"));
 const Company = lazy(() => import("./places.tsx").then((m: any) => ({ default: m.Settings as React.ComponentType<any> })));
-const TABS = [["details", "Details", IdCard, "Phone, bank account and work details"], ["attendance", "Attendance", CalendarCheck, "Punch in and out, and your month"], ["leave", "Leave", Plane, "Ask for leave and see what is left"], ["payslips", "Payslips", ReceiptText, "View and download each month"], ["documents", "Documents", FileText, "Your papers and what is missing"], ["settings", "Settings", Gear, "Notifications, this device and sign out"]] as const;
+const TABS = [["details", "Details", IdCard, "Phone, bank account and work details"], ["attendance", "Attendance", CalendarCheck, "Punch in and out, and your month"], ["leave", "Leave", Plane, "Ask for leave and see what is left"], ["payslips", "Payslips", ReceiptText, "View and download each month"], ["documents", "Documents", FileText, "Your papers and what is missing"], ["settings", "Settings", Gear, "My routine, reminders, notifications and sign out"]] as const;
 
 export default function Profile({ tab }: { tab: "" | "details" | "attendance" | "leave" | "payslips" | "documents" | "settings" }) {
   const b = useBoot(), q = useGet("/me"), tabs = TABS.filter(([k]) => b.punches || (k !== "attendance" && k !== "leave"));
@@ -28,7 +29,7 @@ export default function Profile({ tab }: { tab: "" | "details" | "attendance" | 
     {tab === "leave" && <MyLeave />}
     {tab === "payslips" && <Payslips id={b.me.id} />}
     {tab === "documents" && <Folder id="me" me={b.me.id} />}
-    {tab === "settings" && <>{b.me.ceo && <SignatureCard />}<ThisDevice />{(b.me.ceo || b.money || b.hr || b.me.admin) && <Suspense fallback={null}><Company inside /></Suspense>}</>}
+    {tab === "settings" && <><Suspense fallback={null}><Mine /></Suspense>{b.me.ceo && <SignatureCard />}<ThisDevice />{(b.me.ceo || b.money || b.hr || b.me.admin) && <Suspense fallback={null}><Company inside /></Suspense>}</>}
   </div>}</Load>;
 }
 

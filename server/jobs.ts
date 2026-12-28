@@ -9,11 +9,12 @@ import { addDays, addMonths, inr, monthName, monthStart, nice, now, onDay, span,
 import { expiries } from "./docs.ts"; import { sweepFiles } from "./files.ts";
 import { opsJobs } from "./operations2.ts";
 import { deliveryJobs, healthRules } from "./delivery.ts";
-import { lettersJobs } from "./letters.ts"; import { hiringJobs } from "./hiring.ts"; import { onboardJobs } from "./onboard.ts"; import { planJobs } from "./plan.ts";
+import { personalJobs } from "./personal.ts"; import { lettersJobs } from "./letters.ts"; import { hiringJobs } from "./hiring.ts"; import { onboardJobs } from "./onboard.ts"; import { planJobs } from "./plan.ts";
 const once = async (c: Ctx, name: string, key: string) => !!(await c.one("insert into job_run(name,key) values($1,$2) on conflict do nothing returning 1", [name, key]));
 /** One bad row must not stop the rest: each row is undone on its own if it fails. */
 const each = async (c: Ctx, name: string, rows: Row[], f: (r: Row) => Promise<any>) => { for (const r of rows) { await c.q("savepoint one_row"); try { await f(r); await c.q("release savepoint one_row"); } catch (e) { await c.q("rollback to savepoint one_row"); console.error(`Job ${name}, ${r.key || r.number || r.id}:`, (e as Error).message); if (process.env.HQ_STRICT) throw e; } } };
 const JOBS: Record<string, (c: Ctx) => Promise<void>> = {
+  async personal(c) { await personalJobs(c, each); },   // people's own reminders and routine times
   async reminders(c) { const d = today(), rows = await c.q(`select * from (${workSql(c.me)}) w where due between $1 and $2 and owner_id is not null`, [addDays(d, -30), addDays(d, 1)]);
     for (const r of rows) if (r.due >= d) await notify(c, r.owner_id, `${r.due === d ? "Due today" : "Due tomorrow"}: ${r.title}`, { href: `?r=${r.kind}:${r.id}`, level: "act", key: `due:${r.id}:${r.due}:${r.due === d ? 0 : 1}` });
     const steps = await c.q("select s.*, l.title launch from launch_step s join launch l on l.id=s.launch_id where s.done_at is null and s.auto is null and l.stage='running' and s.due_on<=$1", [d]);

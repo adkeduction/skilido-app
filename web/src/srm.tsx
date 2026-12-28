@@ -136,13 +136,13 @@ export function DealSale({ deal }: { deal: Any }) {
   const d: Any = q.data; if (!d) return null;
   const label = (id: string) => k.stages.find((s: Any) => s.id === id)?.label || id, papers: Any[] = d.agreements[deal.id] || [], p = d.proposal, history: Any[] = all ? d.history : d.history.slice(0, 4);
   return <>
-    <Sect title="Proposal" act={p ? <button className="btn s" onClick={() => setView(p.id)}><FileText />Open</button> : d.can.propose && <button className="btn s" onClick={() => setForm(true)}><Plus />Make proposal</button>}>
-      {p ? <p className="row wrap"><State s={p.stage} /><b className="num">{inr(p.total)}</b><span className="sub">{p.key}, version {p.version}</span></p> : <p className="soft small">No proposal yet.</p>}
-    </Sect>
-    <Sect title="Signed agreement">
+    {d.sees.proposal && <Sect title="Proposal" act={p ? <button className="btn s" onClick={() => setView(p.id)}><FileText />Open</button> : d.can.propose && <button className="btn s" onClick={() => setForm(true)}><Plus />Make proposal</button>}>
+      {p ? <p className="row wrap"><State s={p.stage} />{p.total != null && <b className="num">{inr(p.total)}</b>}<span className="sub">{p.key}, version {p.version}</span></p> : <p className="soft small">No proposal yet.</p>}
+    </Sect>}
+    {d.sees.agreement && <Sect title="Signed agreement">
       {papers.length ? <Files list={papers} /> : <p className="soft small">{d.rules.agreement ? "Needed before the school can be marked as signed." : "Not added."}</p>}
       {d.can.agreement && deal.stage !== "lost" && <><FileField key={papers.length} set={setFiles} label="Add the signed agreement" />{!!files.length && <button className="btn p s" disabled={send.busy} onClick={async () => { if (await send.run(`/sales/deal/${deal.id}/agreement`, { files }, "Agreement added")) setFiles([]); }}>Save agreement</button>}{send.e && <p className="err" role="alert">{send.e.message}</p>}</>}
-    </Sect>
+    </Sect>}
     <Sect title="Stage history" n={d.history.length}>
       <ol className="pr-trail">{history.map((h: Any) => <li key={h.id}><b>{label(h.to_stage)}</b><span>{h.by_name || "HQ"}, {day(h.at)}, {new Date(h.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</span>{h.note && <p>{h.note}</p>}</li>)}</ol>
       {d.history.length > 4 && <button className="btn q s" onClick={() => setAll(!all)}>{all ? "Show less" : "Show all"}</button>}

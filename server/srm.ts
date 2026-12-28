@@ -5,6 +5,7 @@ import { attach, filesOf, fileReaders } from "./files.ts";
 import { read, move, onEdit } from "./records.ts";
 import { KINDS } from "./kinds.ts";
 import { canEdit, scopeSql } from "./scope.ts";
+import { cutSchool, marketingOnly, noPrices } from "./schoolaccess.ts";
 import { addDays, bad, denied, inr, isDate, isId, missing, today } from "./util.ts";
 
 export const MAX_DISCOUNT = 30;
@@ -14,7 +15,9 @@ export const wonRules = async (q: Q): Promise<WonRules> => ({ agreement: true, a
 export const advanceOf = async (q: Q, d: Row) => { const p = await q.one("select advance from proposal where deal_id=$1 and stage in ('approved','sent','accepted')", [d.id]); return p ? Number(p.advance) : Math.round((Number(d.value || 0) * Number(d.advance_pct ?? 40)) / 100); };
 const liveProposal = (q: Q, deal: string) => q.one("select * from proposal where deal_id=$1 and stage<>'withdrawn'", [deal]);
 
-fileReaders.agreement = async (q, me, f) => !!(await q.one(`select 1 from deal r where r.id=$1 and ${scopeSql(me, KINDS.deal)}`, [f.ref_id])) || me.heads.includes("FIN") || me.heads.includes("OPS");
+/** A signed agreement carries the price, so it stays with those who see one. */
+const reads = (me: Me) => !noPrices(me) && !marketingOnly(me);
+fileReaders.agreement = async (q, me, f) => (reads(me) && !!(await q.one(`select 1 from deal r where r.id=$1 and ${scopeSql(me, KINDS.deal)}`, [f.ref_id]))) || me.heads.includes("FIN") || me.heads.includes("OPS");
 
 export type Missing = "proposal" | "agreement" | "advance" | "spotlight";
 /** What the closing rules still want before this deal is won. A win by hand and the start on payment both ask here. */
@@ -191,7 +194,8 @@ export async function proposals(q: Q, me: Me, o: Row = {}) {
 }
 export async function proposal(q: Q, me: Me, id: string) {
   const p = await get(q, me, id), out: Row = await full(q, p);
-  out.school = await q.one("select id, name, city, board, students, fee_range, contact_name, contact_role, phone from school where id=$1", [p.school_id]);
+  const { owner_id, cs_id, created_by, stage, ...school } = cutSchool(me, (await q.one("select id, name, city, board, students, fee_range, contact_name, contact_role, phone, owner_id, cs_id, created_by, stage from school where id=$1", [p.school_id]))!);
+  out.school = school;
   out.deal = await q.one("select id, title, stage, requirements from deal where id=$1", [p.deal_id]);
   out.owner = (await q.one("select name from person where id=$1", [p.owner_id]))!.name;
   out.history = await q.q("select l.id, l.at, l.version, l.action, l.note, l.snapshot, n.name by_name from proposal_log l left join person n on n.id=l.by_id where proposal_id=$1 order by l.id desc", [id]);
@@ -201,7 +205,8 @@ export async function proposal(q: Q, me: Me, id: string) {
 /** What the deal's panel shows about the sale: every stage it has been through, its proposal and the signed paper. */
 export async function dealRecord(q: Q, me: Me, id: string) {
   const d = await read(q, me, "deal", id);
-  return { history: await q.q("select l.id, l.at, l.from_stage, l.to_stage, l.note, n.name by_name from deal_stage_log l left join person n on n.id=l.by_id where deal_id=$1 order by l.at desc, l.id desc", [d.id]),
-    proposal: await q.one("select id, key, stage, version, total from proposal where deal_id=$1 and stage<>'withdrawn'", [d.id]).then((p) => p && { ...p, total: Number(p.total) }),
-    agreements: await filesOf(q, "agreement", [d.id]), rules: await wonRules(q), can: { agreement: canEdit(me, KINDS.deal, d) || me.heads.includes("OPS"), propose: canEdit(me, KINDS.deal, d) && !["won", "lost"].includes(d.stage) } };
+  const mkt = marketingOnly(me) && d.owner_id !== me.id, priced = !noPrices(me) || d.owner_id === me.id;
+  return { history: await q.q("select l.id, l.at, l.from_stage, l.to_stage, case when $2 then '' else l.note end note, n.name by_name from deal_stage_log l left join person n on n.id=l.by_id where deal_id=$1 order by l.at desc, l.id desc", [d.id, mkt]),
+    proposal: mkt ? null : await q.one("select id, key, stage, version, total from proposal where deal_id=$1 and stage<>'withdrawn'", [d.id]).then((p) => p && { ...p, total: priced ? Number(p.total) : null }),
+    agreements: !mkt && priced ? await filesOf(q, "agreement", [d.id]) : {}, sees: { proposal: !mkt, agreement: !mkt && priced }, rules: await wonRules(q), can: { agreement: canEdit(me, KINDS.deal, d) || me.heads.includes("OPS"), propose: canEdit(me, KINDS.deal, d) && !["won", "lost"].includes(d.stage) } };
 }
