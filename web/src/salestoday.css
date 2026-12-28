@@ -10,7 +10,7 @@
 .st-go{background:var(--sun);color:#16235a}
 .st-plan{background:rgba(255,255,255,.12);color:#fff}
 .st-go svg,.st-plan svg{width:18px;height:18px}
-.st-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;border-top:1px solid rgba(255,255,255,.18)}
+.st-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid rgba(255,255,255,.18)}
 .st-nums>div{display:flex;flex-direction:column-reverse;gap:2px;padding:14px 16px 0;border-left:1px solid rgba(255,255,255,.18);min-width:0}
 .st-nums>div:first-child{border-left:0;padding-left:0}
 .st-nums dd{margin:0;font-size:34px;font-weight:700;line-height:1.1;letter-spacing:-.03em}
@@ -64,6 +64,7 @@
 @media (max-width:640px){
   .st-board{padding:18px;border-radius:18px}
   .st-acts,.st-go,.st-plan{width:100%}
+  .st-nums>div:last-child{grid-column:1/-1}
   .st-nums{grid-template-columns:repeat(2,minmax(0,1fr));border-top:0;gap:8px}
   .st-nums>div,.st-nums>div:first-child{border:0;border-radius:14px;background:rgba(255,255,255,.09);padding:10px 14px}
   .st-nums dd{font-size:28px}

@@ -46,7 +46,7 @@ export function workspaceRoutes(db: Db, app: any, o: WsOpts = {}) {
   }
 
   app.get("/ws/state", async (c: any) => {
-    const me = (c.get("real") || c.get("me")) as Me, p = await person(c), say = (on: boolean, reason = "", email = "") => c.json({ on, reason, ...(c.get("real") ? { viewing: (c.get("me") as Me).name } : {}), admin: me.admin && !c.get("real"), depts: me.depts.filter((d) => DEPTS.includes(d)), email });
+    const me = (c.get("real") || c.get("me")) as Me, p = await person(c), say = (on: boolean, reason = "", email = "") => c.json({ on, reason, ...(c.get("real") ? { viewing: (c.get("me") as Me).name } : {}), admin: me.admin && !c.get("real"), depts: (c.get("me") as Me).depts.filter((d) => DEPTS.includes(d)), email });
     if ("no" in p) return say(false, p.no);
     try {
       const r = await ask(c, p.who, "GET", "/hq/ping");

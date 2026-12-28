@@ -1,7 +1,7 @@
 // What a salesperson sees first: every call, visit and meeting they owe, in the order it falls due.
 import { useState, type ReactNode } from "react";
 import { BellRing, CalendarPlus, MapPin, MessageCircle, MonitorPlay, Phone, Plus, Send, Users } from "lucide-react";
-import { day, gap, iso, plus, s, useBoot, useGet, type Any } from "./lib.tsx";
+import { day, gap, iso, s, useBoot, useGet, type Any } from "./lib.tsx";
 import { Load, Seg, useGo } from "./ui.tsx";
 import { NewRecord } from "./kind.tsx";
 import { PushButton } from "./push.tsx";
@@ -32,11 +32,11 @@ function agenda(d: Any): Any[] {
 export default function SalesToday() {
   const b = useBoot(), go = useGo(), desk = useGet<Any>("/sales/desk"), [only, setOnly] = useState(""), [log, setLog] = useState<Any | null>(null), [planning, setPlanning] = useState(false);
   return <Load q={desk} n={4}>{(d) => {
-    const all = agenda(d), today = iso(), tomorrow = plus(today, 1);
-    const late = all.filter((x) => x.on < today), now = all.filter((x) => x.on === today), next = all.filter((x) => x.on > today);
-    const shown = all.filter((x) => !only || KINDS[x.kind].group === only), count = (g: string) => all.filter((x) => KINDS[x.kind].group === g).length;
-    const groups: [string, Any[], boolean?][] = [["Overdue", shown.filter((x) => x.on < today), true], ["Today", shown.filter((x) => x.on === today)], ["Tomorrow", shown.filter((x) => x.on === tomorrow)], ["Later this week", shown.filter((x) => x.on > tomorrow)]];
-    const nums: [ReactNode, string, boolean][] = [[late.length, "Overdue", late.length > 0], [now.length, "Due today", false], [next.length, "Coming up", false], [d.unproven.length, "Waiting for proof", d.unproven.length > 0]];
+    const all = agenda(d), today = iso();
+    const late = all.filter((x) => x.on < today), now = all.filter((x) => x.on === today);
+    const due = all.filter((x) => x.on <= today), later = all.length - due.length, shown = due.filter((x) => !only || KINDS[x.kind].group === only), count = (g: string) => due.filter((x) => KINDS[x.kind].group === g).length;
+    const groups: [string, Any[], boolean?][] = [["Today", shown.filter((x) => x.on === today)], ["Pending, overdue", shown.filter((x) => x.on < today), true]];
+    const nums: [ReactNode, string, boolean][] = [[now.length, "Due today", false], [late.length, "Pending, overdue", late.length > 0], [d.unproven.length, "Waiting for proof", d.unproven.length > 0]];
     const Item = (x: Any) => {
       const K = KINDS[x.kind], behind = x.on < today;
       return <li className={"st-item" + (behind ? " behind" : "")} key={x.key}>
@@ -59,9 +59,10 @@ export default function SalesToday() {
       <div className="st-remind"><BellRing aria-hidden /><p><b>Reminders for your follow-ups</b><span>HQ reminds you 15 minutes before the time you set.</span></p><PushButton /></div>
       <section aria-labelledby="st-agenda">
         <header className="st-head"><h2 id="st-agenda">What you have to do</h2>
-          <Seg label="Show" v={only} set={setOnly} o={[["", `All ${all.length}`], ...GROUPS.filter(([g]) => count(g)).map(([g, l]) => [g, `${l} ${count(g)}`] as [string, string])]} /></header>
+          <Seg label="Show" v={only} set={setOnly} o={[["", `All ${due.length}`], ...GROUPS.filter(([g]) => count(g)).map(([g, l]) => [g, `${l} ${count(g)}`] as [string, string])]} /></header>
         {groups.map(([title, rows, bad]) => !!rows.length && <div className="st-group" key={title}><h3 className={bad ? "bad" : ""}>{title}<span>{rows.length}</span></h3><ul>{rows.map(Item)}</ul></div>)}
-        {!shown.length && <p className="st-none">{only ? "Nothing of this sort is due." : "Nothing is due this week. Log a visit or plan the next step on a deal."}</p>}
+        {!shown.length && <p className="st-none">{only ? "Nothing of this sort is due." : "Nothing is due today. Log a visit or plan the next step on a deal."}</p>}
+        {later > 0 && <button type="button" className="st-idle" onClick={() => go("/w/SALES/plan")}>{s(later, "follow-up is", "follow-ups are")} booked for later days. Open the work plan</button>}
         {!!d.none.length && <button type="button" className="st-idle" onClick={() => go("/w/SALES/deal")}>{s(d.none.length, "open deal has", "open deals have")} no next step yet. Set one</button>}
       </section>
       {!!d.unproven.length && <section className="st-proof" aria-labelledby="st-proof"><header className="st-head"><h2 id="st-proof">Add proof so these count</h2>{d.unproven.length > 3 && <button type="button" className="btn q s" onClick={() => go("/w/SALES")}>See all {d.unproven.length}</button>}</header>

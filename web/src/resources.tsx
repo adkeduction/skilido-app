@@ -211,7 +211,7 @@ function Files({ st, inside }: { st: Any; inside?: boolean }) {
     const known = items.every((it) => deptOf(it));
     if (!known) return list(items, "Nothing here yet.");
     const mine = new Set<string>(["COMMON", ...(admin ? [] : st.depts)]);
-    return <>{ORDER.filter((c) => mine.has(c) || items.some((it) => deptOf(it) === c)).map((c) => <section className="sect" key={c}><header><h2>{c === "COMMON" ? "Company" : b.depts.find((d: Any) => d.code === c)?.name || c}</h2></header>{list(items.filter((it) => deptOf(it) === c), "Nothing here yet.")}</section>)}</>;
+    return <>{ORDER.filter((c) => mine.has(c) || (!st.viewing && items.some((it) => deptOf(it) === c))).map((c) => <section className="sect" key={c}><header><h2>{c === "COMMON" ? "Company" : b.depts.find((d: Any) => d.code === c)?.name || c}</h2></header>{list(items.filter((it) => deptOf(it) === c), "Nothing here yet.")}</section>)}</>;
   };
   const crumbs: Any[] = folder.data?.crumbs || [], at = folder.data?.folder;
   const bin = nodes.filter((n) => n.deleted && !nodes.some((p) => p.id === n.parentId && p.deleted));
