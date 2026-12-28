@@ -9,12 +9,15 @@ import { addDays, addMonths, inr, monthName, monthStart, nice, now, onDay, span,
 import { expiries } from "./docs.ts"; import { sweepFiles } from "./files.ts";
 import { opsJobs } from "./operations2.ts";
 import { deliveryJobs, healthRules } from "./delivery.ts";
-import { personalJobs } from "./personal.ts"; import { lettersJobs } from "./letters.ts"; import { hiringJobs } from "./hiring.ts"; import { onboardJobs } from "./onboard.ts"; import { planJobs } from "./plan.ts";
+import { moment, personalJobs } from "./personal.ts"; import { lettersJobs } from "./letters.ts"; import { hiringJobs } from "./hiring.ts"; import { onboardJobs } from "./onboard.ts"; import { planJobs } from "./plan.ts";
 const once = async (c: Ctx, name: string, key: string) => !!(await c.one("insert into job_run(name,key) values($1,$2) on conflict do nothing returning 1", [name, key]));
 /** One bad row must not stop the rest: each row is undone on its own if it fails. */
 const each = async (c: Ctx, name: string, rows: Row[], f: (r: Row) => Promise<any>) => { for (const r of rows) { await c.q("savepoint one_row"); try { await f(r); await c.q("release savepoint one_row"); } catch (e) { await c.q("rollback to savepoint one_row"); console.error(`Job ${name}, ${r.key || r.number || r.id}:`, (e as Error).message); if (process.env.HQ_STRICT) throw e; } } };
 const JOBS: Record<string, (c: Ctx) => Promise<void>> = {
   async personal(c) { await personalJobs(c, each); },   // people's own reminders and routine times
+  /** A follow-up with a time is told to its salesperson from 15 minutes before, once. */
+  async followUps(c) { const t = now().getTime(), rows = await c.q("select d.id, d.next_on, d.next_time, d.next_step, d.owner_id, s.name school from deal d join school s on s.id=d.school_id where d.closed_at is null and d.owner_id is not null and d.next_time is not null and d.next_on=$1", [today()]);
+    for (const r of rows) { const ago = t - moment(r.next_on, String(r.next_time).slice(0, 5)).getTime(); if (ago >= -15 * 60_000 && ago < 60 * 60_000) await notify(c, r.owner_id, `${r.next_step || "Follow up"}: ${r.school}`, { detail: `At ${r.next_time}`, href: `?r=deal:${r.id}`, level: "act", key: `follow:${r.id}:${r.next_on}:${r.next_time}`, self: true }); } },
   async reminders(c) { const d = today(), rows = await c.q(`select * from (${workSql(c.me)}) w where due between $1 and $2 and owner_id is not null`, [addDays(d, -30), addDays(d, 1)]);
     for (const r of rows) if (r.due >= d) await notify(c, r.owner_id, `${r.due === d ? "Due today" : "Due tomorrow"}: ${r.title}`, { href: `?r=${r.kind}:${r.id}`, level: "act", key: `due:${r.id}:${r.due}:${r.due === d ? 0 : 1}` });
     const steps = await c.q("select s.*, l.title launch from launch_step s join launch l on l.id=s.launch_id where s.done_at is null and s.auto is null and l.stage='running' and s.due_on<=$1", [d]);

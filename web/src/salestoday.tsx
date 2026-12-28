@@ -1,47 +1,66 @@
-// What a salesperson sees first: the four numbers of the day, who to call, and how each of their schools stands.
-import { ChevronRight, Phone, Plus } from "lucide-react";
-import { big, day, gap, s, useBoot, useGet, type Any } from "./lib.tsx";
-import { Load, useGo } from "./ui.tsx";
+// What a salesperson sees first: every call, visit and meeting they owe, in the order it falls due.
+import { useState, type ReactNode } from "react";
+import { BellRing, CalendarPlus, MapPin, MonitorPlay, Phone, Plus, Users } from "lucide-react";
+import { day, gap, iso, plus, s, useBoot, useGet, type Any } from "./lib.tsx";
+import { Load, Seg, useGo } from "./ui.tsx";
+import { NewRecord } from "./kind.tsx";
+import { PushButton } from "./push.tsx";
+import { LogForm, ProofButton } from "./visit.tsx";
 import "./salestoday.css";
 
-/** The four things followed at a school once it has signed. `tone` colours the cell; the words carry the meaning. */
-function checks(r: Any) {
-  const soon = r.renewal_on ? gap(r.renewal_on) : null, live = r.stage === "live" || r.stage === "at_risk";
-  return [
-    { l: "Onboarding", ...(r.step ? { t: "warn", v: `${s(r.step.days, "day")} late` } : r.stage === "onboarding" ? { t: "ok", v: "On time" } : live ? { t: "ok", v: "Done" } : { t: "", v: "Not started" }) },
-    { l: "Issues", ...(r.critical ? { t: "bad", v: "Critical" } : r.issues ? { t: "warn", v: `${r.issues} open` } : { t: "ok", v: "None" }) },
-    { l: "Fees", ...(r.unpaid != null ? { t: r.unpaid > 30 ? "bad" : "warn", v: `${s(r.unpaid, "day")} late` } : live || r.stage === "onboarding" ? { t: "ok", v: "Up to date" } : { t: "", v: "Not billed" }) },
-    { l: "Renewal", ...(soon == null ? { t: "", v: "Not set" } : soon < 0 ? { t: "bad", v: "Overdue" } : { t: soon <= 30 ? "warn" : "ok", v: day(r.renewal_on) }) },
-  ];
+const KINDS: Record<string, { label: string; I: typeof Phone }> = { call: { label: "Call", I: Phone }, visit: { label: "Visit", I: MapPin }, meeting: { label: "Meeting", I: Users }, demo: { label: "Demo", I: MonitorPlay } };
+/** A follow-up carries its next step in words; this says what sort of appointment those words mean. */
+const sort = (text: string) => /demo/i.test(text) ? "demo" : /visit/i.test(text) ? "visit" : /meet/i.test(text) ? "meeting" : "call";
+const clock = (t?: string) => t ? new Date(`2000-01-01T${t.slice(0, 5)}:00`).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
+
+function agenda(d: Any): Any[] {
+  const visits = d.planned.map((v: Any) => ({ key: "v" + v.id, kind: v.type === "Demo" ? "demo" : v.type === "Meeting" ? "meeting" : v.type === "Visit" ? "visit" : "call", on: v.on_date, time: v.follow_up_time, school: v.school, what: v.purpose, who: v.contact_name, phone: v.phone, open: "?r=visit:" + v.id, visit: v, deal_id: v.deal_id }));
+  const booked = new Set(visits.map((v: Any) => `${v.deal_id}:${v.on}`));
+  const deals = [...d.late, ...d.soon].filter((x: Any) => !booked.has(`${x.id}:${x.next_on}`)).map((x: Any) => ({ key: "d" + x.id, kind: sort(x.next_step || ""), on: x.next_on, time: x.next_time, school: x.school, what: x.next_step || x.title, who: x.contact_name, phone: x.phone, open: "?r=deal:" + x.id, deal: x }));
+  return [...visits, ...deals].sort((a, b) => a.on.localeCompare(b.on) || (a.time || "99").localeCompare(b.time || "99"));
 }
 
 export default function SalesToday() {
-  const b = useBoot(), go = useGo(), desk = useGet<Any>("/sales/desk"), list = useGet<Any>(`/schools?owner=${b.me.id}&sort=attention`);
+  const b = useBoot(), go = useGo(), desk = useGet<Any>("/sales/desk"), [only, setOnly] = useState(""), [log, setLog] = useState<Any | null>(null), [planning, setPlanning] = useState(false);
   return <Load q={desk} n={4}>{(d) => {
-    const call = [...d.late, ...d.soon].slice(0, 6), schools: Any[] = list.data?.rows || [], signed = schools.filter((r) => r.stage !== "prospect" && r.stage !== "ended"), need = schools.filter((r) => r.level > 0).length;
-    const nums = [
-      { l: "To follow up now", v: d.late.length, sub: d.late.length ? "Start at the top of the list" : "Nothing overdue", to: "/w/SALES", hot: d.late.length > 0 },
-      { l: "Visits waiting for proof", v: d.unproven.length, sub: d.unproven.length ? "They count once proof is added" : "All counted", to: "/w/SALES", hot: d.unproven.length > 0 },
-      { l: "Schools needing you", v: need, sub: `of ${s(list.data?.total || 0, "school")}`, to: "/schools?sort=attention", hot: need > 0 },
-      { l: "Signed this month", v: big(d.won.v), sub: s(d.won.n, "school"), to: "/w/SALES/deal", hot: false },
-    ];
+    const all = agenda(d), today = iso(), tomorrow = plus(today, 1);
+    const late = all.filter((x) => x.on < today), now = all.filter((x) => x.on === today), next = all.filter((x) => x.on > today);
+    const shown = all.filter((x) => !only || x.kind === only);
+    const groups: [string, Any[], boolean?][] = [["Overdue", shown.filter((x) => x.on < today), true], ["Today", shown.filter((x) => x.on === today)], ["Tomorrow", shown.filter((x) => x.on === tomorrow)], ["Later this week", shown.filter((x) => x.on > tomorrow)]];
+    const nums: [ReactNode, string, boolean][] = [[late.length, "Overdue", late.length > 0], [now.length, "Due today", false], [next.length, "Coming up", false], [d.unproven.length, "Waiting for proof", d.unproven.length > 0]];
+    const Item = (x: Any) => {
+      const K = KINDS[x.kind], behind = x.on < today;
+      return <li className={"st-item" + (behind ? " behind" : "")} key={x.key}>
+        <span className="st-when"><b className="num">{clock(x.time) || (behind ? s(-gap(x.on), "day") + " late" : x.on === today ? "Any time" : day(x.on))}</b>{x.time && x.on !== today && <span>{behind ? s(-gap(x.on), "day") + " late" : day(x.on)}</span>}</span>
+        <button type="button" className="st-who" onClick={() => go(x.open)}>
+          <span className={"st-kind " + x.kind}><K.I aria-hidden />{K.label}</span>
+          <b className="trunc">{x.school}</b>
+          <span className="trunc">{[x.what, x.who].filter(Boolean).join(", ")}</span>
+        </button>
+        <span className="st-do">
+          {x.phone && <a className="st-phone" href={`tel:${String(x.phone).replace(/[^+\d]/g, "")}`} aria-label={`Call ${x.who || x.school}`}><Phone aria-hidden /></a>}
+          <button type="button" className="btn s" onClick={() => setLog(x.visit ? { visit: x.visit } : { deal: x.deal })}>Done, log it</button>
+        </span>
+      </li>;
+    };
     return <div className="st">
       <section className="st-board" aria-label="Your day">
-        <div className="st-lead"><h2>Hello, {b.me.name.split(" ")[0]}</h2><button type="button" className="st-go" onClick={() => go("/w/SALES")}><Plus aria-hidden />Log a school visit</button></div>
-        <div className="st-nums">{nums.map((n) => <button type="button" key={n.l} className={n.hot ? "hot" : ""} onClick={() => go(n.to)}><b className="num">{n.v}</b><span>{n.l}</span><em>{n.sub}</em></button>)}</div>
+        <div className="st-lead"><h2>Hello, {b.me.name.split(" ")[0]}</h2>
+          <span className="st-acts"><button type="button" className="st-plan" onClick={() => setPlanning(true)}><CalendarPlus aria-hidden />Plan a visit</button><button type="button" className="st-go" onClick={() => setLog({})}><Plus aria-hidden />Log a school visit</button></span></div>
+        <dl className="st-nums">{nums.map(([v, l, hot]) => <div key={l} className={hot ? "hot" : ""}><dt>{l}</dt><dd className="num">{v}</dd></div>)}</dl>
       </section>
-      <div className="st-cols">
-        <section className="st-calls" aria-labelledby="st-call"><header><h2 id="st-call">Call these first</h2><button type="button" className="btn q s" onClick={() => go("/w/SALES/deal")}>All deals<ChevronRight /></button></header>
-          <div className="list">{call.map((x: Any) => <div className="st-call" key={x.id}>
-            <button type="button" className="grow" onClick={() => go("?r=deal:" + x.id)}><b className="trunc">{x.school}</b><span className="trunc">{x.next_step || x.title}</span><em className={gap(x.next_on) < 0 ? "bad" : ""}>{gap(x.next_on) < 0 ? `${s(-gap(x.next_on), "day")} late` : gap(x.next_on) === 0 ? "Today" : day(x.next_on)}</em></button>
-            {x.phone && <a className="st-phone" href={`tel:${String(x.phone).replace(/[^+\d]/g, "")}`} aria-label={`Call ${x.contact_name || x.school}`}><Phone aria-hidden /></a>}</div>)}
-            {!call.length && <p className="st-none">Nobody is waiting for a call. Plan the next step on your open deals.</p>}</div></section>
-        <section className="st-schools" aria-labelledby="st-schools"><header><h2 id="st-schools">Your schools</h2><button type="button" className="btn q s" onClick={() => go("/schools")}>All schools<ChevronRight /></button></header>
-          <div className="list">{signed.slice(0, 6).map((r: Any) => <button type="button" className="st-school" key={r.id} onClick={() => go("?r=school:" + r.id)}>
-            <span className="st-name"><b className="trunc">{r.name}</b><span>{r.city}</span></span>
-            <span className="st-checks">{checks(r).map((c) => <span key={c.l} className={c.t}><i>{c.l}</i>{c.v}</span>)}</span></button>)}
-            {!signed.length && <p className="st-none">{list.isLoading ? "Loading your schools…" : "Your signed schools will appear here."}</p>}</div></section>
-      </div>
+      <div className="st-remind"><BellRing aria-hidden /><p><b>Reminders for your follow-ups</b><span>HQ reminds you 15 minutes before the time you set.</span></p><PushButton /></div>
+      <section aria-labelledby="st-agenda">
+        <header className="st-head"><h2 id="st-agenda">Calls, visits and meetings</h2>
+          <Seg label="Show" v={only} set={setOnly} o={[["", `All ${all.length}`], ...Object.entries(KINDS).map(([k, v]) => [k, `${v.label}s ${all.filter((x) => x.kind === k).length}`] as [string, string])]} /></header>
+        {groups.map(([title, rows, bad]) => !!rows.length && <div className="st-group" key={title}><h3 className={bad ? "bad" : ""}>{title}<span>{rows.length}</span></h3><ul>{rows.map(Item)}</ul></div>)}
+        {!shown.length && <p className="st-none">{only ? "Nothing of this sort is due." : "Nothing is due this week. Log a visit or plan the next step on a deal."}</p>}
+        {!!d.none.length && <button type="button" className="st-idle" onClick={() => go("/w/SALES/deal")}>{s(d.none.length, "open deal has", "open deals have")} no next step yet. Set one</button>}
+      </section>
+      {!!d.unproven.length && <section className="st-proof" aria-labelledby="st-proof"><header className="st-head"><h2 id="st-proof">Add proof so these count</h2>{d.unproven.length > 3 && <button type="button" className="btn q s" onClick={() => go("/w/SALES")}>See all {d.unproven.length}</button>}</header>
+        <ul>{d.unproven.slice(0, 3).map((v: Any) => <li key={v.id}><button type="button" onClick={() => go("?r=visit:" + v.id)}><b className="trunc">{v.school}</b><span className="trunc">{[v.type, v.met, day(v.on_date)].filter(Boolean).join(", ")}</span></button><ProofButton id={v.id} /></li>)}</ul></section>}
+      {log && <LogForm deal={log.deal} visit={log.visit} close={() => setLog(null)} />}
+      {planning && <NewRecord kind="visit" init={{ owner_id: b.me.id }} close={() => setPlanning(false)} />}
     </div>;
   }}</Load>;
 }

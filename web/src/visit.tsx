@@ -1,13 +1,30 @@
 // Logging a school visit, call or demo: which school, who was met, what happened, and the proof that makes it count.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"; import { Camera, Check, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"; import { BellRing, Camera, Check, ShieldCheck, TriangleAlert } from "lucide-react";
 import { api, day, iso, plus, refresh, toast, useBoot, useGet, type Any, ApiError } from "./lib.tsx"; import { Field, Modal, pause } from "./ui.tsx"; import { FileField, Files, upload } from "./files.tsx"; import "./visit.css";
 
-const DAYS: [string, number][] = [["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In 2 weeks", 14]];
-const TIMES: [string, string][] = [["10:00", "10 am"], ["12:00", "12 noon"], ["15:00", "3 pm"], ["17:00", "5 pm"]];
 const MODES = ["WhatsApp", "Referral", "Call", "Visit", "Message"];
-const NEXT = ["Call back", "Meet the principal", "Give a demo", "Send the proposal"];
+const NEXT = ["Call back", "Meet the principal", "Meet the correspondent", "Visit the school", "Give a demo", "Send the proposal", "Send the quotation", "Follow up on payment"];
+const SLOTS = ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
 const PROOF: Any = { Call: "A screenshot of the call log", Message: "A screenshot of the chat", WhatsApp: "A screenshot of the chat", Referral: "A screenshot of the referral message", Visit: "A photo at the school, or a signed card", Meeting: "A photo at the school, or a signed card", Demo: "A photo of the demo" };
 const CLOSED = ["won", "lost", "on_hold"];
+const hour = (t: string) => new Date(`2000-01-01T${t}:00`).toLocaleTimeString("en-IN", { hour: "numeric", ...(t.endsWith(":00") ? {} : { minute: "2-digit" }) });
+const weekday = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+
+/** The day and time of the follow-up, each one tap. Any other day or time is still to hand. */
+function When({ on, at, setOn, setAt, badOn, badAt }: { on?: string; at?: string; setOn: (v: string) => void; setAt: (v: string) => void; badOn?: string; badAt?: string }) {
+  const today = iso(), days = Array.from({ length: 10 }, (_, i) => plus(today, i)), clockNow = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return <>
+    <div className="vs-field"><span className="vs-label" id="vs-on">Follow up on</span>
+      <div className="vs-days" role="radiogroup" aria-labelledby="vs-on" aria-invalid={!!badOn}>{days.map((d, i) => <button type="button" role="radio" aria-checked={on === d} key={d} onClick={() => setOn(d)}><small>{i === 0 ? "Today" : i === 1 ? "Tomorrow" : weekday(d, { weekday: "short" })}</small><b>{weekday(d, { day: "numeric" })}</b><small>{weekday(d, { month: "short" })}</small></button>)}</div>
+      <label className="vs-other">Another date<input type="date" className="in" min={today} value={on || ""} onChange={(e) => setOn(e.target.value)} /></label>
+      {badOn && <span className="err" role="alert">{badOn}</span>}</div>
+    <div className="vs-field"><span className="vs-label" id="vs-at">Time</span>
+      <div className="vs-times" role="radiogroup" aria-labelledby="vs-at" aria-invalid={!!badAt}>{SLOTS.map((t) => <button type="button" role="radio" aria-checked={at === t} disabled={on === today && t <= clockNow} key={t} onClick={() => setAt(t)}>{hour(t)}</button>)}</div>
+      <label className="vs-other">Another time<input type="time" className="in" value={at || ""} onChange={(e) => setAt(e.target.value)} /></label>
+      {badAt && <span className="err" role="alert">{badAt}</span>}</div>
+    {on && at && <p className="vs-count yes" role="status"><BellRing aria-hidden />{weekday(on, { weekday: "long", day: "numeric", month: "long" })} at {hour(at)}. HQ reminds you 15 minutes before.</p>}
+  </>;
+}
 const PRICED: Any = { proposal: "Needs an approved proposal.", negotiation: "Needs an approved proposal.", signed: "Needs an approved proposal and the signed agreement.", won: "Needs the signed agreement, the advance received by Finance and Spotlight registration." };
 
 const Part = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => <fieldset className="vs-part"><legend>{title}{note && <small>{note}</small>}</legend>{children}</fieldset>;
@@ -31,6 +48,7 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
   const sales = useGet(...(sid && k && !deal ? ["/r/", "deal", `?limit=20&school_id=${sid}`] : [null])), open: Any[] = (sales.data?.rows || []).filter((x: Any) => !["won", "lost"].includes(x.stage) && (!visit?.deal_id || x.id === visit.deal_id));
   const cur: Any | null = v.new_school ? null : deal || open.find((x) => x.id === v.deal_id) || (open.length === 1 ? open[0] : null);
   const stage: string | undefined = v.stage || cur?.stage || (v.new_school ? "lead" : undefined), waiting = !!stage && CLOSED.includes(stage), mine = b.me.ceo || b.me.heads?.includes("SALES");
+  const [ownStep, setOwnStep] = useState(false);
   const students = v.students ?? sc?.students ?? "", fee = v.fee_range ?? sc?.fee_range ?? "Not yet known", late = cur?.next_on && cur.next_on < iso(), soon = cur?.next_on && !late && cur.next_on <= plus(iso(), 2);
   const put = (f: string) => (x: any) => { set((o: Any) => ({ ...o, [f]: x, ...(f === "school_id" || f === "new_school" ? { contact_id: null, deal_id: null, stage: undefined, students: undefined, fee_range: undefined } : {}) })); err(null); };
   const bad = (f: string) => (e?.field === f ? e.message : undefined);
@@ -46,7 +64,7 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
   const fees: string[] = b.kinds.school?.f.fee_range?.o.map((o: Any) => (Array.isArray(o) ? o[0] : o)) || [];
   return <Modal title={deal?.school || visit?.school || school?.name || "Log a school visit or interaction"} cls="vs-dlg" close={close}><form onSubmit={send} noValidate>
     <div className="db vs" ref={top}>
-      <Part title="School">
+      <Part title={v.new_school ? "School details" : "School"}>
         {!fixed && <div className="vs-pick" role="radiogroup" aria-label="Is the school already in HQ?">{[[false, "Already in HQ"], [true, "New school"]].map(([is, l]) => <button type="button" role="radio" aria-checked={v.new_school === is} key={String(l)} onClick={() => { put("new_school")(is); setOther(false); }}>{l}</button>)}</div>}
         {v.new_school ? <>
           <div className="vs-grid"><div className="wide">{F("school_name", { t: "text", label: "School name", req: true }, true)}</div>{F("city", { t: "text", label: "Area or city", req: true })}{F("students", { t: "int", label: "Estimated students", req: true })}
@@ -57,14 +75,14 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
           {sc && <><p className="vs-known"><b>{sc.name}</b><span>{[sc.city, sc.contact_name && `${sc.contact_name}${sc.contact_role ? `, ${sc.contact_role}` : ""}`, sc.phone, saved.data.names?.[sc.owner_id] && `with ${saved.data.names[sc.owner_id]}`].filter(Boolean).join(" · ")}</span></p>
             <div className="vs-grid"><Field f={{ t: "int", label: "Estimated students", req: true }} v={students} set={put("students")} bad={bad("students")} /><Field f={{ t: "select", label: "Annual fee per student", req: true, o: fees.map((x) => [x, x]) }} v={fee} set={put("fee_range")} bad={bad("fee_range")} /></div></>}
         </>}
-        {(v.new_school || v.school_id) && <>
+      </Part>
+      {(v.new_school || v.school_id) && <Part title="Contact person">
           {!!known.length && !v.new_school && <div className="vs-chips" role="radiogroup" aria-label="Who you were in touch with">{known.map((p) => <button type="button" role="radio" aria-checked={!other && v.contact_id === p.id} key={p.id} onClick={() => { setOther(false); put("contact_id")(p.id); }}>{p.name}{p.role && <small>{p.role}</small>}</button>)}<button type="button" role="radio" aria-checked={other} onClick={() => setOther(true)}>Someone new</button></div>}
           {typing && <div className="vs-grid">{F("person_name", { t: "text", label: "Contact person", req: v.new_school })}{F("person_role", { t: "text", label: "Designation, such as Principal" })}{F("phone", { t: "text", label: "Mobile number" })}</div>}
-        </>}
-      </Part>
-      <Part title="Contact and stage">
+      </Part>}
+      <Part title={v.new_school ? "Mode of contact" : "Contact and stage"}>
         <Pills label="How were you in touch?" v={v.type} set={put("type")} bad={bad("type")} o={(visit?.type && !MODES.includes(visit.type) ? [...MODES, visit.type] : MODES).map((t) => [t, t])} />
-        {k && (v.new_school || v.school_id) && <>
+        {k && !v.new_school && v.school_id && <>
           {open.length > 1 && !deal && <Pills label="Which sale?" v={cur?.id} set={(x) => set((o) => ({ ...o, deal_id: x, stage: undefined }))} o={open.map((x) => [x.id, x.title])} />}
           <Track k={k} v={stage} was={cur?.stage} set={put("stage")} />
           {bad("stage") && <span className="err" role="alert">{bad("stage")}</span>}
@@ -77,9 +95,13 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
       <Part title="Notes and follow-up" note={late ? <span className="vs-due late">Overdue since {day(cur.next_on)}</span> : soon ? <span className="vs-due soon">Follow-up due {day(cur.next_on)}</span> : undefined}>
         {F("outcome", { t: "long", label: "What was discussed", req: true })}
         <div className="vs-grid">{F("wants", { t: "text", label: "What the school needs" })}{F("concerns", { t: "text", label: "Concerns or objections" })}</div>
-        {!waiting && <><div className="vs-field">{F("next_step", { t: "text", label: "Next step", req: true })}<div className="quick">{NEXT.map((x) => <button type="button" key={x} aria-pressed={v.next_step === x} onClick={() => put("next_step")(x)}>{x}</button>)}</div></div>
-          <div className="vs-grid"><div>{F("follow_up_on", { t: "date", label: "Follow up on", req: true })}<div className="quick">{DAYS.map(([l, n]) => <button type="button" key={n} aria-pressed={v.follow_up_on === plus(iso(), n)} onClick={() => put("follow_up_on")(plus(iso(), n))}>{l}</button>)}</div></div>
-            <div>{F("follow_up_time", { t: "time", label: "At", req: true })}<div className="quick">{TIMES.map(([t, l]) => <button type="button" key={t} aria-pressed={v.follow_up_time === t} onClick={() => put("follow_up_time")(t)}>{l}</button>)}</div></div></div></>}
+        {!waiting && <>
+          <div className="vs-field"><label className="vs-label" htmlFor="vs-next">Next step</label>
+            <select id="vs-next" className="in" aria-invalid={!!bad("next_step")} value={ownStep || (v.next_step && !NEXT.includes(v.next_step)) ? "other" : v.next_step || ""} onChange={(x) => { const own = x.target.value === "other"; setOwnStep(own); put("next_step")(own ? "" : x.target.value); }}><option value="" disabled>Choose the next step</option>{NEXT.map((x) => <option key={x}>{x}</option>)}<option value="other">Something else</option></select>
+            {ownStep && <input className="in" autoFocus aria-label="Write the next step" placeholder="Write the next step" maxLength={160} value={v.next_step || ""} onChange={(x) => put("next_step")(x.target.value)} />}
+            {bad("next_step") && <span className="err" role="alert">{bad("next_step")}</span>}</div>
+          <When on={v.follow_up_on} at={v.follow_up_time} setOn={put("follow_up_on")} setAt={put("follow_up_time")} badOn={bad("follow_up_on")} badAt={bad("follow_up_time")} />
+        </>}
         <div className="vs-field"><span className="vs-label">Proof or attachment <span className="faint">(optional, {(PROOF[v.type] || "a photo or screenshot").replace(/^A/, "a")})</span></span>
           <FileField set={put("files")} label="Take a photo or choose a file" />
           <p className={"vs-count " + (v.files.length ? "yes" : "no")} role="status">{v.files.length ? <><ShieldCheck aria-hidden />This will count towards your targets.</> : <><TriangleAlert aria-hidden />Without proof it is saved, but not counted.</>}</p></div>
