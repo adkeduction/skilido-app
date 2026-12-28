@@ -184,8 +184,8 @@ function Replace({ node, close }: { node: Any; close: () => void }) {
 }
 
 /* ── the Workspace itself ── */
-function Files({ st }: { st: Any }) {
-  const b = useBoot(), [f, setF] = useParam("f"), [, setFile] = useParam("file"), [tab, setTab] = useParam("tab", "files"), [typed, setTyped] = useState(""), [q, setQ] = useState(""), [box, setBox] = useState<Any | null>(null), admin = !!st.admin;
+function Files({ st, inside }: { st: Any; inside?: boolean }) {
+  const b = useBoot(), [f, setF] = useParam("f"), [, setFile] = useParam("file"), [tab, setTab] = useParam("tab", "files"), [typed, setTyped] = useState(""), [q, setQ] = useState(""), [box, setBox] = useState<Any | null>(null), admin = !!st.admin && !inside;   // files are added and managed by head office on the Resources page; a department's tab only shows them
   useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
   const searching = q.length > 1, here = f || ROOT, atTop = here === ROOT;
   const folder = useGet<Any>(!searching && tab === "files" ? "/ws/folder" : null, `?limit=200${f ? `&id=${f}` : ""}`);
@@ -199,7 +199,7 @@ function Files({ st }: { st: Any }) {
   const access = async (it: Any) => { try { setBox({ t: "perm", it, info: await api(`/ws/admin/perm?id=${it.id}`) }); } catch (e: any) { toast(e.message, true); } };
   const actions = (it: Any) => {
     const replace = { label: "Replace with a new version", go: () => setBox({ t: "replace", it }) };
-    if (!admin) return it.kind === "file" && it.perm?.edit ? [replace] : [];
+    if (!admin) return [];
     if (it.system === "root" || it.system === "books") return [{ label: "Who can open it", go: () => void access(it) }];
     const status = (s: string, done: string) => () => void send("/admin/status", { ids: [it.id], status: s }, done);
     return [{ label: "Who can open it", go: () => void access(it) }, { label: "Rename", go: () => setBox({ t: "rename", it }) }, ...(it.kind === "file" ? [replace] : []), { label: "Move", go: () => setBox({ t: "move", it }) }, { label: "History", go: () => setBox({ t: "history", it }) },
@@ -245,7 +245,7 @@ export default function Resources({ inside }: { inside?: boolean }) {
   return <div className="ws">
     {!inside && <Head title="Resources" />}
     {!!st?.viewing && st.on && <p className="soft small" role="status">These are the files you can open. {st.viewing}'s own access isn't shown.</p>}
-    <Load q={q}>{(s) => s.on ? <Files st={s} /> : <div className="list sect"><Empty>{s.reason}</Empty></div>}</Load>
+    <Load q={q}>{(s) => s.on ? <Files st={s} inside={inside} /> : <div className="list sect"><Empty>{s.reason}</Empty></div>}</Load>
     {links && !st?.on && <section className="sect ws-links"><header><h2>Links</h2></header><KindView kind="resource" /></section>}
     {st?.on && file && <Suspense fallback={null}><Viewer key={file} id={file} email={st.email} close={() => { setFile(""); refresh(); }} /></Suspense>}
   </div>;

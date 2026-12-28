@@ -45,6 +45,14 @@ test("only the listed paths pass, and admin paths only for HQ administrators", a
   assert.equal((await call(app, "GET", "/ws/folder")).status, 401);
 });
 
+test("only head office adds files, and viewing someone's screens shows no file controls", async () => {
+  for (const p of ["/ws/upload/start", "/ws/upload/finish", "/ws/describe"]) for (const who of ["fellow1", "ops", "mkt"]) assert.equal((await as(who, "POST", p, { id: "x" })).status, 403, `${who} ${p}`);
+  assert.equal(seen.length, 0);
+  assert.equal((await as("dileep", "POST", "/ws/upload/start", { name: "a.pdf" })).status, 200);
+  const v = await call(app, "POST", "/view", { id: W.fellow1.id }, { cookie: W.dileep.cookie }), cookie = `${W.dileep.cookie}; ${(v.res.headers.get("set-cookie") || "").split(";")[0]}`;
+  assert.equal((await call(app, "GET", "/ws/state", undefined, { cookie })).body.admin, false);
+});
+
 test("the sample workspace and a missing Skilido email never reach the workspace", async () => {
   assert.equal((await as("fellow1", "GET", "/ws/folder", undefined, demo)).status, 403); assert.equal((await as("fellow1", "GET", "/ws/state", undefined, demo)).body.on, false);
   await w.db.q("insert into setting(key,value) values('sample_only','true')");

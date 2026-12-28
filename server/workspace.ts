@@ -46,7 +46,7 @@ export function workspaceRoutes(db: Db, app: any, o: WsOpts = {}) {
   }
 
   app.get("/ws/state", async (c: any) => {
-    const me = (c.get("real") || c.get("me")) as Me, p = await person(c), say = (on: boolean, reason = "", email = "") => c.json({ on, reason, ...(c.get("real") ? { viewing: (c.get("me") as Me).name } : {}), admin: me.admin, depts: me.depts.filter((d) => DEPTS.includes(d)), email });
+    const me = (c.get("real") || c.get("me")) as Me, p = await person(c), say = (on: boolean, reason = "", email = "") => c.json({ on, reason, ...(c.get("real") ? { viewing: (c.get("me") as Me).name } : {}), admin: me.admin && !c.get("real"), depts: me.depts.filter((d) => DEPTS.includes(d)), email });
     if ("no" in p) return say(false, p.no);
     try {
       const r = await ask(c, p.who, "GET", "/hq/ping");
@@ -59,7 +59,8 @@ export function workspaceRoutes(db: Db, app: any, o: WsOpts = {}) {
   app.all("/ws/*", async (c: any) => {
     const url = new URL(c.req.url), sub = url.pathname.replace(/^.*?\/ws(?=\/)/, ""), method = c.req.method;
     if (!ROUTES.has(`${method} ${sub}`)) return c.json({ error: "Not found." }, 404);
-    if (sub.startsWith("/admin/") && !((c.get("real") || c.get("me")) as Me).admin) return c.json({ error: "Administrators only." }, 403);
+    // only head office adds or changes files
+    if (/^\/(admin\/|upload\/|describe$)/.test(sub) && !((c.get("real") || c.get("me")) as Me).admin) return c.json({ error: "Administrators only." }, 403);
     const p = await person(c); if ("no" in p) return c.json({ error: p.no }, p.status);
     let r: Response;
     try { r = await ask(c, p.who, method, sub + url.search, method === "POST" ? await c.req.text() : undefined); }
