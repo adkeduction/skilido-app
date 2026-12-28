@@ -4,7 +4,7 @@ import { STAFF, day, refused, world, type World } from "./help.ts"; import { set
 
 let w: World, W: World["who"], school = "", id = "";
 before(async () => {
-  w = await world("2026-06-01", [...STAFF, ["tech", "Tara Tech", "TECH", "head"]]); W = w.who;
+  w = await world("2026-06-01", [...STAFF, ["tech", "Tara Tech", "TECH", "head"], ["mkthead", "Meena Head", "MKT", "head"]]); W = w.who;
   school = await w.id("insert into school(key,name,city,stage,cs_id) values('T-Lotus','Lotus','Guntur','live',(select head_id from department where code='OPS')) returning id", []);
 });
 after(async () => { setClock(null); await w.db.close(); });
@@ -35,4 +35,13 @@ test("the department finishes it, Operations sends it back, then accepts it", as
   assert.equal((await mine()).state, "closed");
   assert.equal((await W.ops.get(`/proof/issue/${id}`)).done, true);
   assert.equal((await W.ops.get(`/ops/school/${school}`)).work.length, 1);
+});
+test("Marketing, Sales and HR get a task for their head, which Operations can send back and accept", async () => {
+  day("2026-06-09");
+  const t = await W.ops.post("/ops/tasks", { school_id: school, title: "Send the launch poster", dept: "MKT", due_on: "2026-06-12" }); assert.equal(t.kind, "task");
+  const row = async () => (await W.ops.get("/ops/tasks")).rows.find((r: any) => r.id === t.id);
+  assert.equal((await row()).dept, "MKT"); assert.equal((await row()).owner, "Meena Head");
+  await W.mkthead.post(`/r/task/${t.id}/move`, { to: "done" }); assert.equal((await row()).state, "check");
+  await W.ops.post(`/ops/tasks/task/${t.id}/reopen`, { reason: "Wrong school name on it" }); assert.equal((await row()).state, "new");
+  await W.mkthead.post(`/r/task/${t.id}/move`, { to: "done" }); await W.ops.post(`/ops/tasks/task/${t.id}/verify`, {}); assert.equal((await row()).state, "closed");
 });

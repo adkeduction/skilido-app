@@ -24,7 +24,7 @@ const workSql = (me: Me) => `
   select 'issue' kind, r.id, r.key, r.title, r.stage, r.school_id, r.owner_id, r.due_on, r.severity priority, r.detail, r.resolution, r.closed_at, r.created_at, r.created_by, ${areaDept} dept
     from issue r where ${scopeSql(me, KINDS.issue)}
   union all
-  select 'task' kind, r.id, r.key, r.title, r.stage, r.school_id, r.owner_id, r.due_on, r.priority, r.detail, null resolution, r.closed_at, r.created_at, r.created_by, coalesce((select depts[1] from person where id=r.owner_id),'OPS') dept
+  select 'task' kind, r.id, r.key, r.title, r.stage, r.school_id, r.owner_id, r.due_on, r.priority, r.detail, null resolution, r.closed_at, r.created_at, r.created_by, coalesce((select a.detail->>'dept' from audit a where a.record_id=r.id and a.action='assigned' order by a.id desc limit 1), (select depts[1] from person where id=r.owner_id), 'OPS') dept
     from task r where r.school_id is not null and r.created_by is not null and ${scopeSql(me, KINDS.task)}`;
 const isVerified = "exists(select 1 from audit a where a.record_id=w.id and a.action='verified' and a.at>=w.closed_at)";
 
@@ -50,10 +50,18 @@ export async function deptWork(q: Q, me: Me, o: Row = {}) {
 export async function raise(c: Ctx, b: Row) {
   gate(c.me);
   if (!isId(b.school_id)) throw bad("Choose a school.", "school_id");
-  if (!AREA_OF[b.dept]) throw bad("Choose a department.", "dept");
+  if (!DEPT_CODES.includes(b.dept)) throw bad("Choose a department.", "dept");
   if (!isDate(b.due_on) || b.due_on < today()) throw bad("Choose a date from today on.", "due_on");
+  // Issues have an area for five departments. The others get a task for their head, with the department written in its history.
+  if (!AREA_OF[b.dept]) {
+    const head = await headOf(c, b.dept), t = await create(c, "task", { title: b.title, school_id: b.school_id, due_on: b.due_on, detail: b.detail, priority: b.severity === "Critical" ? "Urgent" : b.severity || "Normal" });
+    await c.q("update task set owner_id=$2 where id=$1", [t.id, head]);
+    await audit(c, "assigned", "task", t.id, t.title, { dept: b.dept });
+    if (head !== c.me.id) await notify(c, head, `Task for you: ${t.title}`, { detail: `From ${c.me.name}`, href: `?r=task:${t.id}`, level: "act" });
+    return { id: t.id, key: t.key, kind: "task" };
+  }
   const r = await create(c, "issue", { title: b.title, school_id: b.school_id, area: AREA_OF[b.dept], severity: b.severity || "Normal", due_on: b.due_on, detail: b.detail });
-  return { id: r.id, key: r.key };
+  return { id: r.id, key: r.key, kind: "issue" };
 }
 
 const kindOf = (v: unknown) => { if (v !== "issue" && v !== "task") throw missing(); return v; };
@@ -73,7 +81,8 @@ export async function reopen(c: Ctx, kind: string, id: string, b: Row) {
   const r = await finished(c, kindOf(kind), id), why = String(b.reason || "").trim();
   if (!why) throw bad("Say what still needs doing.", "reason");
   if (why.length > 1000) throw bad("Keep it under 1,000 characters.", "reason");
-  await move(c, kind, id, KINDS[kind].stages[0].id);
+  // whoever may check the work may send it back, even when it belongs to another department
+  const was = c.sys; c.sys = true; try { await move(c, kind, id, KINDS[kind].stages[0].id); } finally { c.sys = was; }
   await c.q("insert into note(kind,record_id,author_id,body) values($1,$2,$3,$4)", [kind, id, c.me.id, `Reopened: ${why}`]);
   if (r.owner_id && r.owner_id !== c.me.id) await notify(c, r.owner_id, `Reopened: ${r.title}`, { detail: why, href: `?r=${kind}:${id}`, level: "warn" });
 }
