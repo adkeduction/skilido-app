@@ -422,3 +422,12 @@ button.tx-row{cursor:pointer;transition:background .12s}button.tx-row>.grow{disp
 
 .bk-due .bk-dn{display:flex;flex-wrap:wrap;column-gap:8px;text-align:left}
 .splash{min-height:100dvh;display:grid;place-content:center;justify-items:center}.splash img{width:134px;height:auto}
+
+/* the pipeline: each card says what happens next; a column with nothing in it stays narrow */
+.pipe{grid-auto-columns:minmax(232px,1fr)}
+.pipe .col.bare{width:150px;min-width:150px;justify-self:start}
+.col-none{margin:0;padding:14px 8px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12px;color:var(--ink3)}
+.tile-name{padding:0;border:0;background:none;font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.tile-next{color:var(--ink2);line-height:1.35}
+.tile-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+@media (max-width:700px){.board.pipe{grid-auto-columns:82%;scroll-snap-type:x mandatory}.pipe .col{scroll-snap-align:start}.pipe .col.bare{width:auto;min-width:0}.tile-foot .btn{min-height:40px}}

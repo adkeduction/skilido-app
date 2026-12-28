@@ -128,6 +128,18 @@ export async function update(c: Ctx, kind: string, id: string, b: Row, moving = 
   await audit(c, "changed", kind, id, r[k.title], Object.fromEntries(cols.map((x) => [x, [was[x], r[x]]]))); c.touched.add(kind);
   if (row.owner_id) await notify(c, owner, `${k.one} is now yours: ${r[k.title]}`, { detail: `From ${c.me.name}`, href: `?r=${kind}:${id}`, level: "act" }); return r;
 }
+/** A sale a person moves on the pipeline carries what happens next, and when, exactly as a logged visit does. */
+export async function moveByHand(c: Ctx, kind: string, id: string, to: string, b: Row = {}): Promise<Row> {
+  if (kind !== "deal" || ["won", "lost", "on_hold"].includes(to)) return move(c, kind, id, to, b);
+  const r = await move(c, kind, id, to, b);
+  // checked after the move so what the sale itself needs (an approved proposal, a signature) is said first; a refusal undoes the whole change
+  if (!r.next_step) throw bad("Choose the next step.", "next_step");
+  if (!r.next_on || r.next_on < today()) throw bad("Choose the follow-up day, from today on.", "next_on");
+  if (!/^([01]\d|2[0-3]):[0-5]\d/.test(String(r.next_time || ""))) throw bad("Choose the follow-up time.", "next_time");
+  // the older follow-up is replaced by this one, so it can't stay on anyone's list
+  if (b.next_on) await c.q("update task set stage='done', closed_at=hq_now(), rev=rev+1 where deal_id=$1 and title like 'Follow up%' and stage<>'done'", [id]);
+  return r;
+}
 export async function move(c: Ctx, kind: string, id: string, to: string, b: Row = {}): Promise<Row> {
   const k = kindOf(kind), s = stageOf(k, to); if (!s) throw bad("That stage doesn't exist.");
   const { rev, ...fields } = b; let was = c.sys ? (await c.one(`select * from ${k.table} where id=$1 for update`, [id]))! : await read(c, c.me, kind, id); if (!was) throw missing();

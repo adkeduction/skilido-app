@@ -20,7 +20,9 @@ export async function call(app: World["app"], method: string, path: string, body
   return { status: res.status, body: out, res };
 }
 export function client(app: World["app"], id: string, token: string): Person {
-  const cookie = `hq=${token}`, go = async (m: string, p: string, b?: any) => { const { status, body } = await call(app, m, p, b, { cookie }); return { status, body }; };
+  // A sale moves from the pipeline with its follow-up, as the screen sends it. A test leaves it out by naming next_on itself.
+  const full = (p: string, b: any) => (/^\/r\/deal\/[^/]+\/move$/.test(p) && b && !("next_on" in b) && !["won", "lost", "on_hold"].includes(b.to) ? { next_step: "Call back", next_on: "2099-01-05", next_time: "11:00", ...b } : b);
+  const cookie = `hq=${token}`, go = async (m: string, p: string, raw?: any) => { const b = full(p, raw); const { status, body } = await call(app, m, p, b, { cookie }); return { status, body }; };
   const must = (m: string) => async (p: string, b?: any) => { const r = await go(m, p, b); assert.equal(r.status, 200, `${m} ${p} answered ${r.status}: ${JSON.stringify(r.body).slice(0, 300)}`); return r.body; };
   return { id, cookie, try: go, get: must("GET"), post: must("POST"), patch: must("PATCH") };
 }
