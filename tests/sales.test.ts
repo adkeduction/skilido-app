@@ -31,7 +31,7 @@ test("A target for the month is shown against what was actually won, to the sell
   const { deal: d } = await deal(w, "fellow1", "Target School"); await win(w, "fellow1", d);
   const mine = await W.fellow1.get("/sales/targets"); assert.equal(mine.can, false); assert.deepEqual(mine.people.map((p: any) => [p.name, p.amount, p.schools, p.won, p.signed, p.pct, p.schools_pct]), [["Farah Fellow", 4 * LAKH, 2, LAKH, 1, 25, 50]]);
   assert.equal(mine.people[0].state, "bad", "half the month gone and a quarter of the target won is behind pace");
-  assert.equal((await W.fellow1.get("/sales/desk")).won.v, mine.people[0].won, "My day and the target agree on what was won this month");
+  assert.equal((await W.fellow1.get("/sales/desk")).won.v, mine.people[0].won, "Today and the target agree on what was won this month");
   const all = await W.arrif.get("/sales/targets?month=2026-09"), f2 = all.people.find((p: any) => p.id === W.fellow2.id); assert.equal(all.can, true); assert.ok(all.people.length >= 3); assert.deepEqual([f2.amount, f2.schools, f2.pct], [null, 3, null]); assert.deepEqual([all.team.amount, all.team.schools, all.team.won], [4 * LAKH, 5, LAKH]);
   assert.equal((await W.arrif.get(`/sales/targets?person=${W.fellow1.id}`)).people[0].won, LAKH, "the head opens one seller's day");
   assert.equal((await W.fellow1.get("/sales/targets?month=2026-10")).people[0].amount, null, "each month has its own target");

@@ -47,7 +47,7 @@
 .vs-sum{display:flex;gap:12px;align-items:center;margin:0;padding:14px 16px;border-radius:14px;background:var(--navy);color:#fff}
 .vs-sum svg{width:22px;height:22px;flex:none;color:var(--sun)}.vs-sum span{display:grid;font-size:13.5px}.vs-sum b{font-size:15.5px}
 @media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-days{grid-template-columns:repeat(4,minmax(0,1fr))}.vs-slot{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-slot>span:first-child{grid-column:1/-1}.vs-stage .btn{width:100%;justify-content:center}}
-/* My day: the one thing to do, then what still needs proof. */
+/* A day in Sales: the one thing to do, then what still needs proof. */
 .sd-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center;margin-bottom:16px;padding:22px 24px;border-radius:20px;color:#fff;background:linear-gradient(120deg,var(--navy),#1f55c4)}
 .sd-hero h2{font-size:24px;letter-spacing:-.025em;color:#fff}
 .sd-hero p{margin:6px 0 16px;max-width:46ch;color:#dbe5ff;line-height:1.45}

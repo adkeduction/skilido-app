@@ -19,7 +19,7 @@ export function Duties({ rows, only, edit }: { rows: Any[]; only?: string[]; edi
     return <section key={c} className={"rtn-box" + (!edit && done === list.length ? " all" : "")}><header><h3>{CAD[c]}</h3>{!edit && <span className="num">{done === list.length ? "All done" : `${done} of ${list.length} done`}</span>}</header>{!edit && <span className="rtn-bar" aria-hidden><i style={{ transform: `scaleX(${done / list.length})` }} /></span>}
       <div>{list.map((d) => edit ? <div className="rtn-row" key={d.id}><span className="grow">{d.text}</span><button className="btn q s" onClick={() => edit(d)}>Change</button></div> : <button type="button" role="checkbox" aria-checked={isOn(d)} className="rtn-row" key={d.id} onClick={() => tick(d)}><span className="tick" aria-checked={isOn(d)} aria-hidden><Check /></span><span className="grow">{d.text}</span>{d.at_time && <span className="num small soft">{clock(d.at_time)}</span>}</button>)}</div></section>; })}</div>;
 }
-/** Everyone's first screen. For Sales it is "My day", shown both at the front and inside the Sales department (`inside`). */
+/** Everyone's first screen. For Sales it is shown inside the Sales department (`inside`). */
 export function Today({ inside }: { inside?: boolean }) {
   const q = useGet("/today"), had = useHad(q.data?.approvals.length), b = useBoot(), go = useGo(), [gone, hide] = useState<Any>({}), key = (i: Any) => i.step || i.id;
   // The person's own settings carry their full routine, private items included, and the page they chose to open on.

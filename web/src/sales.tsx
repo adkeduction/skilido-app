@@ -27,7 +27,7 @@ export function TargetForm({ p, m = thisMonth(), close }: { p: Any; m?: string; 
 function Line({ label, got, of, pct, st, money }: { label: string; got: number; of: number; pct: number | null; st: string; money?: boolean }) {
   return <div className="sl-line"><span className="row"><span className="grow small">{label}</span><span className="small num soft">{money ? `${big(got)} of ${big(of)}` : `${got} of ${of}`}</span></span><Meter v={(pct || 0) / 100} t={meterTone(st)} label={`${label}: ${pct ?? 0}% of the target`} /></div>;
 }
-/** This month's target on My day, for the seller whose day it is. */
+/** This month's target on Today, for the seller whose day it is. */
 export function MyTarget({ person }: { person: string }) {
   const q = useGet("/sales/targets", `?person=${person}`), [edit, set] = useState(false);
   return <Load q={q} n={2}>{(d) => { const p = d.people[0]; if (!p) return null; const has = p.amount || p.schools;
