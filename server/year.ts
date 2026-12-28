@@ -3,6 +3,9 @@ import type { Q, Row } from "./db.ts";
 import { audit, type Ctx, type Me } from "./ctx.ts";
 import { label, readYear, yearNow } from "./calendar.ts";
 import { DEPT_CODES, OPEN, STEPS, boss, healthFor, inMonth, readMonth, sees } from "./delivery.ts";
+import { KINDS } from "./kinds.ts";
+import { canCreate, scopeSql } from "./scope.ts";
+import { standings } from "./schoolops.ts";
 import { attach, filesOf, fileReaders } from "./files.ts";
 import { bad, denied, isDate, isId, missing, monthEnd, today } from "./util.ts";
 
@@ -18,22 +21,31 @@ export const SIGNOFF: [string, string][] = [
   ["feedback", "Leadership and teacher feedback recorded"],
   ["renewal", "Renewal signed with 10% advance"],
 ];
-const TONES: Row = { red: 0, yellow: 1, grey: 2, green: 3 };
+const TONES: Row = { red: 0, yellow: 1, grey: 2, green: 3 }, STATES: Row = { onboarding: 0, waiting: 1, live: 2, sales: 3 };
 
 export async function overview(q: Q, me: Me) {
   if (!opsView(me)) throw denied();
   const d = today(), year = yearNow(d);
   const work = await q.q(`select d.school_id, d.step, (count(*) filter (where d.planned_on<$1::date))::int late, (count(*) filter (where d.planned_on>=$1::date and d.planned_on<=$2::date))::int due from delivery d where ${OPEN} group by 1, 2`, [d, monthEnd(d)]);
   const launches = await q.q("select l.school_id, count(*)::int total, count(x.done_at)::int done, (count(*) filter (where x.done_at is null and x.due_on<$1::date))::int late from launch l join launch_step x on x.launch_id=l.id where l.stage='running' group by 1", [d]);
-  const schools = await q.q(`select s.id, s.name, s.city, p.name owner, exists(select 1 from delivery x where x.school_id=s.id and x.year>=$1::int) planned,
-    exists(select 1 from service v where v.school_id=s.id and v.stage in ('to_activate','active')) sold from school s left join person p on p.id=coalesce(s.cs_id,s.owner_id) where s.stage in ('onboarding','live','at_risk') order by s.name limit 600`, [year]);
-  const health = await healthFor(q, schools.map((s) => s.id)), sum = (rows: Row[], k: string) => rows.reduce((a, r) => a + r[k], 0);
+  // Schools not won yet are listed only for those who could open them. The alias stays `r`: the scope rules use `s` for steps inside.
+  const schools = await q.q(`select r.id, r.name, r.city, r.stage, p.name owner, exists(select 1 from delivery x where x.school_id=r.id and x.year>=$1::int) planned,
+    exists(select 1 from service v where v.school_id=r.id and v.stage in ('to_activate','active')) sold from school r left join person p on p.id=coalesce(r.cs_id,r.owner_id) where r.stage in ('onboarding','live','at_risk') or (r.stage='prospect' and ${scopeSql(me, KINDS.school)}) order by r.stage='prospect', r.name limit 1000`, [year]);
+  const stand = await standings(q, schools), health = await healthFor(q, schools.map((s) => s.id)), sum = (rows: Row[], k: string) => rows.reduce((a, r) => a + r[k], 0);
+  const by = async (sql: string, p: unknown[] = []) => new Map((await q.q(sql, p)).map(({ school_id, ...r }) => [school_id, r]));
+  const next = await by(`select distinct on (d.school_id) d.school_id, d.title, d.planned_on "on" from delivery d where ${OPEN} and d.planned_on>=$1::date order by d.school_id, d.planned_on, d.title`, [d]);
+  const issues = await by("select school_id, count(*)::int open, (count(*) filter (where severity='Critical'))::int critical from issue where stage<>'resolved' and school_id is not null group by 1");
   const step = (name: string) => { const rows = work.filter((r) => r.step === name); return { due: sum(rows, "due"), late: sum(rows, "late") }; };
-  const onboarding = new Map(launches.map((r) => [r.school_id, r]));
-  const list = schools.map((s) => { const mine = work.filter((r) => r.school_id === s.id), l = onboarding.get(s.id); return { id: s.id, name: s.name, city: s.city, owner: s.owner as string | null, onboarding: l ? { done: l.done, total: l.total } : null, planned: s.planned as boolean, late: sum(mine, "late"), due: sum(mine, "due"), tone: (health[s.id]?.tone || "grey") as string }; });
-  list.sort((a, b) => b.late - a.late || TONES[a.tone] - TONES[b.tone] || b.due - a.due || a.name.localeCompare(b.name));
-  return { onboarding: { schools: launches.length, late: launches.filter((r) => r.late > 0).length }, delivery: step("delivery"), reviews: step("reviews"), schools: list,
-    unplanned: schools.filter((s) => s.sold && !s.planned).length, year, label: label(year), can: { plan: boss(me) } };
+  const list = schools.flatMap((s) => {
+    const { track, lost, ...at } = stand.get(s.id)!; if (lost) return [];
+    const mine = work.filter((r) => r.school_id === s.id), late = sum(mine, "late"), open = issues.get(s.id) || { open: 0, critical: 0 };
+    const problems = (track ? track.late + (track.over && s.stage === "onboarding" ? 1 : 0) : 0) + late + open.critical;   // past day 30 counts only until it is live
+    return [{ id: s.id, name: s.name as string, city: s.city, owner: s.owner as string | null, planned: s.planned as boolean, late, due: sum(mine, "due"), tone: (health[s.id]?.tone || "grey") as string, ...at, onboarding: track, problems,
+      reviews_late: sum(mine.filter((r) => r.step === "reviews"), "late"), next: next.get(s.id) || null, issues: open, why: (health[s.id]?.why || []).slice(0, 2) }];
+  });
+  list.sort((a, b) => b.problems - a.problems || STATES[a.state] - STATES[b.state] || TONES[a.tone] - TONES[b.tone] || a.name.localeCompare(b.name));
+  return { today: d, onboarding: { schools: launches.length, late: launches.filter((r) => r.late > 0).length }, delivery: step("delivery"), reviews: step("reviews"), schools: list,
+    unplanned: schools.filter((s) => s.sold && !s.planned).length, year, label: label(year), can: { plan: boss(me), manage: boss(me), add: canCreate(me, KINDS.school) } };
 }
 
 /** One month's work, one line for each piece of work across the schools this person sees. */

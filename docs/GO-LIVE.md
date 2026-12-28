@@ -55,6 +55,10 @@ To go back: roll the screens back with wrangler, and deploy the server kept in `
 3. Stop the running server, then start the new one. Run only one at a time. Database changes apply by themselves at the start, each one whole or not at all.
 4. Check: `/api/health` answers `{"ok":true}`, sign in, send a chat message between two people, open a stored document, and see that the CEO's figures match those from before.
 
+## Operations sample schools (demo area only)
+
+Deploy the code first, so the new database files are applied, then back up the demo area with `node hosting/backup.mts data/backups/<name>`. Run `HQ_FILE_KEY=<demo key> node hosting/ops-demo-sql.mts data/backups/<name> data/backups/<name>/ops-demo`. It works on a local copy and only writes `ops-demo.sql`, adding the schools at each point on the way to live (nothing is removed and no notification is carried over). Read what it printed, get the owner's approval, apply the file to the demo database as one change, then check Operations in the demo: schools in onboarding, waiting for payment and with Sales. The file stops by itself if the records changed after the backup, if a school there is real, or if it was already done. It is never run on the real area.
+
 ## Going back
 
 | What went wrong | What to do | What is lost |

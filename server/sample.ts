@@ -1,14 +1,12 @@
 // Sample workspace only. Plays five months of invented work through the real rules, day by day, so the numbers add up the same way real ones will.
-import { act, loadMe, type Ctx } from "./ctx.ts"; import type { Db, Row } from "./db.ts"; import * as R from "./records.ts"; import * as F from "./finance.ts"; import * as W from "./flow.ts"; import { STAFF, fillWork, moreSchools } from "./sample-more.ts"; import { isWork, peopleWork, sampleClose, sampleDay } from "./sample-people.ts"; import * as P from "./people.ts"; import { onboardSample } from "./onboard.ts"; import { growthSample } from "./growth.ts"; import { planSample } from "./plan.ts"; import { lettersSample } from "./letters.ts"; import { hiringSample } from "./hiring.ts"; import { deskWork } from "./sample-desk.ts"; import { runJobs } from "./jobs.ts"; import { sampleDocs } from "./payables.ts"; import { addDays, addMonths, days, monthName, monthStart, setClock, today } from "./util.ts";
+import { act, loadMe, type Ctx } from "./ctx.ts"; import type { Db, Row } from "./db.ts"; import * as R from "./records.ts"; import * as F from "./finance.ts"; import * as W from "./flow.ts"; import { STAFF, fillWork, moreSchools } from "./sample-more.ts"; import { isWork, peopleWork, sampleClose, sampleDay } from "./sample-people.ts"; import * as P from "./people.ts"; import { onboardSample } from "./onboard.ts"; import { growthSample } from "./growth.ts"; import { planSample } from "./plan.ts"; import { lettersSample } from "./letters.ts"; import { hiringSample } from "./hiring.ts"; import { deskWork } from "./sample-desk.ts"; import { showcase } from "./showcase.ts"; import { runJobs } from "./jobs.ts"; import { sampleDocs } from "./payables.ts"; import { addDays, addMonths, days, monthName, monthStart, setClock, today } from "./util.ts";
 /** `more`: extra sales people, so a trial can give every real seller their own schools and records. */
 /** The sample history is written without the closing rules, which real sales then follow. */
 export async function seedSample(db: Db, more: string[] = []) {
   const had = await db.one("select 1 from setting where key='won_rules'");
   if (!had) await db.q(`insert into setting(key,value) values('won_rules','{"agreement":false,"advance":false,"spotlight":false,"proposal":false}')`);
-  await db.q("insert into setting(key,value) values('delivery_on','true') on conflict(key) do nothing");
   await history(db, more); if (!had) await db.q("delete from setting where key='won_rules'");
-  // most of the sample year's earlier work was done on time; a little is left late, so the screens have something to show
-  await db.q("update delivery set stage='done', done_on=planned_on where sample and stage='planned' and planned_on<$1 and abs(hashtext(id::text))%16<>0", [today()]);
+  await showcase(db);
 }
 async function history(db: Db, more: string[]) {
   const end = today(), D = (back: number) => addDays(end, -back), id: Record<string, string> = Object.fromEntries((await db.q("select username, id from person")).map((r) => [r.username, r.id])), x: Record<string, Row> = {}, plan: [string, number, string, (c: Ctx) => Promise<any>][] = []; let n = 0;

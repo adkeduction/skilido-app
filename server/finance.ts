@@ -4,7 +4,7 @@ import { audit, ceoId, headOf, nextKey, notify, setting, type Ctx } from "./ctx.
 import type { Q, Row } from "./db.ts";
 import { seesMoney } from "./scope.ts";
 import { cleanGstin, gstinProblem, stateCode } from "./gst.ts"; import { addDays, addMonths, bad, days, denied, Fail, fyLabel, fyStart, inr, isDate, isId, missing, monthEnd, monthName, monthStart, nice, now, span, today } from "./util.ts";
-import { freeAuto, tickAuto } from "./flow.ts";
+import { freeAuto, startIfPaid, tickAuto } from "./flow.ts";
 import { createHash } from "node:crypto"; import { attach } from "./files.ts";
 
 export type Line = { account: string; debit?: number; credit?: number; school?: string | null; product?: string | null; vertical?: string | null; dept?: string | null; recurring?: boolean };
@@ -82,7 +82,7 @@ export async function receive(c: Ctx, id: string, b: Row) {
   await c.q("insert into receipt(invoice_id,on_date,amount,tds,mode,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [id, on, a, tds, String(b.mode || "Bank transfer"), ref, j, c.sys ? null : c.me.id, c.sample]);
   const paid = r.paid + a + tds; await c.q("update invoice set paid=$2, stage=$3, rev=rev+1, updated_at=hq_now() where id=$1", [id, paid, paid === r.total ? "paid" : "part_paid"]);
   await audit(c, "received", "invoice", id, r.number, { amount: a, tds, reference: ref }); c.touched.add("invoice");
-  c.touched.add("school"); if (r.deal_id) { if (r.part === "advance" && paid === r.total) await tickAuto(c, r.deal_id, "money"); const d = await c.one("select owner_id from deal where id=$1", [r.deal_id]); await notify(c, d?.owner_id, `Payment received from ${r.bill_to}`, { href: `?r=school:${r.school_id}` }); }
+  c.touched.add("school"); if (r.deal_id) { if (r.part === "advance" && paid === r.total) { await tickAuto(c, r.deal_id, "money"); await startIfPaid(c, r.deal_id); } const d = await c.one("select owner_id from deal where id=$1", [r.deal_id]); await notify(c, d?.owner_id, `Payment received from ${r.bill_to}`, { href: `?r=school:${r.school_id}` }); }
 }
 export const goodMail = (s?: string | null) => (/^[^\s,;@]+@[^\s,;@]+\.[^\s,;@]+$/.test((s || "").trim()) ? s!.trim() : null);
 export async function emailInvoice(c: Ctx, id: string, kind: "invoice" | "reminder" = "invoice") {

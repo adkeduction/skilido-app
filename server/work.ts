@@ -1,4 +1,5 @@
 import { deliveriesOf, healthFor } from "./delivery.ts";
+import { opsOf } from "./schoolops.ts";
 import { proposals } from "./srm.ts";
 // Work across every kind of record: Today, Team, search, approvals, the 360 view of a school, sales and campaign results.
 import { KINDS, AREA, doneStages } from "./kinds.ts";
@@ -93,7 +94,8 @@ export async function school360(q: Q, me: Me, id: string) {
   await relationship(q, me, id, out);
   out.delivery = await deliveriesOf(q, me, id); out.health = (await healthFor(q, [id]))[id];
   if (!status) for (const x of out.health.factors) if (x.key === "payments") x.value = null;
-  out.can_plan = (me.ceo || me.heads.includes("OPS")) && out.service.some((x: Row) => x.stage === "active");
+  out.can_plan = (me.ceo || me.heads.includes("OPS")) && out.service.some((x: Row) => ["to_activate", "active"].includes(x.stage));
+  out.ops = await opsOf(q, me, r);
   return out;
 }
 /** What the sales side adds to a school's page: its proposals, its signed papers and one timeline in date order. */

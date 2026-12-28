@@ -79,7 +79,7 @@ export async function renewalBill(c: Ctx, id: string, b: Row) {
 }
 
 /* ───────── sample workspace only */
-const page = (lines: string[]) => new Promise<Buffer>((done) => { const d = new PDF({ size: "A5", margin: 36 }), parts: Buffer[] = []; d.on("data", (x) => parts.push(x)); d.on("end", () => done(Buffer.concat(parts))); d.font("Helvetica-Bold").fontSize(15).text(lines[0]); d.moveDown(0.6).font("Helvetica").fontSize(10); for (const l of lines.slice(1)) d.text(l.replace(/[^\x20-\x7e]/g, "-")); d.end(); });
+export const page = (lines: string[]) => new Promise<Buffer>((done) => { const d = new PDF({ size: "A5", margin: 36 }), parts: Buffer[] = []; d.on("data", (x) => parts.push(x)); d.on("end", () => done(Buffer.concat(parts))); d.font("Helvetica-Bold").fontSize(15).text(lines[0]); d.moveDown(0.6).font("Helvetica").fontSize(10); for (const l of lines.slice(1)) d.text(l.replace(/[^\x20-\x7e]/g, "-")); d.end(); });
 /** Gives every sample bill a document and every sample payment a proof, so the sample workspace shows the pages as they are meant to look. Plain invented pages. */
 export async function sampleDocs(c: Ctx) {
   const rs = (p: number) => "Rs. " + (p / 100).toLocaleString("en-IN"), put = async (name: string, kind: string, ref: string, lines: string[]) => { const f = await addFile(c, name, await page(lines)); await c.q("update file set kind=$2, ref_id=$3 where id=$1", [f.id, kind, ref]); };

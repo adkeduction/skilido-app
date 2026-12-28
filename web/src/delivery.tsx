@@ -10,17 +10,20 @@ import "./srm.css";
 type Any = any;
 const TONE: Any = { green: ["ok", "Healthy"], yellow: ["warn", "Needs attention"], red: ["bad", "At risk"], grey: ["", "Not enough information"] };
 export const HealthPill = ({ tone }: { tone: string }) => <Pill t={TONE[tone][0]}>{TONE[tone][1]}</Pill>;
+/** The same verdict in a word, where a list or a tab has little room. Nothing for a school with too little to judge. */
+export const TONE_SHORT: Any = { green: "Healthy", yellow: "Watch", red: "At risk" };
 const STATE: Any = { planned: "Not started", doing: "In progress", done: "Done", skipped: "Dropped" };
 
+export const factorValue = (f: Any) => f.value == null ? "No data yet" : f.key === "renewal" ? (f.value < 0 ? `${-f.value} days overdue` : `${f.value} days left`) : `${f.value} ${f.unit}`;
+
 /** The health block on a school's page: one verdict, then each measure it came from. */
-export function Health({ h }: { h: Any }) {
-  const value = (f: Any) => f.value == null ? "No data yet" : f.key === "renewal" ? (f.value < 0 ? `${-f.value} days overdue` : `${f.value} days left`) : `${f.value} ${f.unit}`;
-  return <section className="sect"><header><h2>Relationship health</h2><span className="acts"><HealthPill tone={h.tone} /></span></header>
-    <dl className="hl">{h.factors.map((f: Any) => <div key={f.key} className={"hl-" + f.tone}><dt>{f.label}</dt><dd>{value(f)}<span className="sr">, {TONE[f.tone][1]}</span></dd></div>)}</dl></section>;
+export function Health({ h, children }: { h: Any; /** Said between the verdict and the measures. */ children?: ReactNode }) {
+  return <section className="sect"><header><h2>Relationship health</h2><span className="acts"><HealthPill tone={h.tone} /></span></header>{children}
+    <dl className="hl">{h.factors.map((f: Any) => <div key={f.key} className={"hl-" + f.tone}><dt>{f.label}</dt><dd>{factorValue(f)}<span className="sr">, {TONE[f.tone][1]}</span></dd></div>)}</dl></section>;
 }
 
 /** Delivery tasks in date order, each opening in place. Used under a month's row and on a school's page. */
-export function DeliveryList({ rows, school, grouped, open: first }: { rows: Any[]; school?: boolean; /** Under one piece of work, so the school is what tells the rows apart. */ grouped?: boolean; open?: string }) {
+export function DeliveryList({ rows, school, grouped, open: first, drop }: { drop?: (x: Any) => void; rows: Any[]; school?: boolean; /** Under one piece of work, so the school is what tells the rows apart. */ grouped?: boolean; open?: string }) {
   const [open, set] = useState(first || "");
   return <div className="steps work-steps">{rows.map((x) => {
     const done = x.stage === "done" || x.stage === "skipped", late = !done && x.planned_on < iso();
@@ -28,10 +31,10 @@ export function DeliveryList({ rows, school, grouped, open: first }: { rows: Any
       <button type="button" className="grow step-open" aria-expanded={open === x.id} onClick={() => set(open === x.id ? "" : x.id)}><span className={done ? "soft" : ""}>{grouped ? x.school : x.title}</span>
         <span className="small faint">{[school && x.school, x.programme, x.owner || "Nobody", x.waiting && !done ? `after “${x.waits_for}”` : "", x.stage === "doing" ? "in progress" : "", x.stage === "skipped" ? "dropped" : "", late && x.delay_reason ? `late: ${x.delay_reason}` : ""].filter(Boolean).join(", ")}</span></button>
       <span className="small"><Due d={done ? x.done_on : x.planned_on} done={done} /></span></div>
-      {open === x.id && <Detail x={x} close={() => set("")} />}</div>;
+      {open === x.id && <Detail x={x} close={() => set("")} drop={drop} />}</div>;
   })}</div>;
 }
-function Detail({ x, close }: { x: Any; close: () => void }) {
+function Detail({ x, close, drop }: { x: Any; close: () => void; drop?: (x: Any) => void }) {
   const [v, set] = useState<Any>({ stage: x.stage, owner_id: x.owner_id, planned_on: x.planned_on, delay_reason: x.delay_reason, note: x.note }), [add, setAdd] = useState<string[]>([]), [e, err] = useState(""), [busy, setBusy] = useState(false), put = (k: string) => (n: any) => set((o: Any) => ({ ...o, [k]: n ?? "" }));
   if (!x.can) return <div className="step-more">{x.note && <p className="small">{x.note}</p>}{!!x.files.length && <Files list={x.files} />}<p className="small soft">{STATE[x.stage]}.</p></div>;
   const save = async () => { err(""); setBusy(true); try { const change = Object.fromEntries(Object.entries(v).filter(([k, val]) => String(val ?? "") !== String(x[k] ?? ""))); await api(`/delivery/${x.id}`, { ...change, ...(add.length ? { files: add } : {}) }); refresh(); toast("Saved"); close(); } catch (z: any) { err(z.message); } finally { setBusy(false); } };
@@ -41,7 +44,7 @@ function Detail({ x, close }: { x: Any; close: () => void }) {
     {(x.planned_on < iso() || v.delay_reason) && x.stage !== "done" && <Field f={{ t: "text", label: "Why is it late?", req: v.stage === "done" && v.planned_on < iso() }} v={v.delay_reason} set={put("delay_reason")} />}
     <Field f={{ t: "text", label: v.stage === "skipped" ? "Why is it being dropped?" : "Note" }} v={v.note} set={put("note")} />
     {!!x.files.length && <Files list={x.files} />}<FileField set={setAdd} label={x.needs_proof ? "Add proof (needed to finish)" : "Add a document or photo"} />
-    {e && <p className="err" role="alert">{e}</p>}<div className="row"><span className="grow" /><button type="button" className="btn q s" onClick={close}>Cancel</button><button type="button" className="btn p s" disabled={busy} onClick={save}>Save</button></div>
+    {e && <p className="err" role="alert">{e}</p>}<div className="row wrap">{drop && (x.stage === "planned" || x.stage === "doing") && <button type="button" className="btn no s" onClick={() => drop(x)}>Drop for this school</button>}<span className="grow" /><button type="button" className="btn q s" onClick={close}>Cancel</button><button type="button" className="btn p s" disabled={busy} onClick={save}>Save</button></div>
   </div>;
 }
 
@@ -61,7 +64,7 @@ function Part({ title, rows, act, empty, children }: { title: string; rows: Any[
     {rows.length > show.length || all ? <button className="btn q s" aria-expanded={all} onClick={() => set(!all)}>{all ? "Show what's open" : `Show all ${rows.length}`}</button> : null}{children}</section>;
 }
 /** Only the CEO, Operations and the school's own people ask for the sign-off. */
-function SignoffButton({ school }: { school: Any }) {
+export function SignoffButton({ school }: { school: Any }) {
   const me = useBoot().me, [open, set] = useState(false), may = me.ceo || me.depts.includes("OPS") || me.heads.includes("OPS") || school.cs_id === me.id || school.owner_id === me.id;
   const d = useGet<Any>(...(may ? [`/ops/signoff/${school.id}`] : [null])).data;
   if (!d?.planned) return null;

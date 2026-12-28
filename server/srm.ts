@@ -16,17 +16,27 @@ const liveProposal = (q: Q, deal: string) => q.one("select * from proposal where
 
 fileReaders.agreement = async (q, me, f) => !!(await q.one(`select 1 from deal r where r.id=$1 and ${scopeSql(me, KINDS.deal)}`, [f.ref_id])) || me.heads.includes("FIN") || me.heads.includes("OPS");
 
+export type Missing = "proposal" | "agreement" | "advance" | "spotlight";
+/** What the closing rules still want before this deal is won. A win by hand and the start on payment both ask here. */
+export async function missingToWin(q: Q, d: Row): Promise<Missing[]> {
+  const rules = await wonRules(q), p = await liveProposal(q, d.id), out: Missing[] = [];
+  if (p ? !["approved", "sent", "accepted"].includes(p.stage) : rules.proposal) out.push("proposal");
+  if (rules.agreement && !(await q.one("select 1 from file where kind='agreement' and ref_id=$1", [d.id]))) out.push("agreement");
+  if (rules.advance && (await advanceOf(q, d)) > 0 && !(await q.one("select 1 from invoice where deal_id=$1 and part='advance' and stage='paid'", [d.id]))) out.push("advance");
+  if (rules.spotlight && d.spotlight !== "Registered") out.push("spotlight");
+  return out;
+}
+
 /** Called by the deal's guard before any move: no proposal stage without approval, no signing without the paper, no win without the money. */
 export async function stageGate(c: Ctx, r: Row) {
   if (c.sys || ["lead", "qualified", "demo_scheduled", "demo", "proposal_draft", "on_hold", "lost"].includes(r.stage)) return;
-  const rules = await wonRules(c), p = await liveProposal(c, r.id);
-  if (rules.proposal && !p) throw bad("Make the proposal first. It needs approval before this step.");
-  if (p && !["approved", "sent", "accepted"].includes(p.stage)) throw bad("The proposal isn't approved yet, so the school can't move to this stage.");
+  const need = await missingToWin(c, r);
+  if (need.includes("proposal")) throw bad((await liveProposal(c, r.id)) ? "The proposal isn't approved yet, so the school can't move to this stage." : "Make the proposal first. It needs approval before this step.");
   if (!["signed", "won"].includes(r.stage)) return;
-  if (rules.agreement && !(await c.one("select 1 from file where kind='agreement' and ref_id=$1", [r.id]))) throw bad("Attach the signed agreement first.", "agreement");
+  if (need.includes("agreement")) throw bad("Attach the signed agreement first.", "agreement");
   if (r.stage !== "won") return;
-  const adv = await advanceOf(c, r); if (rules.advance && adv > 0 && !(await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage='paid'", [r.id]))) throw bad(`Finance hasn't recorded the advance of ${inr(adv)} yet.`);
-  if (rules.spotlight && r.spotlight !== "Registered") throw bad("Register the school for Spotlight first, or ask management to change this rule.", "spotlight");
+  if (need.includes("advance")) throw bad(`Finance hasn't recorded the advance of ${inr(await advanceOf(c, r))} yet.`);
+  if (need.includes("spotlight")) throw bad("Register the school for Spotlight first, or ask management to change this rule.", "spotlight");
 }
 
 /* Once there is a proposal, the price comes from it. Nobody types over it. */
@@ -42,7 +52,7 @@ export async function addAgreement(c: Ctx, id: string, b: Row) {
 /* ───────── programme prices, set by management */
 const DEFAULT_PROGRAMMES = ["3L Dramatics", "LEAP", "Spotlight"];
 const setsPrices = (me: Me) => me.ceo || me.heads.includes("OPS");
-const offered = async (q: Q) => (await setting<string[] | undefined>(q, "proposal_programmes")) || DEFAULT_PROGRAMMES;
+export const offered = async (q: Q) => (await setting<string[] | undefined>(q, "proposal_programmes")) || DEFAULT_PROGRAMMES;
 export async function pricing(q: Q, me: Me) {
   const on = await offered(q), rows = await q.q("select id, name, type, price, gst_pct from product where stage='active' order by name");
   return { rows: rows.map((p) => ({ ...p, price: p.price == null ? null : Number(p.price), offered: on.includes(p.name) })), can: setsPrices(me), max: MAX_DISCOUNT, rules: await wonRules(q), schedule: (await setting<boolean>(q, "pay_schedule")) === true };

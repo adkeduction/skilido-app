@@ -6,15 +6,12 @@
 .ops-row .files{flex:0 1 auto;min-width:0;justify-content:flex-end}
 @media (max-width:640px){.ops-row{flex-wrap:wrap}.ops-open{flex:1 1 100%}.ops-due{min-width:0;text-align:left}}
 
-/* The school year: the month list, the overview's school rows, the calendar, the onboarding steps and the sign-off. */
+/* The school year: the month list, the calendar, the onboarding steps and the sign-off. */
 .ops-lead{margin:0 0 12px}
 .ops-months{min-width:0}.ops-month{min-width:9.5em;text-align:center}
 .ops-picks{min-width:0;flex-wrap:wrap}
-.ops-bar .ops-narrow{display:none}
 .ops-work{text-align:left}.ops-state{flex:none;text-align:right}.ops-state-in{display:none}
 .ops-under{padding:0 16px 8px;border-bottom:1px solid var(--line)}
-.ops-school{display:grid;grid-template-columns:minmax(0,1fr) auto 140px auto;text-align:left}
-.ops-who{overflow-wrap:anywhere}.ops-standing{text-align:right}.ops-tone{justify-self:end}
 .ops-ask{flex-wrap:wrap}.ops-ask>.grow{min-width:220px}
 .ops-signoff .sect>header{flex-wrap:wrap}
 .sect>header>.acts:has(>.ops-more){align-self:center}
@@ -26,18 +23,142 @@
 .ops-group h3{margin:0 0 6px}
 .df .ops-left{margin-right:auto}.df .ops-left~.x-cancel{margin-right:0}
 .ops-steps{list-style:none;padding:0}
-.ops-step{gap:10px}.ops-step .ops-open{overflow-wrap:anywhere}.ops-no{flex:none;min-width:2ch;text-align:right}
-.ops-arrows{flex:none;gap:2px}.ops-last{flex:none}
+.ops-steps .ops-open{overflow-wrap:anywhere}
 
 @media (max-width:640px){
   .ops-months,.ops-picks{width:100%}.ops-month{flex:1;min-width:0}
   .ops-picks{flex-direction:column;align-items:stretch}
   .ops-bar .ops-picks select.in{width:100%;max-width:none;flex:none}
-  .ops-bar .ops-wide{display:none}.ops-bar .ops-narrow{display:inline-flex}
   .ops-state,.ops-of{display:none}.ops-state-in{display:inline}
-  .ops-school{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who tone" "standing standing";row-gap:2px}
-  .ops-school .ops-who{grid-area:who}.ops-school .ops-who .sub,.ops-school .chev{display:none}
-  .ops-school .ops-tone{grid-area:tone}.ops-school .ops-standing{grid-area:standing;text-align:left}
   .ops-under{padding-inline:12px}
-  .ops-step .chev{display:none}.ops-last{max-width:6em}
+}
+
+/* The 30 days on one line. The dots sit inside an inner line, so the first and last are never cut off. */
+.tk-line{position:relative;display:block;width:180px;max-width:100%;height:14px;--dot:6px;--bar:3px}
+.tk-in{position:absolute;top:0;bottom:0;left:4px;right:4px}
+.tk-base,.tk-fill{position:absolute;left:0;right:0;top:calc(50% - var(--bar) / 2);height:var(--bar);border-radius:var(--bar);background:var(--fill2)}
+.tk-fill{background:var(--accent);transform-origin:left}
+.tk-now{position:absolute;top:1px;bottom:1px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+.tk-dot{position:absolute;top:50%;width:var(--dot);height:var(--dot);border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center}
+.tk-dot:before{content:"";box-sizing:border-box;width:var(--dot);height:var(--dot);border-radius:50%}
+.tk-done:before{background:var(--accent)}
+.tk-open:before{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line2)}
+.tk-late:before{background:var(--bad-dot)}
+.tk-line.tk-over .tk-in{right:10px}
+.tk-end{position:absolute;right:0;top:2px;bottom:2px;width:4px;border-radius:2px;background:var(--bad-dot)}
+.tk-over .tk-base,.tk-over .tk-fill{right:-6px}
+.tk-line.tk-full{width:100%;height:28px;--dot:10px;--bar:5px}
+.tk-full .tk-in{left:6px;right:6px}
+.tk-line.tk-full.tk-over .tk-in{right:14px}
+.tk-full .tk-now{top:4px;bottom:4px}
+.tk-full .tk-dot{width:28px;height:28px}
+.tk-full .tk-end{top:6px;bottom:6px}
+.tk-full.tk-over .tk-base,.tk-full.tk-over .tk-fill{right:-10px}
+.tk-days{position:relative;height:18px;margin:0 6px;color:var(--ink3)}
+.tk-days.tk-over{margin-right:14px}
+.tk-days span{position:absolute;top:0;white-space:nowrap;transform:translateX(-50%)}
+.tk-days span:first-child{transform:none}.tk-days span:last-child{transform:translateX(-100%)}
+.tk-grow .tk-fill{animation:tk-grow var(--calm) var(--ease) both}
+@keyframes tk-grow{from{transform:scaleX(0)}}
+
+/* The school list: one surface, one row a school. */
+.sv-find{display:flex;gap:8px;margin-bottom:12px}
+.sv-find .in{flex:0 1 320px;min-width:0}.sv-find .btn{margin-left:auto;flex:none}
+.sv-filters{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding:2px}
+.sv-filters::-webkit-scrollbar{display:none}
+.sv-filters button{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:540;color:var(--ink2);white-space:nowrap}
+.sv-filters button:hover{background:var(--fill2)}
+.sv-filters button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.sv-filters .num{font-weight:400;color:var(--ink3)}.sv-filters .num.bad{color:var(--bad)}
+.sv-short{display:none}
+.sv-plan{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px}
+.sv-cols,.item.sv-row{display:grid;grid-template-columns:minmax(180px,1.3fr) 200px minmax(110px,.8fr) minmax(90px,.6fr) 96px;column-gap:16px;align-items:center;padding-inline:16px}
+.sv-cols{padding-block:8px;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink3)}
+.item.sv-row{min-height:64px;padding-block:8px;text-align:left;font-size:13px}
+.sv-who,.sv-on,.sv-svc,.sv-iss,.sv-health{display:grid;gap:2px;min-width:0;justify-items:start;overflow-wrap:anywhere}
+.sv-who b{font-size:14px;font-weight:600}
+.sv-row small{display:block;font-size:12px;color:var(--ink3)}
+.sv-row small.bad{color:var(--bad)}
+.sv-row .sv-mid,.sv-sum{display:none}
+@media (min-width:901px) and (max-width:1100px){
+  .sv-cols,.item.sv-row{grid-template-columns:minmax(140px,1.3fr) 190px minmax(100px,1fr) 84px;column-gap:12px}
+  .sv-cols .sv-iss,.item.sv-row .sv-iss{display:none}.sv-row .sv-mid{display:block}
+}
+
+/* One school in the side panel. */
+.sv-top{display:flex;align-items:center;gap:8px;margin:2px 0 16px}
+.sv-top p{flex:1;min-width:0;font-size:13px}.sv-top .btn{flex:none;color:var(--accent)}
+.sv-head{margin-bottom:16px}
+.sv-dayline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}.sv-dayline>span{margin-left:auto}
+.panel .sv-day{font-size:22px;font-weight:650;line-height:1.25;letter-spacing:-.02em;margin:0}
+.sv-wait{list-style:none;margin:12px 0;padding:0}
+.sv-wait li{display:flex;align-items:center;gap:8px;min-height:32px;border-bottom:1px solid var(--line);font-size:13px}
+.sv-wait li>span:first-of-type{flex:1}
+.sv-wait svg{width:16px;height:16px;flex:none;color:var(--ink3)}.sv-wait .got svg{color:var(--ok)}
+.sv-tabs{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line2);margin-bottom:16px}
+.sv-tabs .glide{background:none;box-shadow:none;border-radius:0;border-bottom:2px solid var(--accent);transition:transform var(--fast) var(--ease),width var(--fast) var(--ease)}
+.sv-tab{position:relative;z-index:1;display:grid;gap:2px;align-content:start;min-height:48px;padding:6px 4px 8px;text-align:left}
+.sv-tab b{font-size:13px;font-weight:600}
+.sv-tab>span{font-size:12px;color:var(--ink3)}.sv-tab>span.bad{color:var(--bad)}
+.sv-group{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:12px 16px 4px;font-size:12px;font-weight:600;color:var(--ink2)}
+.sv-group.bad{color:var(--bad)}
+.sv-fold{min-height:44px;padding-block:8px;border-top:1px solid var(--line)}.sv-fold svg{width:16px;height:16px}
+.list.sv-rows .step{align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.list.sv-rows .step-open{font-size:13px;overflow-wrap:anywhere}
+.list.sv-rows .step-open small,.list.sv-rows .step-open .small{display:block;font-size:12px;color:var(--ink3)}
+.list.sv-rows .step-more{margin:8px 12px 12px 48px}
+.list.sv-rows .work-steps .step-more{margin:8px 12px 12px}
+.sv-due{flex:none;max-width:40%;font-size:12px;text-align:right}
+.sv-item{display:grid;gap:1px;min-width:0;text-align:left;font-size:13px;overflow-wrap:anywhere}
+.sv-item small{font-size:12px;color:var(--ink3)}
+.sv-none{margin:0;padding:4px 16px 12px;font-size:13px;color:var(--ink3)}
+.btn.sv-add{margin-top:12px}.btn.sv-add:first-child{margin:0 0 12px}
+.sv-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sv-acts .ops-sign{margin:0}
+.sv-why{display:grid;gap:4px;margin:0 0 12px;font-size:13px}
+
+/* Set up: one line adds, and each row changes in place. */
+.su-title{flex:1;min-width:0;margin:0;font-size:18px;font-weight:650}
+.su-add{display:grid;gap:8px;align-items:center}
+.su-four{grid-template-columns:minmax(0,1fr) 210px 210px 150px auto}
+.su-three{grid-template-columns:minmax(0,1fr) 180px 150px auto}
+.su-add.su-five{grid-template-columns:minmax(0,1fr) 150px 170px 140px 130px auto}
+.su-err{grid-column:1/-1;margin:0}
+.item.su-row{display:grid;grid-template-columns:minmax(0,1fr) 224px 216px 40px;gap:8px 12px;align-items:center;padding-block:8px}
+.item.su-row.su-step{grid-template-columns:104px minmax(0,1fr) 224px 72px}
+.su-row .in{width:100%;min-width:0}
+.su-name{display:block;min-width:0;min-height:36px;text-align:left;overflow-wrap:anywhere}
+.su-row .su-name .sub{display:block;font-size:12px;color:var(--ink3)}
+.su-day{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3)}
+.su-row .su-day .in{width:60px;text-align:center}
+.su-more{justify-self:end;white-space:nowrap}
+.su-daytext{flex:none;min-width:56px}
+@media (max-width:1100px){
+  .su-four{grid-template-columns:repeat(3,minmax(0,1fr)) auto}.su-three{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+  .su-add .su-what{grid-column:1/-1}
+  .su-add.su-five{grid-template-columns:repeat(2,minmax(0,1fr))}.su-five .su-go{grid-column:1/-1}
+  .item.su-row{grid-template-columns:minmax(0,1fr) 190px 180px 40px}
+  .item.su-row.su-step{grid-template-columns:104px minmax(0,1fr) 210px 72px}
+}
+@media (max-width:900px){
+  .sv-long{display:none}.sv-short{display:inline}
+  .sv-find .in{flex:1 1 auto;height:44px}.sv-find .btn{width:44px;height:44px;padding:0}.sv-find .btn span{display:none}
+  .sv-filters button{height:44px;padding:0 10px}
+  .sv-cols{display:none}
+  .item.sv-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who health" "on on" "sum sum";row-gap:6px;padding-block:12px}
+  .sv-who{grid-area:who}.sv-who small,.sv-svc,.sv-iss{display:none}
+  .sv-health{grid-area:health;justify-self:end}
+  .sv-on{grid-area:on;justify-items:stretch}
+  .sv-on .tk-line{width:100%;max-width:280px}
+  .sv-sum{display:block;grid-area:sum;font-size:12px;color:var(--ink2)}.sv-sum.bad{color:var(--bad)}
+  .sv-tab{justify-items:center;text-align:center;min-height:52px}
+  .list.sv-rows .step-more{margin-left:12px}
+}
+@media (max-width:640px){
+  .su-title{flex:1 1 100%}
+  .su-four,.su-three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .su-three .su-go{grid-column:1/-1}
+  .su-add .in,.su-add .btn,.su-row .in{height:44px}
+  .item.su-row,.item.su-row.su-step{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name more" "dept dept" "when when"}
+  .item.su-row.su-step{grid-template-areas:"name name more" "day dept dept";grid-template-columns:auto minmax(0,1fr) auto}
+  .su-name{grid-area:name}.su-dept{grid-area:dept}.su-when{grid-area:when}.su-more{grid-area:more}.su-day{grid-area:day}
 }

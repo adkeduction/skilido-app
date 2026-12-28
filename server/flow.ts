@@ -9,7 +9,7 @@ import { addBill, post, saveInvoice } from "./finance.ts";
 import { afterNeed, askLoss, finGate, pendingLoss } from "./logistics2.ts"; export * as lgx from "./logistics2.ts";
 import { addDays, addMonths, bad, days, denied, inr, isDate, isId, missing, nice, today } from "./util.ts";
 import { lostGuard } from "./sales2.ts";
-import { advanceOf, stageGate, wonRules } from "./srm.ts";
+import { advanceOf, missingToWin, stageGate, wonRules, type Missing } from "./srm.ts";
 
 const asHq = <T>(c: Ctx, f: () => Promise<T>) => { const was = c.sys; c.sys = true; return f().finally(() => { c.sys = was; }); };
 /* ───────── a won deal starts the launch */
@@ -26,6 +26,20 @@ guard.deal = async (c, r, was) => { if (was!.stage === "won") throw bad("This de
 const tellLead = async (c: Ctx, d: Row) => { const l = await c.one("select * from lead where deal_id=$1", [d.id]); if (!l) return; if (d.stage === "lost") { await c.q("update lead set stage='lost', reason=$2, closed_at=hq_now(), rev=rev+1 where id=$1", [l.id, d.lost_reason]); await notify(c, l.owner_id, `Sales lost ${l.name}`, { detail: d.lost_reason || "", href: `?r=lead:${l.id}` }); } else if (l.stage === "lost") await c.q("update lead set stage='with_sales', closed_at=null, rev=rev+1 where id=$1", [l.id]); c.touched.add("lead"); };
 /** Signing raises the advance invoice, so Finance can receive the money before the school is won. */
 const advanceBill = async (c: Ctx, d: Row) => { const amount = await advanceOf(c, d); if (amount <= 0 || (await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage<>'void'", [d.id]))) return; await bill(c, d, "advance", amount, addDays(today(), 10)); };
+const NEEDS: Record<Missing, string> = { proposal: "proposal approval", agreement: "signed agreement", advance: "advance payment", spotlight: "Spotlight registration" };
+/** The advance is in: hand the school over, if nothing else is missing. Never moves a deal that isn't signed. */
+export async function startIfPaid(c: Ctx, dealId: string): Promise<boolean> {
+  const d = await c.one("select * from deal where id=$1 for update", [dealId]); if (d?.stage !== "signed" || !(await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage='paid'", [d.id]))) return false;
+  const miss = await missingToWin(c, d);   // HQ moves the deal as itself, which skips the closing rules, so this is where they are applied
+  if (miss.length) { const s = (await c.one("select name from school where id=$1", [d.school_id]))!; for (const p of new Set([d.owner_id, await headOf(c, "OPS")])) await notify(c, p, `Advance received from ${s.name}, onboarding is waiting`, { detail: `Still needed: ${miss.map((x) => NEEDS[x]).join(", ")}.`, href: `?r=deal:${d.id}`, level: "act", key: `hold:${d.id}:${miss}` }); return false; }
+  await asHq(c, () => moveRecord(c, "deal", d.id, "won")); return true;
+}
+/** Signed: raise the advance. If it was paid before signing, onboarding starts now; if not, Operations hears it is waiting. */
+async function signed(c: Ctx, d: Row) {
+  if ((await wonRules(c)).advance) await asHq(c, () => advanceBill(c, d));
+  if (await startIfPaid(c, d.id)) return;
+  if (await c.one("select 1 from invoice where deal_id=$1 and part='advance' and stage not in ('paid','void')", [d.id])) await notify(c, await headOf(c, "OPS"), `${(await c.one("select name from school where id=$1", [d.school_id]))!.name} signed, waiting for payment`, { detail: d.title, href: `?r=school:${d.school_id}`, key: `signed:${d.id}` });
+}
 /** One invoice part, split across the programmes of the accepted proposal. */
 async function bill(c: Ctx, d: Row, part: "advance" | "balance", amount: number, due: string, called: string = part) {
   const lines = await programmes(c, d), all = lines.reduce((s, l) => s + l.value, 0) || 1; let left = amount;
@@ -37,12 +51,12 @@ async function programmes(c: Ctx, d: Row): Promise<Row[]> {
   if (rows.length) return rows.map((r) => ({ ...r, value: Number(r.value) }));
   return (await c.q("select id product_id, name, gst_pct, vertical_id from product where id=$1", [d.product_id])).map((r) => ({ ...r, students: d.students, value: Number(d.value) }));
 }
-onStage.deal = async (c, d) => { if (d.stage === "signed") { const rules = await wonRules(c); if (rules.advance) await asHq(c, () => advanceBill(c, d)); return; } if (d.stage !== "won") return tellLead(c, d); await asHq(c, async () => {
+onStage.deal = async (c, d) => { if (d.stage === "signed") return signed(c, d); if (d.stage !== "won") return tellLead(c, d); await asHq(c, async () => {
   const s = (await c.one("select * from school where id=$1 for update", [d.school_id]))!, sold = await programmes(c, d), p = sold[0], ops = await headOf(c, "OPS"), steps = (await setting<Step[]>(c, "launch_steps")) || LAUNCH_STEPS, on = today(), label = sold.map((x) => x.name).join(" + ");
   if (s.stage === "prospect" || s.stage === "ended") await c.q("update school set stage='onboarding', cs_id=coalesce(cs_id,$2), vertical_id=coalesce(vertical_id,$3), rev=rev+1 where id=$1", [s.id, ops, p.vertical_id]);
   const adv = await advanceOf(c, d), last = Math.max(...steps.map((x) => x.day)), L = await create(c, "launch", { title: `${s.name}: ${label}`.slice(0, 280), school_id: s.id, deal_id: d.id, target_on: addDays(on, last), owner_id: ops });
   const needs: Row[] = []; for (const x of sold) for (const n of await c.q("select pi.*, i.name from product_item pi join item i on i.id=pi.item_id where product_id=$1", [x.product_id])) needs.push({ ...n, students: x.students });
-  for (const [i, x] of steps.entries()) { const who = await headOf(c, x.dept), skip = (x.auto === "material" && !needs.length) || (["invoice", "money"].includes(x.auto || "") && adv <= 0); await c.q("insert into launch_step(launch_id,pos,dept,owner_id,title,due_on,auto,last,priority,after,needs_proof) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [L.id, i, x.dept, who, x.title, addDays(on, x.day), skip ? null : x.auto || null, !!x.last, x.priority || "Normal", x.after || [], !!x.proof]); await notify(c, who, `${s.name}: ${x.title}`, { detail: `Due ${nice(addDays(on, x.day))}. ${d.title} was won${c.me ? ` by ${c.me.name}` : ""}.`, href: `?r=launch:${L.id}`, level: "act" }); }
+  for (const [i, x] of steps.entries()) { const who = await headOf(c, x.dept), skip = (x.auto === "material" && !needs.length) || (["invoice", "money"].includes(x.auto || "") && adv <= 0); await c.q("insert into launch_step(launch_id,pos,dept,owner_id,title,due_on,auto,last,priority,after,needs_proof) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [L.id, i, x.dept, who, x.title, addDays(on, x.day), skip ? null : x.auto || null, !!x.last, x.priority || "Normal", x.after || [], !!x.proof]); await notify(c, who, `${s.name}: ${x.title}`, { detail: `Due ${nice(addDays(on, x.day))}. Onboarding has started.`, href: `?r=launch:${L.id}`, level: "act" }); }
   for (const x of sold) await create(c, "service", { title: x.name, school_id: s.id, product_id: x.product_id, students: x.students, starts_on: on, ends_on: addMonths(on, 12), deal_id: d.id, owner_id: ops });
   await advanceBill(c, d); if (d.value - adv > 0) {
     const parts = instalments(d.value - adv, yearFor(on));   // a sale after an instalment's month has passed keeps one balance, so nothing falls due all at once

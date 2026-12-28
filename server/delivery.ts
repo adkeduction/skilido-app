@@ -12,7 +12,8 @@ export const DEPT_CODES = ["OPS", "LND", "LOGI", "SALES", "TECH", "FIN", "MKT", 
 /** The CEO or the Head of Operations. */
 export const boss = (me: Me) => me.ceo || me.heads.includes("OPS");
 export const fits = (programme: string, product: string) => programme === ANY || product.toLowerCase().startsWith(programme.toLowerCase());
-export const planOn = async (q: Q) => (await setting<boolean>(q, "delivery_on")) === true;
+/** Automatic planning is on unless someone turned it off. */
+export const planOn = async (q: Q) => (await setting<boolean>(q, "delivery_on")) !== false;
 export const keep = (c: Ctx, key: string, value: unknown) => c.q("insert into setting(key,value) values($1,$2) on conflict(key) do update set value=excluded.value", [key, JSON.stringify(value)]);
 
 /** Writes the school's year from the calendar, for every service being set up or running. Running it again adds only what is missing.
@@ -221,5 +222,5 @@ export async function deliveryJobs(c: Ctx, once: (name: string, key: string) => 
     await create("task", { title: `Fix “${x.label.toLowerCase()}” at ${s.name}`.slice(0, 200), owner_id: owner, due_on: addDays(d, 7), priority: "High", school_id: s.id });
   }
 }
-/** A school is won, or goes live: its year is written if management has switched the delivery plan on. */
+/** A school is won, or goes live: its year is written unless management has switched automatic planning off. */
 export const onLive = async (c: Ctx, launch: Row) => { if (await planOn(c)) await makePlan(c, launch.school_id); };

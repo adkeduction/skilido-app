@@ -1,5 +1,5 @@
 // The daily pages of Sales, Marketing and Logistics, and the journey of a school across every department.
-import type { Q, Row } from "./db.ts"; import { audit, headOf, notify, type Ctx, type Me } from "./ctx.ts"; import { COUNTED, FEE_RANGES, KINDS, stageOf } from "./kinds.ts"; import { create, kindOf, move, read, update } from "./records.ts"; import { attach } from "./files.ts"; import { adjust } from "./flow.ts"; import { kpisFor } from "./people.ts"; import { inDept, pickSql, scopeSql, seesMoney } from "./scope.ts"; import { CHANCE } from "./work.ts"; import { BOOKED, onTime, spendTotal } from "./marketing2.ts"; import { weights } from "./sales2.ts";
+import type { Q, Row } from "./db.ts"; import { audit, headOf, notify, type Ctx, type Me } from "./ctx.ts"; import { COUNTED, FEE_RANGES, KINDS, stageOf } from "./kinds.ts"; import { create, kindOf, move, read, update } from "./records.ts"; import { attach } from "./files.ts"; import { adjust, startIfPaid } from "./flow.ts"; import { kpisFor } from "./people.ts"; import { inDept, pickSql, scopeSql, seesMoney } from "./scope.ts"; import { CHANCE } from "./work.ts"; import { BOOKED, onTime, spendTotal } from "./marketing2.ts"; import { weights } from "./sales2.ts";
 import { addDays, addMonths, bad, denied, Fail, fyStart, inr, isDate, isId, missing, monthStart, span, today } from "./util.ts";
 const IST = (c: string) => `(${c} at time zone 'Asia/Kolkata')::date`, sum = (a: Row[], f: string) => a.reduce((s, x) => s + Number(x[f] || 0), 0);
 
@@ -69,6 +69,7 @@ export async function logActivity(c: Ctx, b: Row) {
     if (b.wants) step.requirements = [deal.requirements, b.wants].filter(Boolean).join("\n"); if (b.spotlight) step.spotlight = b.spotlight; if (target === "on_hold" && word(b.hold_reason)) step.hold_reason = word(b.hold_reason, 300);
     if (Object.keys(step).length) await update(c, "deal", deal.id, step);
     if (b.stage && b.stage !== deal.stage) { await c.q("select set_config('hq.note',$1,true)", [out.slice(0, 500)]); await move(c, "deal", deal.id, b.stage, b.lost_reason ? { lost_reason: b.lost_reason } : {}); await c.q("select set_config('hq.note','',true)"); }
+    if (b.spotlight) await startIfPaid(c, deal.id);   // an advance already in may have been waiting for this
     if (waiting) await c.q("update task set stage='done', closed_at=hq_now(), rev=rev+1 where deal_id=$1 and stage<>'done'", [deal.id]);
   }
   const proof = await attach(c, b.files, "visit", v.id);

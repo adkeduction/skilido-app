@@ -93,7 +93,7 @@ test("The overview's figures match the lists, and schools needing something come
   const of = (name: string) => o.schools.find((s: any) => s.name === name);
   assert.equal(of("New School").onboarding.total, 15); assert.equal(of("Tulip").onboarding, null); assert.equal(of("Tulip").planned, true); assert.equal(of("Unplanned").planned, false);
   assert.equal(o.unplanned, 2, "the school with no plan and the one just won"); assert.equal(of("Iris").late, (await list(W.ops, `late=1&school=${iris}`)).length); assert.equal(of("Iris").owner, "Omar Ops");
-  assert.deepEqual(o.schools.map((s: any) => s.late), o.schools.map((s: any) => s.late).sort((a: number, b: number) => b - a)); assert.equal(o.schools[0].name, "Iris");
+  assert.deepEqual(o.schools.map((s: any) => s.problems), o.schools.map((s: any) => s.problems).sort((a: number, b: number) => b - a)); assert.equal(o.schools[0].name, "Iris");
 });
 
 test("Operations opens on the overview, with every tab in order", async () => {
