@@ -28,23 +28,30 @@
 .st-group h3 span{font-weight:400;color:var(--ink3)}
 .st-group h3.bad{color:var(--bad)}
 .st-group ul,.st-proof ul{background:var(--surface);border-radius:16px;box-shadow:var(--card);overflow:hidden}
-.st-item{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:16px;padding:12px 16px}
-.st-item+.st-item,.st-proof li+li{border-top:1px solid var(--line)}
+.st-item{display:grid;grid-template-columns:96px 108px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 16px}
+.st-item+.st-item,.st-proof li+li,.st-recent li+li{border-top:1px solid var(--line)}
 .st-when{display:grid;line-height:1.3}
 .st-when b{font-size:15px;font-weight:650}
 .st-when span{font-size:12px;color:var(--ink3)}
 .st-item.behind .st-when b,.st-item.behind .st-when span{color:var(--bad)}
-.st-who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
+/* the one word that says what to do, the same width on every row so the eye runs down it */
+.st-verb{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border-radius:10px;background:var(--fill);color:var(--ink);font-weight:700;font-size:13.5px}
+.st-verb svg{width:16px;height:16px;flex:none}
+.st-verb.meeting{background:var(--warn-soft);color:var(--warn)}
+.st-verb.visit{background:var(--ok-soft);color:var(--ok)}
+.st-verb.demo{background:var(--accent-soft);color:var(--accent-ink)}
+.st-verb.whatsapp{background:var(--ok-soft);color:var(--ok)}
+.st-verb.call{background:var(--navy);color:#fff}
+.st-who{display:grid;gap:2px;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
 .st-who b{font-weight:600}
-.st-who>span:last-child{grid-column:1/-1;font-size:13px;color:var(--ink3)}
-.st-kind{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;background:var(--fill);color:var(--ink2);font-size:12px;font-weight:600}
-.st-kind svg{width:13px;height:13px}
-.st-kind.visit{background:var(--ok-soft);color:var(--ok)}
-.st-kind.meeting{background:var(--warn-soft);color:var(--warn)}
-.st-kind.demo{background:var(--accent-soft);color:var(--accent-ink)}
+.st-who span{font-size:13px;color:var(--ink3)}
 .st-do{display:flex;align-items:center;gap:8px;justify-content:flex-end}
-.st-phone{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink)}
-.st-phone svg{width:18px;height:18px}
+.st-reach svg{width:15px;height:15px}
+.st-recent{background:var(--surface);border-radius:16px;box-shadow:var(--card);overflow:hidden}
+.st-recent li{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.st-recent button{flex:1;display:grid;min-width:0;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.st-recent b{font-weight:600}.st-recent span{font-size:13px;color:var(--ink3)}
+.st-recent em{flex:none;font-style:normal;font-size:12px;font-weight:600;color:var(--ok)}.st-recent em.no{color:var(--warn)}
 .st-none{margin:0;padding:18px 16px;color:var(--ink3);background:var(--surface);border-radius:16px;box-shadow:var(--card)}
 .st-idle{margin-top:10px;padding:8px 0;border:0;background:none;font:inherit;font-weight:600;color:var(--accent-ink);cursor:pointer;text-align:left}
 .st-proof li{display:flex;align-items:center;gap:12px;padding:10px 16px}
@@ -60,8 +67,11 @@
   .st-nums{grid-template-columns:repeat(2,minmax(0,1fr));border-top:0;gap:8px}
   .st-nums>div,.st-nums>div:first-child{border:0;border-radius:14px;background:rgba(255,255,255,.09);padding:10px 14px}
   .st-nums dd{font-size:28px}
-  .st-item{grid-template-columns:minmax(0,1fr);gap:8px}
+  .st-item{grid-template-columns:auto minmax(0,1fr);gap:8px 10px}
+  .st-verb{grid-column:1;grid-row:1}
+  .st-when{grid-column:2;grid-row:1;justify-content:flex-end}
+  .st-who,.st-do{grid-column:1/-1}
   .st-when{display:flex;align-items:baseline;gap:8px}
   .st-do{justify-content:flex-start}
-  .st-do .btn{min-height:40px}
+  .st-do .btn{min-height:44px;flex:1;justify-content:center}
 }

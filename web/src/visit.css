@@ -11,13 +11,6 @@
 .vs-field{display:grid;gap:6px;min-width:0}.vs-field .vs-label{margin-bottom:0}
 .vs-known{display:grid;gap:2px;margin:0;padding:12px 14px;border-radius:12px;background:var(--accent-soft)}.vs-known span{font-size:13.5px;color:var(--ink2)}
 .vs-chips.bad button{box-shadow:inset 0 0 0 1px var(--bad)}
-.vs-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.vs-track.off{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2)}
-.vs-track button{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border-radius:12px;text-align:left;font-size:13.5px;font-weight:560;line-height:1.25;background:var(--fill);transition:background-color .16s var(--ease)}
-.vs-track i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:999px;background:var(--surface);color:var(--ink2);font-style:normal;font-size:11.5px;font-weight:700}
-.vs-track small{display:block;font-size:11.5px;font-weight:600;color:var(--accent-ink)}
-.vs-track .past i{background:var(--accent-soft);color:var(--accent-ink)}
-.vs-track [aria-checked=true]{background:var(--accent);color:#fff}.vs-track [aria-checked=true] small{color:#fff}.vs-track [aria-checked=true] i{background:#fff;color:var(--accent-ink)}
-.vs-track .on_hold[aria-checked=true]{background:var(--warn-soft);color:var(--warn)}.vs-track .lost[aria-checked=true]{background:var(--bad);color:#fff}
 .vs-due{padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:650}.vs-due.soon{background:var(--warn-soft);color:var(--warn)}.vs-due.late{background:var(--bad);color:#fff}
 .vs-chips{display:flex;flex-wrap:wrap;gap:8px}
 .vs-chips button{display:flex;align-items:baseline;gap:6px;min-height:40px;padding:8px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line2);font-weight:560}
@@ -27,16 +20,33 @@
 .vs-count svg{width:17px;flex:none}
 .vs-count.yes{background:var(--ok-soft);color:var(--ok)}.vs-count.no{background:var(--warn-soft);color:var(--warn)}
 .vs-proof{cursor:pointer;white-space:nowrap}.vs-proof svg{width:15px}.vs-proof:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.vs-days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(62px,1fr);gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px}
-.vs-days button{display:grid;justify-items:center;text-align:center;gap:1px;min-height:64px;padding:8px 4px;border-radius:12px;background:var(--fill);scroll-snap-align:start}
-.vs-days small{font-size:11.5px;color:var(--ink3)}.vs-days b{font-size:19px;font-weight:700;line-height:1.1}
-.vs-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
-.vs-times button{min-height:40px;text-align:center;border-radius:10px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
-.vs-times button:disabled{opacity:.4;cursor:default}
-.vs-days [aria-checked=true],.vs-times [aria-checked=true]{background:var(--accent);color:#fff}.vs-days [aria-checked=true] small{color:#fff}
-.vs-days[aria-invalid=true],.vs-times[aria-invalid=true]{border-radius:12px;box-shadow:0 0 0 1px var(--bad)}
-.vs-other{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink2)}.vs-other .in{width:auto;min-width:160px}
-@media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-track{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vs-modes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.vs-modes button{display:grid;justify-items:center;gap:6px;padding:12px 4px;border-radius:12px;background:var(--fill);font-weight:600;font-size:13px;text-align:center}
+.vs-modes svg{width:20px;height:20px;color:var(--accent-ink)}
+.vs-modes [aria-checked=true]{background:var(--accent);color:#fff}.vs-modes [aria-checked=true] svg{color:#fff}
+.vs-modes[aria-invalid=true]{border-radius:12px;box-shadow:0 0 0 1px var(--bad)}
+.vs-bar{display:flex;gap:4px}.vs-bar i{flex:1;height:8px;border-radius:999px;background:var(--fill2)}
+.vs-bar i.done{background:var(--accent)}.vs-bar.hold i{background:var(--warn-soft)}.vs-bar.lost i{background:var(--bad-soft)}
+.vs-stage{display:flex;gap:8px;flex-wrap:wrap}.vs-stage select{flex:1;min-width:200px}.vs-stage .btn{min-height:44px}.vs-stage svg{width:16px}
+.vs-days{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.vs-days button{display:grid;justify-items:center;align-content:center;gap:1px;width:100%;min-height:66px;padding:8px 2px;border-radius:12px;background:var(--fill);text-align:center}
+.vs-days small{font-size:11.5px;color:var(--ink3)}.vs-days b{font-size:19px;font-weight:700;line-height:1.1}.vs-days svg{width:20px;height:20px;color:var(--accent-ink)}
+.vs-days [aria-checked=true],.vs-days .vs-day.on{background:var(--accent);color:#fff}.vs-days [aria-checked=true] small,.vs-days .on small{color:#fff}
+.vs-days[aria-invalid=true],.vs-slots[aria-invalid=true]{border-radius:12px;box-shadow:0 0 0 1px var(--bad)}
+.vs-slots{display:grid;gap:6px}
+.vs-slot{display:grid;grid-template-columns:82px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+.vs-slot>span:first-child{font-size:12.5px;color:var(--ink3)}
+.vs-slot button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;border-radius:10px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
+.vs-slot button:disabled{opacity:.35;cursor:default}
+.vs-slot button.busy::after{content:"";position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:999px;background:var(--warn-dot)}
+.vs-slot [aria-checked=true],.vs-slot .vs-odd.on{background:var(--accent);color:#fff}
+.vs-slot svg{width:15px}
+.vs-other{position:relative;display:block;min-width:0}.vs-other input{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.vs-taken{padding:10px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:13px}
+.vs-taken ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px;color:var(--ink)}.vs-taken li{display:flex;gap:10px}.vs-taken li span{flex:none;min-width:62px;font-weight:650}
+.vs-sum{display:flex;gap:12px;align-items:center;margin:0;padding:14px 16px;border-radius:14px;background:var(--navy);color:#fff}
+.vs-sum svg{width:22px;height:22px;flex:none;color:var(--sun)}.vs-sum span{display:grid;font-size:13.5px}.vs-sum b{font-size:15.5px}
+@media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-days{grid-template-columns:repeat(4,minmax(0,1fr))}.vs-slot{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-slot>span:first-child{grid-column:1/-1}.vs-stage .btn{width:100%;justify-content:center}}
 /* My day: the one thing to do, then what still needs proof. */
 .sd-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center;margin-bottom:16px;padding:22px 24px;border-radius:20px;color:#fff;background:linear-gradient(120deg,var(--navy),#1f55c4)}
 .sd-hero h2{font-size:24px;letter-spacing:-.025em;color:#fff}
