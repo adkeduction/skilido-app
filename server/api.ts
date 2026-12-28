@@ -1,4 +1,5 @@
 // The HTTP layer. Thin on purpose: every rule lives in the modules it calls.
+import { opsDeskRoutes } from "./opsdesk.ts";
 import * as Dl from "./delivery.ts";
 import { lifecycle } from "./lifecycle.ts";
 import * as Y from "./year.ts";
@@ -31,7 +32,7 @@ type Env = { Variables: { me: Me; real?: Me; portals?: string[]; portal?: string
 const TABS: Record<string, [string, string][]> = {   // what each workspace shows, in order; heads see all, staff see the ones marked with *
   SALES: [["overview", "Overview"], ["lifecycle*", "Lifecycle"], ["desk*", "Today"], ["team", "Teams"], ["deal*", "Pipeline"], ["proposal*", "Proposals"], ["visit*", "Visits"], ["quote*", "Quotations"], ["school*", "Schools"], ["results*", "Results"], ["resource*", "Resources"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   MKT: [["overview", "Overview"], ["campaign*", "Campaigns"], ["post*", "Calendar"], ["creative*", "Requests"], ["lead*", "Leads"], ["adstat*", "Platform figures"], ["results*", "Results"], ["webstat*", "Web"], ["resource*", "Resources"], ["school*", "Schools"], ["delivery*", "School work"], ["plan*", "Work plan"]],
-  OPS: [["overview*", "Overview"], ["launch*", "Schools"], ["need*", "Kits and material"], ["delivery*", "Work"], ["service*", "Programmes"], ["opsvisit*", "School visits"], ["issue*", "Issues"], ["commitment*", "Commitments"], ["reviews*", "Reviews"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["calendar*", "Services for the year"], ["steps*", "Onboarding steps"], ["lifecycle*", "Lifecycle"], ["proposal*", "Approvals"], ["compliance*", "Compliance"], ["school*", "Schools"], ["plan*", "Work plan"]],
+  OPS: [["overview*", "Overview"], ["launch*", "Schools"], ["need*", "Kits and material"], ["delivery*", "Work"], ["service*", "Programmes"], ["opsvisit*", "School visits"], ["issue*", "Issues"], ["commitment*", "Commitments"], ["reviews*", "Reviews"], ["feedback*", "Feedback"], ["risk*", "Risks"], ["calendar*", "Services for the year"], ["steps*", "Onboarding steps"], ["lifecycle*", "Lifecycle"], ["proposal*", "Approvals"], ["compliance*", "Compliance"], ["school*", "Schools"], ["resource*", "Resources"], ["plan*", "Work plan"]],
   LOGI: [["overview", "Overview"], ["item*", "Stock"], ["need*", "Deliveries"], ["moves*", "Stock history"], ["orders*", "Orders"], ["vendor*", "Suppliers"], ["asset*", "Assets"], ["school*", "Schools"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   LND: [["overview*", "Overview"], ["content*", "Content"], ["session*", "Training"], ["feedback*", "Feedback"], ["need*", "Material needs"], ["school*", "Schools"], ["delivery*", "School work"], ["plan*", "Work plan"]],
   TECH: [["overview", "Overview"], ["issue*", "Issues"], ["feature*", "Roadmap"], ["sprint*", "Sprints"], ["release*", "Releases"], ["system*", "Systems"], ["incident*", "Incidents"], ["subscription", "Subscriptions"], ["product*", "Products"], ["school*", "Schools"], ["delivery*", "School work"], ["plan*", "Work plan"]],
@@ -150,6 +151,7 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   for (const r of [lettersRoutes, booksRoutes, hiringRoutes, onboardRoutes, growthRoutes, planRoutes, hrHomeRoutes, reportRoutes]) r(db, get, post, app);   // HR and Finance operations (docs/HR-FINANCE-OPS.md); each module owns its own routes
   personalRoutes(db, get, post, app);   // each person's own settings, routine and reminders
   workspaceRoutes(db, app, { demo: o.demo });   // files shared with the Sales Workspace
+  opsDeskRoutes(db, get, post);   // Operations command centre: overview, department work, verify and reopen
   opsRoutes(db, get, post);   // Operations: issue escalation days, the compliance register, visit follow-ups
   // payroll
   get("/payroll", async (me) => { if (!seesHr(me) && !seesMoney(me)) throw denied(); return { rows: await db.q(`select p.*, (select count(*)::int from payslip s where s.payroll_id=p.id) people, (select coalesce(sum(net),0)::bigint from payslip s where s.payroll_id=p.id) total ${seesHr(me) ? ", (select json_agg(json_build_object('name',x.name,'salary',s.salary,'unpaid_days',s.unpaid_days,'cut',s.cut,'tax',s.tax,'net',s.net) order by x.name) from payslip s join person x on x.id=s.person_id where s.payroll_id=p.id) slips" : ""} from payroll p order by month desc limit 18`), can: { prepare: seesHr(me), approve: me.ceo, pay: seesMoney(me) } }; }); post("/payroll", (x, b) => F.draftPayroll(x, b.month)); post("/payroll/:id/:to", (x, b, c) => F.payrollStep(x, p(c, "id"), p(c, "to"), String(b.why || "")));

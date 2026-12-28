@@ -98,6 +98,6 @@ test("The overview's figures match the lists, and schools needing something come
 
 test("Operations opens on the overview, with every tab in order", async () => {
   const tabs = (await W.opsstaff.get("/boot")).work.find((x: any) => x.code === "OPS").tabs;
-  assert.deepEqual(tabs.map((t: any) => t.id), ["overview", "launch", "need", "delivery", "service", "opsvisit", "issue", "commitment", "reviews", "feedback", "risk", "calendar", "steps", "lifecycle", "proposal", "compliance", "school", "plan"]);
+  assert.deepEqual(tabs.map((t: any) => t.id), ["overview", "launch", "need", "delivery", "service", "opsvisit", "issue", "commitment", "reviews", "feedback", "risk", "calendar", "steps", "lifecycle", "proposal", "compliance", "school", "resource", "plan"]);
   assert.equal(tabs.find((t: any) => t.id === "steps").label, "Onboarding steps");
 });

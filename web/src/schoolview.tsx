@@ -1,4 +1,5 @@
 // One school for Operations: where its 30 days stand, then onboarding, services, issues and reviews, and health.
+import { Assign, WorkRow } from "./opsdesk.tsx";
 import { useEffect, useState, type ReactNode } from "react"; import { Check, ChevronDown, ChevronUp, Phone, Plus, X } from "lucide-react";
 import { api, day, gap, iso, month, refresh, s, toast, useBoot, useDo, useGet, type Any } from "./lib.tsx";
 import { Do, Empty, FormModal, Load, Tick, useGo } from "./ui.tsx"; import { NewRecord } from "./kind.tsx";
@@ -17,7 +18,7 @@ export function SchoolView({ id, details }: { id: string; details: ReactNode }) 
   return <Load q={q} n={8}>{(d) => <Summary key={id} d={d} id={id} details={details} />}</Load>;
 }
 
-type Part = "on" | "services" | "issues" | "health" | "about";
+type Part = "teams" | "on" | "services" | "issues" | "health" | "about";
 const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" as const : "smooth" as const;
 
 /** Everything about one school, top to bottom. The bar under the header says how each part stands and jumps to it. */
@@ -32,7 +33,9 @@ function Summary({ d, id, details }: { d: Any; id: string; details: ReactNode })
   const pick = t && { label: (n: number) => `Day ${n}: ${onDay(n).map((x) => x.title).join(", ")}`, go: (n: number) => { const x = onDay(n).find(lateStep) || onDay(n).find((y) => !y.done_at) || onDay(n)[0]; if (!x) return; setStep(x.id); if (x.done_at) setDone(true); setJump(x.id); } };
 
   const late = steps.filter(lateStep).length, lateServices = d.delivery.filter((x: Any) => x.step !== "reviews" && lateWork(x)).length, issues = d.issue.filter((x: Any) => x.stage !== "resolved"), tone = d.health.tone, running = o.state === "waiting" || o.state === "onboarding";
+  const teams = useGet<Any>("/ops/school/", id).data, owing = teams ? teams.depts.filter((x: Any) => x.late).length : 0;
   const says: Record<Part, [string, boolean?]> = {
+    teams: !teams ? ["…"] : owing ? [`${owing} behind`, true] : [teams.work.some((r: Any) => r.state === "check") ? "To check" : "On time"],
     on: late ? [`${late} late`, true] : [o.state === "onboarding" ? "On time" : o.state === "waiting" ? "Waiting" : steps.length ? "Done" : "Not started"],
     services: lateServices ? [`${lateServices} late`, true] : [!d.delivery.length ? "No plan" : d.delivery.some(open) ? "On time" : "Up to date"],
     issues: issues.length ? [`${issues.length} open`, issues.some((x: Any) => x.severity === "Critical")] : [d.own.includes("issue") ? "None for you" : "None open"],
@@ -41,6 +44,7 @@ function Summary({ d, id, details }: { d: Any; id: string; details: ReactNode })
   };
   const part = (k: Part, title: string, body: ReactNode) => <section id={"sv-" + k} className="sv-part" aria-label={title} key={k}><h2>{title}</h2>{body}</section>;
   const sections: Record<Part, ReactNode> = {
+    teams: part("teams", "Departments", <Departments id={id} d={teams} can={!!b.kinds.issue?.create} />),
     on: part("on", "Onboarding", <Onboarding id={id} state={o.state} can={o.can.steps} launch={launch} steps={steps} shown={step} setShown={setStep} done={done} setDone={setDone} />),
     services: part("services", "Services and visits", <><Services id={id} rows={d.delivery.filter((x: Any) => x.step !== "reviews")} planned={d.delivery.length > 0} can={o.can.services} plan={d.can_plan} /><Related d={d} /></>),
     issues: part("issues", "Issues, promises and reviews", <Issues d={d} issues={issues} can={o.can.services} />),
@@ -48,7 +52,7 @@ function Summary({ d, id, details }: { d: Any; id: string; details: ReactNode })
     about: part("about", "School details", <><Contacts rows={d.contact} />{details}</>),
   };
   // while the 30 days run they come first; after that, the year's services do
-  const order: Part[] = running ? ["on", "services", "issues", "health", "about"] : ["services", "issues", "on", "health", "about"];
+  const order: Part[] = running ? ["on", "teams", "services", "issues", "health", "about"] : ["teams", "services", "issues", "on", "health", "about"];
   const can = (k: string) => b.kinds[k]?.create;
   return <>
     <p className="sv-top soft">{school.city ? `${school.city}, looked` : "Looked"} after by {school.cs || "nobody in Operations yet"}</p>
@@ -58,6 +62,7 @@ function Summary({ d, id, details }: { d: Any; id: string; details: ReactNode })
         : o.state === "sales" ? <><h2 className="sv-day">With Sales</h2><p className="soft">{o.sale || "No deal yet"}</p></>
         : <h2 className="sv-day">{o.state === "ended" ? "No longer active" : o.live_on ? `Live since ${day(o.live_on)}` : o.state === "onboarding" ? "Onboarding" : "Live"}</h2>}
     </div>
+    <Lifecycle d={d} />
     <div className="sv-acts top">
       {can("issue") && <button type="button" className="btn p" onClick={() => setAdd("issue")}><Plus aria-hidden />Issue</button>}
       {can("opsvisit") && <button type="button" className="btn" onClick={() => setAdd("opsvisit")}><Plus aria-hidden />Visit</button>}
@@ -65,9 +70,42 @@ function Summary({ d, id, details }: { d: Any; id: string; details: ReactNode })
       {can("feedback") && <button type="button" className="btn" onClick={() => setAdd("feedback")}><Plus aria-hidden />Feedback</button>}
       <SignoffButton school={d.school} />
     </div>
-    <nav className="sv-jump" aria-label="Parts of this school">{order.map((k) => <button type="button" key={k} onClick={() => to(k)}><b>{{ on: "Onboarding", services: "Services", issues: "Issues", health: "Health", about: "Details" }[k]}</b><span className={says[k][1] ? "bad" : ""}>{says[k][0]}</span></button>)}</nav>
+    <nav className="sv-jump" aria-label="Parts of this school">{order.map((k) => <button type="button" key={k} onClick={() => to(k)}><b>{{ teams: "Teams", on: "Onboarding", services: "Services", issues: "Issues", health: "Health", about: "Details" }[k]}</b><span className={says[k][1] ? "bad" : ""}>{says[k][0]}</span></button>)}</nav>
     {order.map((k) => sections[k])}
     {add && <NewRecord kind={add} init={{ school_id: id }} close={() => setAdd("")} />}
+  </>;
+}
+
+/** The school's whole journey in one line, from the sale to the renewal, each step coloured by how it stands. */
+function Lifecycle({ d }: { d: Any }) {
+  const o = d.ops, won = d.deal.find((x: Any) => x.stage === "won"), today = iso();
+  const lateSvc = d.delivery.filter(lateWork).length, done = d.delivery.filter((x: Any) => x.stage === "done").length, unpaid = (d.invoices || []).filter((i: Any) => i.stage !== "paid" && i.due_on && i.due_on < today).length;
+  const left = d.school.renewal_on ? Math.round((Date.parse(d.school.renewal_on) - Date.parse(today)) / 864e5) : null, lateSteps = d.steps.filter(lateStep).length, running = o.track?.late;
+  const steps: [string, string, string][] = [
+    ["Sales handover", won || o.state !== "sales" ? "green" : "grey", won || o.state !== "sales" ? "Handed over" : o.sale || "With Sales"],
+    ["Onboarding", running || (o.state !== "live" && lateSteps) ? "red" : o.state === "live" ? "green" : o.state === "onboarding" ? "yellow" : "grey", running ? `${running} late` : o.state === "live" ? "Complete" : o.state === "onboarding" ? "In progress" : "Not started"],
+    ["Programmes", d.service.length ? "green" : "grey", d.service.length ? s(d.service.length, "programme") : "None yet"],
+    ...(d.invoices ? [["Payments", unpaid ? "red" : d.invoices.length ? "green" : "grey", unpaid ? `${unpaid} overdue` : d.invoices.length ? "On time" : "No bills"] as [string, string, string]] : []),
+    ["Service delivery", lateSvc ? "red" : d.delivery.length ? "green" : "grey", lateSvc ? `${lateSvc} late` : d.delivery.length ? `${done} of ${d.delivery.length} done` : "No plan"],
+    ["Feedback", d.health.factors.find((x: Any) => x.key === "feedback")?.tone || "grey", d.feedback.length ? `${d.feedback.length} received` : "None yet"],
+    ["Renewal", left == null ? "grey" : left < 0 ? "red" : left <= 90 ? "yellow" : "green", left == null ? "No date" : left < 0 ? "Past due" : `In ${left} days`],
+  ];
+  return <ol className="od-life" aria-label="Where this school stands">{steps.map(([l, t, w]) => <li key={l} data-t={t}><b>{l}</b><span>{w}</span></li>)}</ol>;
+}
+
+/** What each department has finished, still owes and is late on for this school, and the work handed to them. */
+function Departments({ id, d, can }: { id: string; d?: Any; can: boolean }) {
+  const b = useBoot(), [add, setAdd] = useState(false), [all, setAll] = useState(false);
+  if (!d) return <p className="soft small">Loading…</p>;
+  const work = d.work.filter((r: Any) => r.state !== "closed");
+  return <>
+    {d.depts.length ? <div className="od-card od-scroll"><table className="od-table"><thead><tr><th scope="col">Department</th><th scope="col">Done</th><th scope="col">Pending</th><th scope="col">Late</th><th scope="col">Next due</th></tr></thead>
+      <tbody>{d.depts.map((x: Any) => <tr key={x.code}><th scope="row"><b>{x.name}</b><br /><small>{x.head || "No head yet"}</small></th><td className="num">{x.done}</td><td className="num">{x.total - x.done + x.open}</td><td className={"num" + (x.late ? " bad" : "")}>{x.late}</td><td>{x.next ? day(x.next) : x.check ? "To check" : "–"}</td></tr>)}</tbody></table></div>
+      : <p className="soft small">No department has work for this school yet.</p>}
+    {work.length > 0 && <ul className="od-list">{work.slice(0, all ? undefined : 4).map((r: Any) => <WorkRow key={r.id} r={r} depts={b.depts} school={false} />)}</ul>}
+    {work.length > 4 && <button type="button" className="btn q s" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${work.length}`}</button>}
+    {can && <button type="button" className="btn" onClick={() => setAdd(true)}><Plus aria-hidden />Assign work</button>}
+    {add && <Assign school={id} close={() => setAdd(false)} />}
   </>;
 }
 
