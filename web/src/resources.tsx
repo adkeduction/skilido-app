@@ -195,7 +195,7 @@ function Files({ st }: { st: Any }) {
   const tree = useGet<Any>(admin && (atTop || tab === "bin") ? "/ws/admin/tree" : null);
   const nodes: Any[] = tree.data?.nodes || [];
   const deptOf = (it: Any): string => ("dept" in it ? it.dept || "SALES" : it.system === "books" ? "SALES" : nodes.find((n) => n.id === it.id) ? nodes.find((n) => n.id === it.id)!.dept || "SALES" : "");
-  const open = (it: Any) => { if (it.kind === "folder") { setTyped(""); setQ(""); history.pushState(null, "", `/resources?f=${it.id}`); } else setFile(it.id); };
+  const open = (it: Any) => { if (it.kind === "folder") { setTyped(""); setQ(""); history.pushState(null, "", `${location.pathname}?f=${it.id}`); } else setFile(it.id); };
   const access = async (it: Any) => { try { setBox({ t: "perm", it, info: await api(`/ws/admin/perm?id=${it.id}`) }); } catch (e: any) { toast(e.message, true); } };
   const actions = (it: Any) => {
     const replace = { label: "Replace with a new version", go: () => setBox({ t: "replace", it }) };
@@ -239,12 +239,14 @@ function Files({ st }: { st: Any }) {
   </>;
 }
 
-export default function Resources() {
+/** Its own page at /resources, and the Resources tab inside Sales and Marketing (`inside`). */
+export default function Resources({ inside }: { inside?: boolean }) {
   const b = useBoot(), q = useGet<Any>("/ws/state"), [file, setFile] = useParam("file"), links = b.kinds.resource, st = q.data;
   return <div className="ws">
-    <Head title="Resources" />
+    {!inside && <Head title="Resources" />}
+    {!!st?.viewing && st.on && <p className="soft small" role="status">These are the files you can open. {st.viewing}'s own access isn't shown.</p>}
     <Load q={q}>{(s) => s.on ? <Files st={s} /> : <div className="list sect"><Empty>{s.reason}</Empty></div>}</Load>
-    {links && <section className="sect ws-links"><header><h2>Links</h2></header><KindView kind="resource" /></section>}
+    {links && !st?.on && <section className="sect ws-links"><header><h2>Links</h2></header><KindView kind="resource" /></section>}
     {st?.on && file && <Suspense fallback={null}><Viewer key={file} id={file} email={st.email} close={() => { setFile(""); refresh(); }} /></Suspense>}
   </div>;
 }

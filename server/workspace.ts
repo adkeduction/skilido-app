@@ -31,9 +31,8 @@ export function workspaceRoutes(db: Db, app: any, o: WsOpts = {}) {
 
   /** Who is asking, or why this screen may not reach the workspace at all. */
   async function person(c: any): Promise<{ no: string; status: number } | { who: Parameters<typeof signHq>[1] }> {
-    const me = c.get("me") as Me;
+    const me = (c.get("real") || c.get("me")) as Me;
     if (o.demo || (await setting(db, "sample_only")) === true) return { no: "Files aren't connected in the sample workspace.", status: 403 };
-    if (c.get("real")) return { no: "Files aren't shown while viewing as someone.", status: 403 };
     const email = String((await db.one("select email from person where id=$1", [me.id]))?.email || "").trim().toLowerCase();
     if (!email.endsWith("@skilido.com")) return { no: "Ask HR to add your Skilido email to your record.", status: 403 };
     if (!base() || !key()) return { no: SOON, status: 503 };
@@ -47,7 +46,7 @@ export function workspaceRoutes(db: Db, app: any, o: WsOpts = {}) {
   }
 
   app.get("/ws/state", async (c: any) => {
-    const me = c.get("me") as Me, p = await person(c), say = (on: boolean, reason = "", email = "") => c.json({ on, reason, admin: me.admin, depts: me.depts.filter((d) => DEPTS.includes(d)), email });
+    const me = (c.get("real") || c.get("me")) as Me, p = await person(c), say = (on: boolean, reason = "", email = "") => c.json({ on, reason, ...(c.get("real") ? { viewing: (c.get("me") as Me).name } : {}), admin: me.admin, depts: me.depts.filter((d) => DEPTS.includes(d)), email });
     if ("no" in p) return say(false, p.no);
     try {
       const r = await ask(c, p.who, "GET", "/hq/ping");
@@ -60,7 +59,7 @@ export function workspaceRoutes(db: Db, app: any, o: WsOpts = {}) {
   app.all("/ws/*", async (c: any) => {
     const url = new URL(c.req.url), sub = url.pathname.replace(/^.*?\/ws(?=\/)/, ""), method = c.req.method;
     if (!ROUTES.has(`${method} ${sub}`)) return c.json({ error: "Not found." }, 404);
-    if (sub.startsWith("/admin/") && !(c.get("me") as Me).admin) return c.json({ error: "Administrators only." }, 403);
+    if (sub.startsWith("/admin/") && !((c.get("real") || c.get("me")) as Me).admin) return c.json({ error: "Administrators only." }, 403);
     const p = await person(c); if ("no" in p) return c.json({ error: p.no }, p.status);
     let r: Response;
     try { r = await ask(c, p.who, method, sub + url.search, method === "POST" ? await c.req.text() : undefined); }

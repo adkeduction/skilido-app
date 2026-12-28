@@ -10,6 +10,8 @@ const has = (a: string[] | undefined, b: string[]) => !!a?.some((x) => b.include
 export const headsArea = (me: Me) => Object.entries(AREA).filter(([, d]) => me.heads.includes(d)).map(([a]) => a);
 
 /** What anyone in Operations may also read, to follow a school from sale to renewal. Reading only. */
+/** Records about a school that its Sales owner reads in full, to follow it from the sale onwards. Reading only. */
+const OWNER_READS = ["deal", "visit", "quote", "launch", "service", "issue", "opsvisit", "commitment", "need", "session", "feedback", "risk"];
 const OPS_READS = ["school", "deal", "visit", "quote", "contact"];
 /** SQL condition for the rows of a kind this person may read. Ids come from the database; only constants are inlined.
  *  `follow` false leaves out Operations' read-only view, for deciding who may write. */
@@ -21,6 +23,7 @@ export function scopeSql(me: Me, k: Kind, a = "r", follow = true): string {
   if (team && !hr) or.push(`${a}.owner_id in ${team}`);
   if (k.routed && headsArea(me).length) or.push(`${a}.area in (${headsArea(me).map((x) => `'${x}'`).join(",")})`);
   if (k.id === "school") or.push(`${a}.cs_id=${id}`, ...["deal", "visit", "issue", "session", "task", "need", "opsvisit", "service"].map((t) => `exists(select 1 from ${t} x where x.school_id=${a}.id and x.owner_id=${id} and x.created_by is distinct from ${id})`), `exists(select 1 from launch x join launch_step s on s.launch_id=x.id where x.school_id=${a}.id and s.owner_id=${id})`);
+  if (follow && OWNER_READS.includes(k.id) && me.depts.includes("SALES")) or.push(`exists(select 1 from school so where so.id=${a}.school_id and so.owner_id=${id})`);
   // a school opens its people only to the departments that deal with them, and to the school's own people
   if (k.id === "contact") or.push(`exists(select 1 from school sx where sx.id=${a}.school_id and ${has(FIELDS.contact_name, [...me.depts, ...me.heads]) ? scopeSql(me, KINDS.school, "sx", follow) : `(sx.owner_id=${id} or sx.cs_id=${id} or (sx.created_by=${id} and sx.stage='prospect'))`})`);
   if (k.id === "lead") or.push(`exists(select 1 from deal dx where dx.id=${a}.deal_id and dx.owner_id=${id})`);

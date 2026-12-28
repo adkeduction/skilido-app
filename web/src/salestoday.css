@@ -1,0 +1,50 @@
+/* A salesperson's first screen. One bold band for the day; everything under it stays quiet. */
+.st{display:flex;flex-direction:column;gap:22px;margin-bottom:26px}
+.st-board{background:var(--navy);color:#fff;border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:20px}
+.st-lead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.st-lead h2{font-size:24px;line-height:1.2;letter-spacing:-.02em;color:#fff}
+.st-go{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--sun);color:#16235a;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.st-go svg{width:18px;height:18px}
+.st-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.18)}
+.st-nums button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:16px 16px 0;background:none;border:0;border-left:1px solid rgba(255,255,255,.18);color:inherit;font-family:inherit;text-align:left;cursor:pointer;min-width:0}
+.st-nums button:first-child{border-left:0;padding-left:0}
+.st-nums b{font-size:36px;font-weight:700;line-height:1.1;letter-spacing:-.03em}
+.st-nums .hot b{color:var(--sun)}
+.st-nums span{font-weight:600}
+.st-nums em{font-style:normal;font-size:12.5px;color:rgba(255,255,255,.72)}
+.st-go:focus-visible,.st-nums button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.st-cols{display:flex;flex-direction:column;gap:22px}
+.st-cols .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-w)),1fr));gap:12px;background:none;box-shadow:none;border:0;border-radius:0;overflow:visible}
+.st-calls{--card-w:250px}.st-schools{--card-w:370px}
+.st-cols header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.st-cols header h2{font-size:17px;letter-spacing:-.015em}
+.st-call,.st-school{background:var(--surface);border:0;border-radius:16px;box-shadow:var(--card);min-width:0}
+.st-call{display:flex;align-items:center;gap:8px;padding:0 12px 0 0}
+.st-call>button{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:13px 0 13px 16px;background:none;border:0;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.st-call b{font-weight:600}
+.st-call span{grid-column:1;color:var(--ink3);font-size:13px}
+.st-call em{grid-column:2;grid-row:1;font-style:normal;font-size:12.5px;color:var(--ink3)}
+.st-call em.bad{color:var(--bad);font-weight:600}
+.st-phone{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink)}
+.st-phone svg{width:18px;height:18px}
+.st-school{display:flex;flex-direction:column;gap:10px;width:100%;padding:14px 16px;font:inherit;text-align:left;cursor:pointer}
+.st-school:hover,.st-call:hover{background:var(--fill)}
+.st-name{display:flex;justify-content:space-between;gap:10px;min-width:0}
+.st-name b{font-weight:600}
+.st-name span{color:var(--ink3);font-size:13px;flex:none}
+.st-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.st-checks>span{display:flex;flex-direction:column;padding:6px 10px;border-radius:10px;background:var(--fill);color:var(--ink2);font-size:12.5px;font-weight:600;min-width:0}
+.st-checks i{font-style:normal;font-weight:400;font-size:11.5px;color:var(--ink3)}
+.st-checks .ok{background:var(--ok-soft);color:var(--ok)}
+.st-checks .warn{background:var(--warn-soft);color:var(--warn)}
+.st-checks .bad{background:var(--bad-soft);color:var(--bad)}
+.st-checks .ok i,.st-checks .warn i,.st-checks .bad i{color:inherit}
+.st-none{grid-column:1/-1;padding:18px 16px;color:var(--ink3);background:var(--surface);border-radius:16px;box-shadow:var(--card)}
+@media (max-width:640px){
+  .st-board{padding:18px;border-radius:18px}
+  .st-go{width:100%;justify-content:center}
+  .st-nums{grid-template-columns:repeat(2,minmax(0,1fr));border-top:0;gap:10px}
+  .st-nums button,.st-nums button:first-child{border:0;border-radius:14px;background:rgba(255,255,255,.09);padding:12px 14px}
+  .st-nums b{font-size:28px}
+  .st-checks{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

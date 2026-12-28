@@ -45,14 +45,15 @@ test("only the listed paths pass, and admin paths only for HQ administrators", a
   assert.equal((await call(app, "GET", "/ws/folder")).status, 401);
 });
 
-test("the sample workspace, viewing as someone and a missing Skilido email never reach the workspace", async () => {
+test("the sample workspace and a missing Skilido email never reach the workspace", async () => {
   assert.equal((await as("fellow1", "GET", "/ws/folder", undefined, demo)).status, 403); assert.equal((await as("fellow1", "GET", "/ws/state", undefined, demo)).body.on, false);
   await w.db.q("insert into setting(key,value) values('sample_only','true')");
   assert.equal((await as("fellow1", "GET", "/ws/pdf?id=x&part=0")).status, 403);
   await w.db.q("delete from setting where key='sample_only'");
   const v = await call(app, "POST", "/view", { id: W.fellow1.id }, { cookie: W.dileep.cookie }), cookie = `${W.dileep.cookie}; ${(v.res.headers.get("set-cookie") || "").split(";")[0]}`;
-  for (const p of ["/ws/folder", "/ws/admin/tree"]) assert.equal((await call(app, "GET", p, undefined, { cookie })).status, 403, p);
-  assert.match((await call(app, "GET", "/ws/state", undefined, { cookie })).body.reason, /viewing as someone/);
+  // an admin viewing as someone reaches the files as themself, never with the other person's name or access
+  const st = (await call(app, "GET", "/ws/state", undefined, { cookie })).body;
+  assert.ok(st.email !== `${"fellow1"}@skilido.com`); assert.equal(st.viewing, (await w.db.one("select name from person where id=$1", [W.fellow1.id]))!.name); seen.length = 0;
   assert.equal((await call(app, "POST", "/ws/download", { id: "x" }, { cookie })).status, 403);
   for (const who of ["loader", "hrstaff"]) { assert.match((await as(who, "GET", "/ws/folder")).body.error, /Skilido email/); assert.match((await as(who, "GET", "/ws/state")).body.reason, /Skilido email/); }
   assert.equal(seen.length, 0);
