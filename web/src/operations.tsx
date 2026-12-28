@@ -51,13 +51,13 @@ function NeedsYou({ d, ask }: { d: Any; ask: (step: Any) => void }) {
   for (const x of comp?.rows || []) if (x.stage === "overdue") rows.push({ key: "c" + x.id, tone: "bad", school: x.school || "", what: x.item, who: x.owner || "Nobody", when: `Compliance due ${day(x.due_on)}`, open: `compliance:${x.id}` });
   for (const s0 of d.schools) if (s0.late) rows.push({ key: "w" + s0.id, tone: "warn", school: s0.name, what: `${s(s0.late, "service")} past the date`, who: s0.owner || "Nobody", when: "Services late", open: `school:${s0.id}` });
   rows.sort((a, z) => (a.tone === z.tone ? 0 : a.tone === "bad" ? -1 : 1));
-  if (!rows.length) return <p className="need-none"><Check aria-hidden />Nothing is waiting on you today.</p>;
-  return <section className="need" aria-label="Needs you today"><header><h2>Needs you today</h2><span className="num">{rows.length}</span></header>
+  if (!rows.length) return <p className="nq-none"><Check aria-hidden />Nothing is waiting on you today.</p>;
+  return <section className="nq" aria-label="Needs you today"><header><h2>Needs you today</h2><span className="num">{rows.length}</span></header>
     <ul>{rows.slice(0, all ? 60 : 5).map((r) => <li key={r.key} data-tone={r.tone}>
-      <button type="button" className="need-open" onClick={() => go("?r=" + r.open)}><b>{r.what}</b><small>{[r.school, r.who].filter(Boolean).join(", ")}</small></button>
-      <span className="need-when">{r.when}</span>
+      <button type="button" className="nq-open" onClick={() => go("?r=" + r.open)}><b>{r.what}</b><small>{[r.school, r.who].filter(Boolean).join(", ")}</small></button>
+      <span className="nq-when">{r.when}</span>
       {r.act ? <button type="button" className="btn s" onClick={r.act.run}>{r.act.label}</button> : <button type="button" className="btn q s" onClick={() => go("?r=" + r.open)}>Open</button>}</li>)}</ul>
-    {rows.length > 5 && <button type="button" className="need-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${Math.min(rows.length, 60) - 5} more`}</button>}
+    {rows.length > 5 && <button type="button" className="nq-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${Math.min(rows.length, 60) - 5} more`}</button>}
     {form}</section>;
 }
 

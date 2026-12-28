@@ -1,15 +1,28 @@
 # How HQ looks, and why
 
-The app is called **Skilido HQ** and carries the Skilido logo: the wordmark (`skilido.webp`) in the side menu and phone bar, the icon on devices and printed papers (`mark.png`, `server/logo.ts`). Blue on a pale grey page, white rounded cards, one strong button.
+The app is called **Skilido HQ** and carries the Skilido logo: the wordmark (`skilido.webp`) in the side menu and phone bar, the icon on devices and printed papers (`mark.png`, `server/logo.ts`). A navy frame around a light sheet, white cards without outlines, one strong button.
 
-`web/src/look.css` loads after `style.css` and holds the look from December 2026. Change the look there.
+`web/src/hq.css` loads last and holds the look from the end of December 2026. Change the look there. `style.css` and `look.css` underneath hold the parts' structure. Rules in `hq.css` start with `.app` so a page's own file can't undo them.
+
+## The idea
+- **Frame**: Skilido navy, with a white pill for where you are. The same frame on a laptop (side menu), on a phone (header and floating bar) and in the learner app.
+- **The staircase**: the logo's colours from blue up to yellow (`--climb`). They mean one thing, how far along something is: progress bars, the pipeline funnel, and the drawing on the one leading card. Never a background, never a ranking.
+- **Figures lead**: big and light, with how they moved under a hairline.
 
 ## Colour
-- **Ink** `#0d1330`: headings and the open department tab. **Blue** `#1b36d8`: what you press, and where you are. **Pale blue** `#e6ebff`: chosen rows. **Page** `#f1f2f7`. **Yellow** `#ffc12c`: unread counts.
-- **Green** is good: money in, work finished, on track, Approve. **Yellow** is watch: due today, running fast, waiting. **Red** is late, lost, over budget, Decline. Never use these three for decoration.
-- Colour never speaks alone: a word, an arrow or a legend goes with it.
-- Charts: `#2340e0`, `#e39a00`, `#7fb4f5` in that order, always with a legend or label. The month that isn't finished is striped. Run a colour-blind check before changing one.
-- Each department icon has its own blue (`.d-SALES` and so on).
+- **Navy** `#0f1762`: the frame, chosen tabs, the leading card. **Ink** `#10153f`. **Blue** `#2446e0`: what you press. **Pale blue** `#e8edff`: chosen rows. **Page** `#f2f4fa`. **Yellow** `#f9c74f`: unread counts, and the main button when it sits on navy.
+- **Green** is good, **yellow** is watch, **red** is late, lost or over budget. Never use these three for decoration.
+- Colour never speaks alone: a word, an arrow or a legend goes with it. Text keeps at least 4.5 to 1 against what is behind it.
+- Charts: `--c1` blue, `--c2` amber, `--c3` teal, in that order, always with a legend or label. The month that isn't finished is striped.
+
+## Type
+Figtree (`web/src/fonts`, open licence), one family for everything. Inter stands behind it. Figures in tables line up; big figures don't need to.
+
+## Phone
+- Under 900 px the page's name and tabs sit in the navy header, and the bar along the bottom floats.
+- Filters are one line that slides. The button that adds something floats under the thumb.
+- Under 700 px a table row becomes a card. `Table` and `KindView` do this by themselves through `data-h` on each cell; the headings stay as a line of sorting choices. A table written by hand gets it by adding `data-h` to its cells.
+- Pop-ups and side panels rise from the bottom.
 
 ## Overview cards (`cards.tsx`)
 - `Slides`: one card, several views, a switch that slides between them. `Gauge`: up to three parts of a whole. `Blocks`: two or three figures side by side with the change on top. `Goal`: a target and how far along it is. The line chart carries its newest figure in a bubble.

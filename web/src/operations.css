@@ -158,15 +158,15 @@
 }
 
 /* Operations, December 2026: what needs you first, the schools under it, and one page for each school. */
-.need{background:var(--surface);border-radius:20px;box-shadow:var(--card);margin-bottom:14px;overflow:hidden}
-.need>header{display:flex;align-items:baseline;gap:8px;padding:14px 18px 6px}.need h2{margin:0;font-size:17px;letter-spacing:-.02em}.need>header .num{font-size:13px;color:var(--ink3)}
-.need ul{list-style:none;margin:0;padding:0}
-.need li{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:12px;align-items:center;padding:9px 14px 9px 18px;border-top:1px solid var(--line);box-shadow:inset 3px 0 0 var(--warn-dot)}
-.need li[data-tone=bad]{box-shadow:inset 3px 0 0 var(--bad-dot)}.need li>.btn{justify-self:end}
-.need-open{display:grid;gap:1px;min-width:0;text-align:left;overflow-wrap:anywhere}.need-open b{font-size:14px;font-weight:600}.need-open small,.need-when{font-size:12px;color:var(--ink3)}
-.need li[data-tone=bad] .need-when{color:var(--bad)}
-.need-more{width:100%;min-height:40px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--accent)}
-.need-none{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:14px 18px;border-radius:20px;background:var(--ok-soft);color:var(--ok);font-weight:560;font-size:14px}.need-none svg{width:18px;height:18px}
+.nq{background:var(--surface);border-radius:20px;box-shadow:var(--card);margin-bottom:14px;overflow:hidden}
+.nq>header{display:flex;align-items:baseline;gap:8px;padding:14px 18px 6px}.nq h2{margin:0;font-size:17px;letter-spacing:-.02em}.nq>header .num{font-size:13px;color:var(--ink3)}
+.nq ul{list-style:none;margin:0;padding:0}
+.nq li{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:12px;align-items:center;padding:9px 14px 9px 18px;border-top:1px solid var(--line);box-shadow:inset 3px 0 0 var(--warn-dot)}
+.nq li[data-tone=bad]{box-shadow:inset 3px 0 0 var(--bad-dot)}.nq li>.btn{justify-self:end}
+.nq-open{display:grid;gap:1px;min-width:0;text-align:left;overflow-wrap:anywhere}.nq-open b{font-size:14px;font-weight:600}.nq-open small,.nq-when{font-size:12px;color:var(--ink3)}
+.nq li[data-tone=bad] .nq-when{color:var(--bad)}
+.nq-more{width:100%;min-height:40px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--accent)}
+.nq-none{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:14px 18px;border-radius:20px;background:var(--ok-soft);color:var(--ok);font-weight:560;font-size:14px}.nq-none svg{width:18px;height:18px}
 .why{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.why b{flex:1 0 100%}
 .sv-filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;overflow:visible;padding:0}
 .sv-filters button{display:grid;justify-items:start;align-content:start;gap:2px;height:auto;padding:10px 14px;border-radius:16px;background:var(--surface);box-shadow:var(--card);text-align:left;white-space:normal}
@@ -191,7 +191,7 @@
 .sv-people li{display:grid;gap:8px;justify-items:start;padding:12px 14px;background:var(--surface);border-radius:16px;box-shadow:var(--card)}.sv-people li>button{display:grid;text-align:left}.sv-people small{font-size:12px;color:var(--ink3)}
 .sv-foldx{background:var(--surface);border-radius:16px;box-shadow:var(--card);margin-bottom:8px}.sv-foldx>button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:46px;padding:0 16px;font-size:14px;font-weight:600}.sv-foldx>button svg{width:16px;height:16px}.sv-foldx>div{padding:0 14px 14px}
 @media (max-width:900px){.sv-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.panel.wide.opsp{width:auto}}
-@media (max-width:640px){.need li{grid-template-columns:minmax(0,1fr) auto}.need-when{grid-row:2;grid-column:1}.need li>.btn{grid-row:1/span 2;grid-column:2;min-height:40px}.sv-filters button{padding:8px 10px;height:auto}}
+@media (max-width:640px){.nq li{grid-template-columns:minmax(0,1fr) auto}.nq-when{grid-row:2;grid-column:1}.nq li>.btn{grid-row:1/span 2;grid-column:2;min-height:40px}.sv-filters button{padding:8px 10px;height:auto}}
 
 .ol-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.ol-bar .in{flex:1 1 200px;max-width:300px}.ol-bar .btn svg{width:15px;height:15px}
 .ol{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}

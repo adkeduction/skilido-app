@@ -35,7 +35,7 @@ export function Blocks({ title, note, big, parts, unit = "money" }: { title: str
 
 /** How far towards one goal, with one plain line under it. */
 export function Goal({ title, v, of, at, foot, tone = "", href }: { title: string; v: ReactNode; of: ReactNode; /** 0 to 1, or nothing when it can't be worked out */ at: number | null; foot?: ReactNode; tone?: string; href?: string }) {
-  const go = useGo(), body = <><header><h2>{title}</h2></header><b className="num bigfig">{v}</b><span className="soft">{of}</span>{at != null && <><span className="goalbar" aria-hidden><i style={{ transform: `translateX(${Math.min(1, Math.max(0, at)) * 100 - 100}%)` }} /></span>{v !== `${Math.round(at * 100)}%` && <span className="row goalrow"><span className="soft grow">Progress</span><b className="num">{Math.round(at * 100)}%</b></span>}</>}{foot && <span className={"goalfoot " + tone}>{foot}</span>}</>;
+  const go = useGo(), body = <><header><h2>{title}</h2></header><b className="num bigfig">{v}</b><span className="soft">{of}</span>{at != null && <><span className="goalbar" aria-hidden><i style={{ clipPath: `inset(0 ${(1 - Math.min(1, Math.max(0, at))) * 100}% 0 0 round 99px)` }} /></span>{v !== `${Math.round(at * 100)}%` && <span className="row goalrow"><span className="soft grow">Progress</span><b className="num">{Math.round(at * 100)}%</b></span>}</>}{foot && <span className={"goalfoot " + tone}>{foot}</span>}</>;
   return href ? <button type="button" className="cardx goalbox" onClick={() => go(href)}>{body}</button> : <section className="cardx goalbox">{body}</section>;
 }
 

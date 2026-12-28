@@ -19,7 +19,7 @@ button.rtn-row:hover{background:var(--fill)}
 .tmeter small{font-size:12px;color:var(--ink3)}
 /* Results by department: the count first, colour says what is wrong. */
 .res2{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
-.res2-row{display:grid;gap:10px;align-content:start;padding:14px 16px;border-radius:14px;background:#f7f9fd;text-align:left;min-width:0;transition:background-color .16s var(--ease)}
+.res2-row{display:grid;gap:10px;align-content:start;padding:14px 16px;border-radius:14px;background:var(--tint);text-align:left;min-width:0;transition:background-color .16s var(--ease)}
 .res2-row:hover{background:var(--accent-soft)}
 .res2-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
 .res2-head>span{font-size:13px;color:var(--ink2);white-space:nowrap}.res2-head strong{font-size:22px;letter-spacing:-.02em;color:var(--ink)}

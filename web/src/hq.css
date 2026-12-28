@@ -1,0 +1,177 @@
+/* Skilido HQ, the 2027 look. Loads last and leads: a navy frame around a light sheet, white cards without outlines, and the
+   Skilido staircase (blue up to yellow) kept for one meaning only: how far along something is.
+   Laptop rules first, then the phone, which has its own layout. Rules start with .app so a page's own file can't undo them. */
+@font-face{font-family:"Figtree Variable";font-style:normal;font-display:swap;font-weight:300 900;src:url(./fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113}
+@font-face{font-family:"Figtree Variable";font-style:normal;font-display:swap;font-weight:300 900;src:url(./fonts/figtree-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#f2f4fa;--navy:#0f1762;--navy2:#1b2580;--ink:#10153f;--ink2:#48506f;--ink3:#626b8c;--line:#e9ecf5;--line2:#d0d6e8;--fill:#eef1f9;--fill2:#e2e7f3;--tint:#f6f8fd;--tint2:#f0f4ff;
+  --accent:#2446e0;--accent-ink:#1a34b0;--accent-soft:#e8edff;--s1:#3f62ef;--s2:#f2b84b;--c1:#3f62ef;--c2:#f2b84b;--c3:#54b3b0;--sun:#f9c74f;
+  --climb:linear-gradient(90deg,#4f83cf,#549dc4 14%,#54adba 28%,#66bb9e 42%,#7dc67b 56%,#9dce67 70%,#d3d160 85%,#f4b657);
+  --card:0 1px 2px rgba(15,23,98,.05),0 14px 30px -26px rgba(15,23,98,.3);--float:0 2px 4px rgba(15,23,98,.05),0 20px 40px -22px rgba(15,23,98,.34);--shadow:0 0 0 1px rgba(15,23,98,.05),0 30px 70px -18px rgba(15,23,98,.38);
+  --r:22px;--side:248px;--glass:rgba(242,244,250,.92)}
+body{font-family:"Figtree Variable","Inter Variable",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:14.5px;letter-spacing:0}
+h1{font-size:30px;font-weight:650;letter-spacing:-.025em;line-height:1.15}h2{font-size:17px;font-weight:620;letter-spacing:-.012em}h3{letter-spacing:0}
+table,.num,.due,.count{font-variant-numeric:tabular-nums}
+:focus-visible{outline-color:var(--accent);border-radius:10px}
+
+/* ── frame ── */
+.app{background:var(--navy)}
+.app>.side{width:var(--side);padding:22px 14px 14px;background:var(--navy);box-shadow:none;color:#fff;gap:2px}
+.app>.side:before,.app>.side:after{content:"";position:fixed;left:var(--side);width:28px;height:28px;z-index:13;pointer-events:none;background:radial-gradient(circle at 100% 100%,transparent 27.5px,var(--navy) 28px)}
+.app>.side:before{top:0}.app>.side:after{bottom:0;transform:scaleY(-1)}
+.app>.main{background:var(--bg);min-height:100dvh;padding:20px clamp(20px,2.6vw,40px) 80px}
+.app .side .brand{padding:0 10px 22px;color:#fff}.app .side .brand b,.app .topbar .brand b{color:#fff;font-weight:600}
+.app .side .nav{height:min(40px,4.1vh);min-height:31px;padding:0 14px;gap:12px;border-radius:99px;color:#c9d0f2;font-weight:520;font-size:14.5px;transition:background-color .16s,color .16s}
+.app .side .nav svg{width:18px;height:18px;color:#97a2dc}.app .side .nav:hover{background:rgba(255,255,255,.08);color:#fff}.app .side .nav:hover svg{color:#fff}
+.app .side .nav[aria-current],.app .side .nav[aria-current]:hover{background:#fff;color:var(--navy);font-weight:620}.app .side .nav[aria-current] svg{color:var(--accent)}
+.app .side h3{padding:16px 14px 6px;color:#97a2dc;font-weight:520}.app .side .sample{color:#97a2dc;padding:8px 14px}
+.app .side .count{background:var(--sun);color:#2b2000}.app .side .nav.me{height:58px;padding:0 12px 0 9px;color:#fff;background:rgba(255,255,255,.07);border-radius:20px}.app .side .nav.me small{color:#b4bde9}.app .side .nav.me .ava{width:38px;height:38px;background:var(--sun);color:#2b2000}
+.app .side .nav.me[aria-current]{background:#fff;color:var(--navy)}.app .side .nav.me[aria-current] small{color:var(--ink2)}.app .side :focus-visible{outline-color:var(--sun)}
+.app .deskbar{margin-bottom:26px;gap:10px;max-width:1280px}.app .page{max-width:1280px}.app .deskbar .find{height:44px;border-radius:99px;padding-inline:18px;background:#fff;color:var(--ink3);box-shadow:var(--card)}.app .deskbar .btn{height:44px;padding-inline:20px}
+.app .deskbar .bell{width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:var(--card)}.app .deskbar .bell .count{left:25px;top:-1px;background:#cf3526}.app .deskbar .ava{width:44px;height:44px;background:var(--navy);color:#fff;font-size:14px}
+.app .head{margin-bottom:22px}.app .head.dept{margin-bottom:10px}.app .banner{border-radius:16px;max-width:1280px;padding:12px 18px}
+
+/* ── controls: one round shape ── */
+.app .btn,.gate .btn{border-radius:99px;height:40px;padding:0 18px;font-weight:580;box-shadow:inset 0 0 0 1px var(--line2)}.app .btn:hover{background:var(--tint2);box-shadow:inset 0 0 0 1px #b9c4ea}
+.app .btn.s{height:34px;padding:0 14px;font-size:13.5px}.app .btn.i{width:40px;padding:0}.app .btn.i.s{width:34px}
+.app .btn.p,.gate .btn.p{background:var(--accent);color:#fff;box-shadow:none}.app .btn.p:hover{background:var(--accent-ink)}
+.app .btn.q,.app .btn.q:hover{box-shadow:none}.app .btn.yes{background:var(--ok-soft);color:var(--ok);box-shadow:none}.app .btn.yes:hover{background:#cdeed9}.app .btn.no{box-shadow:none}
+.app .in,.gate .in{height:42px;border-radius:14px;border-color:var(--line2);padding-inline:14px}.app textarea.in{height:auto;padding-block:11px}.app :is(.tools,.bar2,.ol-bar,.sv-find) .in{border-radius:99px;border-color:transparent;box-shadow:var(--card);height:40px}.app select.in{padding-right:32px;background-position:right 14px center}
+.app :is(.tools,.bar2,.ol-bar,.sv-find) .in:hover{border-color:var(--line2)}
+.app .seg{padding:4px;border-radius:99px;background:var(--fill2)}.app .cardx .seg,.app .dlg .seg,.app .panel .seg{background:var(--fill)}.app .seg .glide,.app .seg button{border-radius:99px}.app .seg button{height:32px;padding:0 15px;font-weight:560}.app .seg .glide{background:var(--navy);box-shadow:none}.app .seg button[aria-pressed=true]{color:#fff;font-weight:600}.app .seg button[aria-pressed=true] *{color:inherit}
+.app .tabwrap{padding:8px 0;margin-bottom:16px;background:var(--bg)}.app .tabwrap:before{background:linear-gradient(var(--bg) 82%,transparent)}.app .tabs{gap:4px}.app .tabs a{height:42px;padding:0 20px;border-radius:99px;font-weight:570;font-size:15px;background:#fff;box-shadow:var(--card)}.app .tabs a:hover{background:#fff;color:var(--accent)}.app .tabs a[aria-current]{background:none;box-shadow:none;color:#fff}.app .tabs a[aria-current]:hover{color:#fff}.app .tabs .glide{background:var(--navy);border-radius:99px;box-shadow:none}
+.app .parts{gap:4px;border:0;margin-bottom:18px}.app .parts a{height:36px;padding:0 14px;border-radius:99px;font-size:14px;color:var(--ink2)}.app .parts a[aria-current]{color:var(--accent-ink)}.app .parts .glide{border:0;border-radius:99px;background:var(--accent-soft)}
+.app .chip,.app .mo-chips button{border-radius:99px}.app .mo-chips .glide,.app .chips .glide{background:var(--navy);border-radius:99px}
+.app .menu{border-radius:20px;padding:8px}.app .menu button{border-radius:12px;min-height:38px}
+
+/* ── cards ── */
+.app :is(.list,.cal,.chart,.strip,.checks,.figs,.kpi,.cardx,.plan,.top1,.tile-x,.fig,.say,.rtn-box,.od-card,.od-stat,.need-col,.nq,.flow button,.team,.sections a,.sections button){border-radius:var(--r);box-shadow:var(--card)}
+.app .gr-row .cardx,.app .cardx{border-radius:var(--r);padding:22px 24px 24px}.app .cardx h2,.app .cardx>header h2,.app .colbox>header h2{font-size:17px;font-weight:620;color:var(--ink)}.app .gr-row,.app .tops{gap:18px;margin-bottom:18px}
+.app .sect>header{margin-bottom:12px}.app .item{border-color:var(--line);padding-inline:20px}.app .item.go:hover,.app .item.more:hover{background:var(--tint2)}
+/* a figure: what it is, how much, and under a hairline how it moved */
+.app .kpis{gap:16px}.app .kpi{padding:20px 0 0;gap:6px}.app .kpi>*{padding-inline:22px}.app .kl{font-size:14.5px;color:var(--ink2)}.app .kv{font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.1}.app .kr{min-height:42px}
+.app .kf{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;min-height:48px;margin-top:auto;padding-block:10px;border-top:1px solid var(--line)}.app .kpi .ks{white-space:normal;line-height:1.35}.app .kpi>.meter{margin:0 22px 18px;padding:0;width:auto;height:8px}.app .kpi:not(:has(.kf,.meter)){padding-bottom:20px}.app .kpi .kf+.meter{margin-top:2px}
+.app .delta b{height:24px;padding:0 10px 0 3px;border-radius:99px;gap:6px;font-size:13px;font-weight:600}.app .delta b svg{width:18px;height:18px;padding:3px;border-radius:50%;background:rgba(255,255,255,.75)}
+.app .kpi.is-bad,.app .kpi.is-warn{background:#fff}.app .kpi.is-bad .kv{color:var(--bad)}.app .kpi.lead{background:var(--navy);color:#fff;box-shadow:none}.app .kpi.lead .kf{border-color:rgba(255,255,255,.14)}.app .kpi.lead :is(.kl,.soft,.delta){color:#c9d0f2}
+.app .kpis.tight .kpi,.app .panel .kpi{background:var(--tint);box-shadow:none;border-radius:18px;padding-top:14px}.app .kpis.tight .kpi>*{padding-inline:16px}.app .kpis.tight .kv{font-size:24px}.app .kpis.tight .kr{min-height:30px}.app .kpis.tight .kf{min-height:38px;padding-block:7px}
+.app .figs{gap:0;background:#fff}.app .fig{border-radius:0;box-shadow:none;border-left:1px solid var(--line);padding:18px 22px;gap:4px}.app .fig:first-child{border-left:0}.app .fig b{font-size:27px;font-weight:600;letter-spacing:-.035em}.app .fig>b span{letter-spacing:inherit}
+/* the leading three */
+.app .top1{border-radius:var(--r)}.app .tb{padding:22px 24px;gap:26px}.app .ti{width:44px;height:44px;border-radius:50%;box-shadow:none}.app .th b{font-weight:600;font-size:16.5px}.app .tv strong{font-size:38px;font-weight:600;letter-spacing:-.045em}.app .tf{background:none;margin:0 24px;padding:13px 0;width:auto;align-self:stretch;font-size:14px}
+.app .top1.lead{background:var(--navy);box-shadow:none;position:relative}.app .top1.lead .tb{background:none;isolation:auto}.app .top1.lead .tb:before{display:none}.app .top1.lead .tb>:not(.climb){position:relative;z-index:1}.app .top1.lead .ti{background:rgba(255,255,255,.12);color:#fff}.app .top1.lead :is(.th span span,.tn,.delta .soft){color:#c9d0f2}.app .top1.lead .tf{position:relative;z-index:1;color:#fff;border-color:rgba(255,255,255,.16)}
+.climb{position:absolute;right:24px;top:22px;bottom:0;width:27%;max-width:130px;display:flex;align-items:flex-end;gap:3px}.app .top1.lead .tb>:not(.climb){padding-right:min(34%,150px)}.app .top1.lead .tv strong{min-width:min-content}
+.climb i{flex:1;border-radius:5px 5px 0 0;opacity:.95}.climb i:nth-child(1){height:22%;background:#4f83cf}.climb i:nth-child(2){height:30%;background:#549dc4}.climb i:nth-child(3){height:38%;background:#54adba}.climb i:nth-child(4){height:47%;background:#66bb9e}.climb i:nth-child(5){height:56%;background:#7dc67b}.climb i:nth-child(6){height:66%;background:#9dce67}.climb i:nth-child(7){height:76%;background:#d3d160}.climb i:nth-child(8){height:87%;background:#f4b657}
+
+/* ── how far along: the staircase colours, uncovered as the work gets done. Red, yellow and green still judge ── */
+.app :is(.meter,.bar,.tmeter>span,.goalbar,.od-bar,.rtn-bar,.sl-meter .meter){height:8px;border-radius:99px;background:var(--fill2);overflow:visible}.app .goalbar{height:16px}
+.app :is(.meter,.bar) i,.app .tmeter i,.app .goalbar i{height:100%;width:100%;border-radius:99px;transition:clip-path .5s var(--glide)}
+.app :is(.meter,.bar,.tmeter) i:not(.ok,.warn,.bad),.app .goalbar i{background:var(--climb)}.app .rank .meter i:not(.ok,.warn,.bad){background:var(--c1)}
+.app .meter:has(i.warn),.app .meter:has(i.bad),.app .meter:has(i.ok){background:var(--fill2)}.app .od-bar,.app .rtn-bar{overflow:hidden}.app .od-bar i{background:var(--climb);background-size:100% 100%}
+/* one card for work in hand: pale tiles inside a white card */
+.app .tile1{background:var(--tint);border-radius:18px;padding:16px 18px}.app .tile1 strong{font-size:25px;font-weight:600}.app button.tile1:hover{background:var(--tint2)}.app .tt i{background:var(--accent-soft)}.app .res2-row{background:var(--tint);border-radius:18px}
+
+/* ── charts ── */
+.app .chead strong{font-size:38px;font-weight:600}.app .cplot{padding-top:48px}.app .cy{top:48px}.app .cs>i{max-width:96px;border-radius:0}
+.app .cs>i.bar:not(.many){border-radius:4px 0 0;clip-path:polygon(0 0,56% 0,100% min(22px,45%),100% 100%,0 100%);background:linear-gradient(#cfd6ea,#eef1f9 92%)}.app .on .cs>i.bar:not(.many){background:linear-gradient(#4a6cf0,#8ea5f7 60%,#dfe6ff)}
+.app .part .cs>i.bar:not(.many){background:repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px),linear-gradient(#cfd6ea,#eef1f9)}.app .part.on .cs>i.bar:not(.many){background:repeating-linear-gradient(90deg,rgba(255,255,255,.34) 0 3px,transparent 3px 7px),linear-gradient(#4a6cf0,#8ea5f7 60%,#cfdaff)}
+.app .cs>i.bar.many{border-radius:10px 10px 4px 4px}.app .cs>i.whole{border-radius:10px 10px 4px 4px}
+.app .cv{left:max(0px,calc(50% - 48px));margin:0;padding:0 0 12px 9px;border-left:1.5px dotted var(--ink3);line-height:1;font-size:15px;font-weight:620}.app .cv:before{content:"";position:absolute;left:-4px;top:-4px;width:6px;height:6px;border-radius:50%;background:#b4bdd8}.app .on .cv:before{background:var(--c1)}.app .c1:not(.on) .cv{color:var(--ink2);font-weight:560}
+.app .dtip,.app .vbub{background:var(--navy);border-radius:16px}.app .dtip :is(b,i){color:#c9d0f2}
+.app .cols span{border-radius:7px 7px 2px 2px}.app .tip{border-radius:14px}.app .chart{padding:22px 24px 16px}
+.app .fun>svg{opacity:.92}.app .f1>b{font-size:27px;font-weight:600}.app .fb i{background:#4a6cf0}.app .f1:nth-child(3) .fb i{background:#549dc4}.app .f1:nth-child(4) .fb i{background:#54adba}.app .f1:nth-child(5) .fb i{background:#66bb9e}.app .f1:nth-child(6) .fb i{background:#8bca70}.app .f1:nth-child(n+7) .fb i{background:#d3c65f}
+.app .gauge .arc{stroke-width:15}.app .gauge .dim{stroke-width:11}.app .gauge>div b{font-size:38px;font-weight:600}
+.app .d1{border-radius:12px;background:var(--fill)}.app .d1.s1{background:#dfe6ff}.app .d1.s2{background:#b3c3fc}.app .d1.s3{background:#4c68ec;color:#fff}.app .d1.s4{background:#1f38b8}.app .d1.now{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--sun)}
+.app .m1{border-radius:14px}.app .bt b{font-size:22px;font-weight:600}.app .bb i{border-radius:14px 14px 4px 4px}.app .tk i{background:var(--navy)}.app .pips .now{background:var(--navy)}.app .pips .gone{background:#b3c3fc}
+.app .lb i:not(.warn,.bad){background:var(--c1)}.app .split .sb,.app .res2-bar,.app .od-rag{height:18px;gap:4px;border-radius:0;overflow:visible}.app :is(.split .sb,.res2-bar,.od-rag) i{border-radius:7px}
+
+/* ── tables: a heading on its own pale strip, open rows, words in outlined tags ── */
+.app .list.tbl{padding:8px;overflow:clip}.app .list.tbl.scroll:not(:has(thead)){padding:0}
+.app .main .list.scroll:not(.side2) thead th,.app .list.tbl thead th,.app .panel th,.app .od-table thead th{background:var(--fill);border:0;box-shadow:none;height:42px;color:var(--ink2);font-size:13px;font-weight:560}
+.app .list.tbl thead tr th:first-child{border-radius:16px 0 0 16px!important}.app .list.tbl thead tr th:last-child{border-radius:0 16px 16px 0!important}.app .list.tbl thead tr th:only-child{border-radius:16px!important}
+.app td{border-color:var(--line)}.app .tbl tbody tr:last-child td{border-bottom:0}.app .tbl td{height:58px}.app .tbl tbody tr.go:hover{background:var(--tint2)}.app .tbl tbody tr.go:hover td:first-child{border-radius:14px 0 0 14px}.app .tbl tbody tr.go:hover td:last-child{border-radius:0 14px 14px 0}
+.app .od-table thead th:first-child{border-radius:14px 0 0 14px;padding-left:14px}.app .od-table thead th:last-child{border-radius:0 14px 14px 0}.app .od-table tbody th{padding-left:14px}
+.app .pill{height:28px;padding:0 12px;border-radius:99px;font-size:13px;font-weight:570;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line2)}.app .pill.t-ok{background:#effaf3;box-shadow:inset 0 0 0 1px #bfe3cc}.app .pill.t-warn{background:#fff8ea;box-shadow:inset 0 0 0 1px #f3d9a4}.app .pill.t-bad{background:#fff2f0;box-shadow:inset 0 0 0 1px #f3c6c0}.app .pill.t-accent{background:var(--tint2);box-shadow:inset 0 0 0 1px #c5d1fb}
+.app .due.bad,.app .due.warn{border-radius:99px;padding:3px 11px}.app .tag{border-radius:99px;padding:2px 9px}.app .pickbox{border-radius:7px}.app .pickbar{border-radius:99px;background:var(--navy)}
+.app .ava{font-weight:620}.app .app-i{border-radius:50%}.app .d-SALES{background:#e3eaff;color:#2446c8}.app .d-MKT{background:#fdeecb;color:#7d5200}.app .d-OPS{background:#dcf1f0;color:#17635f}.app .d-LND{background:#e4f5dc;color:#33691a}.app .d-TECH{background:#e6e8f6;color:#2a3282}.app .d-LOGI{background:#ddeffa;color:#175f8a}.app .d-FIN{background:#d9f1e4;color:#17623a}.app .d-HR{background:#fde5dc;color:#8f3f1c}
+
+.app .nq-more{padding:12px 20px}.app .nq>header{padding:18px 20px 10px}.app .od-table th b{color:var(--ink);font-size:14.5px}.app .od-table td{color:var(--ink)}
+
+/* ── pipelines and calendars ── */
+.app .board{gap:14px;grid-auto-columns:minmax(236px,1fr)}.app .col{background:var(--fill);border-radius:20px;padding:10px}.app .col header{background:var(--fill);margin-inline:-10px;padding:6px 16px 10px;font-size:14px;font-weight:600}.app .tile{border-radius:16px;padding:14px 15px;gap:7px;margin-bottom:9px;font-size:13.5px}
+.app .cal{border-radius:var(--r)}.app .cal .ev,.app .pl-line{border-radius:8px}.app .cal>.dow,.app .cal.time>.dow{background:var(--fill);color:var(--ink2);font-weight:560}.app .cal .now>span:first-child,.app .pl-grid .now .pl-day{background:var(--navy);color:#fff;border-radius:99px}.app .cal .now>span:first-child{padding:2px 7px}
+
+/* ── panels, pop-ups, chat ── */
+.app .panel{border-radius:28px;background:#fff}.app .panel.wide.opsp,.app .panel.opsp{background:var(--bg)}.app .dlg{border-radius:28px}.app .dlg.cmd{border-radius:28px}.scrim{background:rgba(15,23,98,.36)}dialog::backdrop{background:rgba(15,23,98,.36)}.app .dh h2{font-size:20px}.app .df{padding:14px 20px}
+.app .toast,.toast{border-radius:99px;background:var(--navy)}.toast.bad{background:#a32819}
+.app .chat .bub .t{border-radius:20px;box-shadow:none}.app .bub.mine .t{background:var(--accent)}.app .room{background:var(--bg)}.app .chatrow{border-radius:16px}.app .chatrow[aria-current]{background:var(--accent-soft)}.app .compose{border-radius:24px}
+.app.chatting>.main{padding:0}.app .full{overflow:hidden}
+.app .st-board{background:var(--navy);border-radius:var(--r)}.app .viewing{background:var(--navy);border-radius:99px}
+.app .ol li,.app .od-list li{border-radius:18px;padding:15px 18px 15px 22px}.app .sv-filters button{border-radius:18px;box-shadow:var(--card)}.app .sv-filters button[aria-pressed=true]{background:var(--navy)}
+.gate{background:var(--navy)}.gate>div{background:#fff;border-radius:28px;padding:32px}.gate .list{box-shadow:none;max-height:56dvh;overflow:auto;margin-inline:-12px}
+
+@media (min-width:901px) and (max-width:1320px){.climb{display:none}.app .top1.lead .tb>:not(.climb){padding-right:0}}
+@media (max-width:1180px){:root{--side:214px}.app .tv strong{font-size:31px}.app .tb{padding:18px 18px 16px}.app .tf{margin-inline:18px}.app .kv{font-size:28px}.app .tabs a{padding-inline:16px}}
+
+/* ── phone: its own layout ── */
+@media (max-width:900px){
+  .app{background:var(--bg)}.app>.side:before,.app>.side:after{display:none}
+  .app>.main{padding:0 16px calc(118px + env(safe-area-inset-bottom));background:none}
+  .app>.topbar{background:var(--navy);backdrop-filter:none;color:#fff;height:58px;padding:0 8px 0 18px}.app .topbar :is(.btn.q,.bell),.app .topbar :is(.btn.q,.bell):hover{color:#fff;background:none}.app .topbar .btn.q:active{background:rgba(255,255,255,.12)}.app .topbar .bell .count{background:var(--sun);color:#2b2000;box-shadow:0 0 0 2px var(--navy)}
+  .app .foldup{margin:0 -16px;padding:0 16px;background:var(--navy)}.app .foldup .banner{margin:4px 0 10px}
+  /* the page's name sits in the navy, and the first card starts under its curve */
+  .app .page{padding-top:16px}.app .page :is(.head.dept,.head:first-child:not(.stage *)){background:var(--navy);color:#fff;margin:-16px -16px 18px;padding:8px 18px 22px;border-radius:0 0 28px 28px;gap:12px}.app .page :is(.head.dept,.head:first-child:not(.stage *)) h1{color:#fff;font-size:27px}.app .page :is(.head.dept,.head:first-child:not(.stage *)) :is(.soft,p){color:#c9d0f2}.app .page :is(.head.dept,.head:first-child:not(.stage *)) .btn:not(.p){background:rgba(255,255,255,.13);color:#fff;box-shadow:none}.app .page :is(.head.dept,.head:first-child:not(.stage *)) .btn.p{background:var(--sun);color:#2b2000}
+  .app .page .head.dept.dept{margin-bottom:0;padding-bottom:4px;border-radius:0}
+  .app .tabwrap{top:58px;margin:0 -16px 16px;padding:8px 0 16px;background:var(--navy);border-radius:0 0 28px 28px}.app .tabwrap:before{display:none}.app .tabwrap:has(+.parts){margin-bottom:12px}
+  .app .tabglass{width:100%;border-radius:0}.app .tabs{padding:0 16px;gap:6px}.app .tabs a{height:44px;background:rgba(255,255,255,.1);color:#dfe4fb;box-shadow:none;padding:0 18px}.app .tabs a:hover{background:rgba(255,255,255,.1);color:#fff}.app .tabs a[aria-current],.app .tabs a[aria-current]:hover{color:var(--navy);background:none}.app .tabs .glide{background:#fff}
+  .app .parts{margin:0 -16px 14px;padding:0 16px;gap:2px}.app .parts a{height:44px;padding:0 16px;font-size:14.5px}
+  /* the bar along the bottom floats, and where you are is the white pill */
+  .app .tabbar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:28px;background:var(--navy);box-shadow:0 16px 34px -12px rgba(15,23,98,.6)}
+  .app .tabbar>:not(.glide){min-height:54px;font-size:12px;color:#c9d0f2;border-radius:22px;gap:3px}.app .tabbar [aria-current]{color:var(--navy);font-weight:620}.app .tabbar .glide{background:#fff;border-radius:22px}.app .tabbar .count{background:var(--sun);color:#2b2000;box-shadow:0 0 0 2px var(--navy)}
+  .app .tabbar .cap{color:#c9d0f2}.app .tabbar .cap span{background:var(--sun);color:#2b2000;box-shadow:0 0 0 5px var(--bg)}
+  .app .btn{height:44px}.app .btn.s{height:40px;padding:0 15px}.app .btn.i{width:44px}.app .btn.i.s{width:40px}.app .in{height:46px;font-size:16px}.app :is(.tools,.bar2,.ol-bar,.sv-find) .in{height:44px}.app .seg button{height:38px}
+  .app .kpis{gap:12px}.app .kpi{padding-top:15px}.app .kpi>*{padding-inline:15px}.app .kv{font-size:26px}.app .kr{min-height:32px}.app .kf{min-height:44px;padding-block:8px}.app .kpi>.meter{margin:0 15px 14px}.app .kl{font-size:14px}
+  .app .figs{grid-template-columns:1fr 1fr}.app .fig{border-left:0;border-top:1px solid var(--line);padding:14px 16px}.app .fig:nth-child(-n+2){border-top:0}.app .fig:nth-child(even){border-left:1px solid var(--line)}.app .fig:last-child:nth-child(odd){grid-column:1/-1}.app .fig b{font-size:23px}
+  .app .cardx,.app .gr-row .cardx{padding:18px;border-radius:22px}.app .tops,.app .gr-row{gap:12px;margin-bottom:12px}.app .tb{padding:16px}.app .tf{margin-inline:16px}.app .tops>.lead .tv strong{font-size:38px}.app .tops>:not(.lead) .tv strong{font-size:26px}
+  .app .cplot{padding-top:42px}.app .cy{top:42px}.app .c1:not(.on) .cv{display:none}.app .cv{left:0}.app .chead strong{font-size:32px}
+  /* filters are one line that slides; adding something is under the thumb */
+  .app .tools:has(>.find2),.app .ol-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:2px 16px 4px}.app .tools:has(>.find2)::-webkit-scrollbar,.app .ol-bar::-webkit-scrollbar{display:none}
+  .app .tools:has(>.find2)>*,.app .ol-bar>*{flex:0 0 auto!important}.app .tools:has(>.find2)>.in,.app .ol-bar>.in{width:auto;max-width:190px}.app .tools:has(>.find2)>input[type=search],.app .ol-bar>input[type=search]{order:-1;width:46vw}.app .tools:has(>.find2)>.grow,.app .ol-bar>.grow{display:none}.app .tools:has(>.find2)>.seg,.app .ol-bar>.seg{max-width:none}
+  .app .tools:has(>.find2)>.btn.p:last-child,.app .ol-bar>.btn.p:last-child{position:fixed;z-index:12;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));height:52px;padding:0 22px;font-size:15.5px;box-shadow:0 14px 28px -10px rgba(36,70,224,.75)}
+  .app .stage:has(.tools>.find2,.ol-bar){padding-bottom:64px}
+  .app .sect>header{flex-wrap:wrap}.app .sect>header .acts,.app .sect>header>.row{flex-wrap:wrap}
+  .app .od-list li{grid-template-columns:minmax(0,1fr) auto;padding:14px 14px 14px 20px;gap:10px}.app .od-what{grid-column:1/-1}
+  .app .item:has(>.pill):has(>:is(.btn,.do)){flex-wrap:wrap}.app .item:has(>.pill):has(>:is(.btn,.do))>.grow{flex:1 1 60%}
+  .app .item:has(>.pr-money){flex-wrap:wrap;gap:8px 12px}.app .item:has(>.pr-money)>.grow{flex:1 1 100%}.app .item>.pr-money{margin-right:auto;text-align:left}
+  .app .board{grid-auto-columns:84%;scroll-snap-type:x mandatory;margin-inline:-16px;padding-inline:16px;scroll-padding:16px}.app .col{scroll-snap-align:start;max-height:none}
+  .app .panel,.app .panel.wide{border-radius:28px 28px 0 0}.app .toasts{bottom:calc(98px + env(safe-area-inset-bottom))}.app .viewing{bottom:calc(92px + env(safe-area-inset-bottom))}
+  .app.chatting>.main{padding:0}.app .full{height:calc(100dvh - 58px)}.app.talking .full{height:100dvh}
+  .gate{padding:16px}.gate>div{padding:26px 22px}
+}
+/* rows become cards: name and state on top, the rest under it with its heading. Sorting stays, as a line of choices */
+@media (max-width:700px){
+  .app .list.tbl:has(td[data-h]){background:none;box-shadow:none;padding:0;border-radius:0;overflow:visible}
+  .app .tbl:has(td[data-h]) :is(table,tbody,thead,tfoot){display:block}
+  .app .tbl:has(td[data-h]) thead tr{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:1px 16px}.app .tbl:has(td[data-h]) thead tr::-webkit-scrollbar{display:none}
+  .app .main .tbl:has(td[data-h]) thead th{display:none;position:static;height:auto;padding:0;background:none}.app .tbl:has(td[data-h]) thead th:has(.sort),.app .tbl:has(td[data-h]) thead th.pk{display:block;width:auto}
+  .app .tbl:has(td[data-h]) .sort{min-height:38px;padding:0 13px;border-radius:99px;background:#fff;box-shadow:var(--card);flex-direction:row;font-size:13.5px}.app .tbl:has(td[data-h]) .sort.on{background:var(--accent-soft);color:var(--accent-ink)}.app .tbl:has(td[data-h]) .sort:not(.on) svg{display:none}
+  .app .tbl:has(td[data-h]) thead .pickbox{width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:var(--card);color:var(--ink3)}
+  .app .tbl:has(td[data-h]) tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:15px 16px;margin-bottom:10px;border-radius:20px;background:#fff;box-shadow:var(--card)}.app .tbl:has(td[data-h]) tbody tr.picked{background:var(--accent-soft)}.app .tbl:has(td[data-h]) tbody tr.go:active{transform:scale(.99)}
+  .app .tbl:has(td[data-h]) tbody tr:after{content:"";order:2;flex:1 0 100%;height:0;margin-top:-8px}
+  .app .tbl:has(td[data-h]) tbody td{display:block;order:3;width:auto;height:auto;padding:0;border:0;max-width:100%;min-width:0;text-align:left;font-size:14px}.app .tbl:has(td[data-h]) tbody td.hide:not(.oncard){display:none}
+  .app .tbl:has(td[data-h]) tbody td.pk{order:0;width:22px;flex:none}.app .tbl:has(td[data-h]) tbody :is(td.pk+td,td:first-child:not(.pk)){order:1;flex:1 1 0;min-width:52%;font-size:15.5px;font-weight:600}.app .tbl:has(td[data-h]) tbody td:last-child:not(:nth-child(-n+2),.r){order:1;flex:none;max-width:46%}
+  .app .tbl:has(td[data-h]) tbody td .trunc{max-width:none!important;white-space:normal}.app .tbl:has(td[data-h]) tbody td:is(:not(:last-child),.r):not(.pk,.pk+td:not(.hide),:first-child)[data-h]:before{content:attr(data-h);display:block;font-size:12px;color:var(--ink3);font-weight:450;margin-bottom:1px}
+   /* a table with its own tick column: one tick is enough on a card */
+  .app .hi-table .tbl td.pk{display:none!important}.app .tbl:has(td[data-h]) tbody td.pk+td:not([data-h]){order:0;flex:none;min-width:0;width:auto}.app .tbl:has(td[data-h]) tbody td.pk+td:not([data-h])+td{order:1;flex:1 1 0;min-width:52%}.app .tbl:has(td[data-h]) tbody td.pk+td:not([data-h])+td:before{display:none!important}
+ /* when the first column is hidden on a phone, the next one names the card */
+  .app .tbl:has(td[data-h]) tbody td.pk+td.hide:not(.oncard)+td{order:1;flex:1 1 0;min-width:52%;font-size:15.5px;font-weight:600}.app .tbl:has(td[data-h]) tbody td.pk+td.hide:not(.oncard)+td:before{display:none!important}
+  .app .tbl:has(td[data-h]) tfoot tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:14px 16px;border-radius:20px;background:var(--accent-soft)}.app .tbl:has(td[data-h]) tfoot td{display:block;height:auto;padding:0;background:none}.app .tbl:has(td[data-h]) tfoot td:empty{display:none}
+}
+@media (prefers-reduced-motion:reduce){.app :is(.meter,.bar) i{transition:none}}
+@media print{.app,.app>.main{background:#fff}.climb{display:none}}
+/* wide tables stay inside their card: a long name gives way before a state does */
+@media (min-width:701px){.app .main .list td{padding-inline:10px;font-size:14px}.app .main .list th{padding-inline:10px}.app .main .list :is(td,th):first-child{padding-left:14px}.app .main .list :is(td,th):last-child{padding-right:14px}.app .main .list td .trunc{max-width:clamp(120px,17vw,280px)}.app .tbl .pk+td{min-width:150px}}
+.app .bar2>.btn.p,.app .tools>.btn.p{margin-left:auto}
+@media (min-width:701px) and (max-width:900px){.app .main .list td .trunc{max-width:42vw}}
+/* a small laptop: the menu keeps its words, wide tables slide inside their card */
+@media (min-width:901px) and (max-width:1360px){.app .main .list.tbl.scroll:not(.side2){overflow:auto hidden}.app .main .list.tbl.scroll:not(.side2) thead th{position:static}.app .main .tbl td:has(.trunc){overflow:hidden}.app .main .list :is(td,th){padding-inline:8px}.app .main .tbl .pill{padding-inline:9px}.app .main .tbl td{white-space:nowrap}.app .main .tbl td .trunc{max-width:clamp(96px,13vw,190px)}}
+@media (max-width:700px){.app .stage .row:has(>h2,>b+.grow):has(>.btn.i){flex-wrap:wrap}.app .stage .row:has(>.btn.i)>:is(h2,b){white-space:nowrap}}
+@media (max-width:700px){.app .stage .row:has(>.btn.i)>h2.grow{flex:1 1 100%}}
+@media (min-width:901px) and (max-width:1240px){.app .main .tbl tbody td:last-child,.app .main .tbl thead th:last-child{position:sticky!important;right:-8px;z-index:1}.app .main .tbl tbody td:last-child{background:inherit}.app .main .tbl thead th:last-child{z-index:4}}
