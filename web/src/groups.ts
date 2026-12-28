@@ -3,16 +3,16 @@ import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
   SALES: [["Overview", ["overview", "team", "results", "lifecycle"]], ["Today", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["School work", ["delivery"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["School work", ["delivery"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
-  OPS: [["Schools", ["overview", "launch", "lifecycle"]], ["School year", ["delivery", "opsvisit", "reviews", "need", "service"]], ["Issues", ["issue", "commitment", "risk", "feedback"]], ["Playbook", ["calendar", "steps", "compliance", "proposal", "plan"]]],
+  OPS: [["Overview", ["overview"]], ["Schools", ["launch", "lifecycle"]], ["Tasks", ["issue", "delivery", "commitment", "opsvisit", "reviews", "need", "compliance", "service", "risk", "feedback"]], ["Resources", ["resource"]], ["Settings", ["calendar", "steps", "proposal", "plan"]]],
   LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]], ["School work", ["delivery"]], ["Work plan", ["plan"]]],
   LND: [["Overview", ["overview"]], ["Content", ["content", "need"]], ["Training", ["session", "feedback"]], ["School work", ["delivery"]], ["Work plan", ["plan"]]],
   TECH: [["Overview", ["overview"]], ["Issues", ["issue", "incident", "system"]], ["Roadmap", ["feature", "sprint", "release"]], ["Products", ["product", "subscription"]], ["School work", ["delivery"]], ["Work plan", ["plan"]]],
   FIN: [["Overview", ["overview"]], ["Books", ["entries", "ledger", "sheet"]], ["Invoices", ["invoices"]], ["Money out", ["bills", "claims", "payroll", "subscription"]], ["GST and tax", ["filing"]], ["Reports", ["profit", "cash", "budget", "spend", "profitability"]], ["Work plan", ["plan"]]],
   HR: [["Overview", ["overview"]], ["Hiring", ["opening", "candidate", "interview"]], ["People", ["people", "onboarding", "paper", "letters"]], ["Concerns", ["concern"]], ["Time", ["attendance", "holiday"]], ["Payroll", ["payroll"]], ["Work plan", ["plan"]]],
 };
-const CALL: Any = { "OPS/delivery": "Services", "OPS/opsvisit": "Visits", "OPS/reviews": "Reviews", "OPS/need": "Kits", "OPS/issue": "Issues", "OPS/commitment": "Promises", "OPS/calendar": "Year plan", "OPS/steps": "30-day steps", "OPS/proposal": "Approvals", "OPS/plan": "Work plan", "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "OPS/overview": "Schools", "OPS/launch": "Onboarding records" };
+const CALL: Any = { "OPS/delivery": "Services", "OPS/opsvisit": "Visits", "OPS/reviews": "Reviews", "OPS/need": "Kits", "OPS/issue": "Department work", "OPS/launch": "All schools", "OPS/compliance": "Compliance", "OPS/commitment": "Promises", "OPS/calendar": "Year plan", "OPS/steps": "30-day steps", "OPS/proposal": "Approvals", "OPS/plan": "Work plan", "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website",  };
 /** Still open from a link or from inside a school, but not offered as a chip: the school's own view covers them. */
-const QUIET = ["OPS/launch", "OPS/lifecycle", "OPS/service"];
+const QUIET = ["OPS/lifecycle", "OPS/service", "OPS/risk", "OPS/feedback"];
 /** Someone whose schools are the Operations tab has no second Schools list in the menu. */
 export const opsHome = (b: Any): boolean => b.portal === "OPS" || (!b.me.ceo && b.me.depts.includes("OPS") && !b.me.depts.includes("SALES"));
 /** The same list can belong to two departments. Someone who sees both finds it once, here. */
@@ -21,7 +21,7 @@ const HOME: Record<string, string> = { resource: "MKT", need: "LOGI", feedback: 
 export const salesHome = (b: Any): string => !b.me.ceo && b.me.depts.includes("SALES") && b.work.some((d: Any) => d.code === "SALES" && d.tabs.some((t: Any) => t.id === "desk")) ? "/w/SALES/desk" : "";
 /** Where a list has moved to for this person, or nothing when it is at home. */
 export function movedTo(b: Any, dept: string, tab: string) {
-  if (tab === "school" && b.kinds.school && b.schools) return dept === "OPS" ? "/w/OPS/overview" : "/schools";
+  if (tab === "school" && b.kinds.school && b.schools) return dept === "OPS" ? "/w/OPS/launch" : "/schools";
   const h = HOME[tab]; return h && h !== dept && b.work.some((d: Any) => d.code === h && d.tabs.some((t: Any) => t.id === tab)) ? `/w/${h}/${tab}` : "";
 }
 export type Group = { label: string; parts: { id: string; label: string; quiet?: boolean }[] };

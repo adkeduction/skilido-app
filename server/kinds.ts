@@ -15,7 +15,7 @@ const ACTIVE = () => st("active ended:done");
 export const FEE_RANGES = ["Not yet known", "Below ₹40,000", "₹40,000–₹60,000", "₹60,000–₹80,000", "₹80,000 and above"];
 export const PLATFORMS = ["Instagram", "Facebook", "Google", "LinkedIn", "YouTube", "WhatsApp", "Website", "Event", "Email", "Referral", "Other"];
 export const DEPTS = ["LEAD", "SALES", "MKT", "OPS", "LOGI", "LND", "TECH", "FIN", "HR"] as const;
-export const AREA: Record<string, string> = { Service: "OPS", Training: "LND", Material: "LOGI", Technology: "TECH", Billing: "FIN" };   // which department works an issue
+export const AREA: Record<string, string> = { Service: "OPS", Training: "LND", Material: "LOGI", Technology: "TECH", Billing: "FIN", Marketing: "MKT", Sales: "SALES", People: "HR" };   // which department works an issue
 
 /** Whether a finished visit counts: it has proof, or it was logged before proof was asked for. `a` is the visit table or its alias. */
 export const COUNTED = (a: string) => `(not ${a}.needs_proof or exists(select 1 from file pf where pf.kind='visit' and pf.ref_id=${a}.id))`;

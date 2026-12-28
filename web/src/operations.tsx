@@ -61,16 +61,21 @@ function NeedsYou({ d, ask }: { d: Any; ask: (step: Any) => void }) {
     {form}</section>;
 }
 
+export function NeedsToday() {
+  const q = useGet("/ops/overview"), go = useGo(), [late, setLate] = useState<Any | null>(null);
+  const finish = async (x: Any) => { try { await api("/step/" + x.id, { done: true }); refresh(); toast("Step done"); } catch (z: any) { if (z.field === "delay_reason") setLate(x); else { toast(z.message, true); go("?r=school:" + q.data?.schools.find((y: Any) => y.name === x.school)?.id); } } };
+  return <><Load q={q} n={4}>{(d) => <NeedsYou d={d} ask={finish} />}</Load>
+    {late && <Modal title={`${late.title}, ${late.school}`} close={() => setLate(null)}><div className="db"><div className="why" role="group" aria-label="Why it was late"><b className="small">This step is late. Why?</b>{REASONS.map((r) => <button type="button" className="btn" key={r} onClick={async () => { try { await api("/step/" + late.id, { done: true, delay_reason: r }); refresh(); toast("Step done"); setLate(null); } catch (z: any) { toast(z.message, true); } }}>{r}</button>)}</div></div></Modal>}</>;
+}
+
 /** Every school on one list: where its 30 days stand, then its services, issues and health. */
 export function OpsOverview() {
-  const q = useGet("/ops/overview"), b = useBoot(), go = useGo(), [show, setShow] = useParam("show"), [find, setFind] = useState(""), [all, setAll] = useState(false), [add, setAdd] = useState(false), [late, setLate] = useState<Any | null>(null), [figures, setFigures] = useState(false), head = b.me.ceo || b.me.heads.includes("OPS");
-  const finish = async (x: Any) => { try { await api("/step/" + x.id, { done: true }); refresh(); toast("Step done"); } catch (z: any) { if (z.field === "delay_reason") setLate(x); else { toast(z.message, true); go("?r=school:" + q.data?.schools.find((y: Any) => y.name === x.school)?.id); } } };
+  const q = useGet("/ops/overview"), b = useBoot(), go = useGo(), [show, setShow] = useParam("show"), [find, setFind] = useState(""), [all, setAll] = useState(false), [add, setAdd] = useState(false), [figures, setFigures] = useState(false), head = b.me.ceo || b.me.heads.includes("OPS");
   return <Load q={q} n={8}>{(d) => {
     const plan = async () => { try { const r = await api("/delivery/plan", { all: true, year: d.year }); refresh(); toast(r.made ? `${s(r.made, "piece")} of work planned` : "Nothing new to plan"); } catch (z: any) { toast(z.message, true); throw z; } };
     const want = find.trim().toLowerCase(), found = d.schools.filter((x: Any) => !want || [x.name, x.city, x.owner].join(" ").toLowerCase().includes(want)), rows = found.filter((x: Any) => fits(x, show));
     const open = (id: string) => { neighbours.ids = rows.map((x: Any) => x.id); go(`?r=school:${id}`); };
     return <>
-      <NeedsYou d={d} ask={finish} />
       <div className="sv-filters" role="group" aria-label="Show">{FILTERS.map(([k, label]) => { const n = found.filter((x: Any) => fits(x, k)).length; return <button type="button" key={k} aria-pressed={show === k} onClick={() => { setShow(k); setAll(false); }}><b className={"num" + (k === "late" && n ? " bad" : "")}>{n}</b><span>{label}</span></button>; })}</div>
       <div className="sv-find"><input type="search" className="in" aria-label="Find a school" placeholder="Find a school by name, city or manager" value={find} onChange={(e) => { setFind(e.target.value); setAll(false); }} />
         {d.can.add && b.kinds.school && <button type="button" className="btn p" aria-label="Add a school" onClick={() => setAdd(true)}><Plus aria-hidden /><span>Add a school</span></button>}</div>
@@ -83,7 +88,6 @@ export function OpsOverview() {
       {head && <><button type="button" className="btn q s" aria-expanded={figures} onClick={() => setFigures(!figures)}>{figures ? "Hide department figures" : "Show department figures"}</button>
         {figures && <Suspense fallback={<Wait />}><Dept code="OPS" /></Suspense>}</>}
       {add && <NewRecord kind="school" intro="Onboarding starts by itself when Finance records the advance." close={() => setAdd(false)} />}
-      {late && <Modal title={`${late.title}, ${late.school}`} close={() => setLate(null)}><div className="db"><div className="why" role="group" aria-label="Why it was late"><b className="small">This step is late. Why?</b>{REASONS.map((r) => <button type="button" className="btn" key={r} onClick={async () => { try { await api("/step/" + late.id, { done: true, delay_reason: r }); refresh(); toast("Step done"); setLate(null); } catch (z: any) { toast(z.message, true); } }}>{r}</button>)}</div></div></Modal>}
     </>;
   }}</Load>;
 }

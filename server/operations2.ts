@@ -3,6 +3,7 @@
 import { audit, ceoId, headOf, names, notify, setting, type Ctx, type Me } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
 import { fileReaders } from "./files.ts";
+import { overdueJobs } from "./opsdesk.ts";
 import { KINDS, doneStages } from "./kinds.ts";
 import { create, guard, onStage, read } from "./records.ts";
 import { canEdit, scopeSql } from "./scope.ts";
@@ -100,7 +101,7 @@ export async function followedUp(c: Ctx, id: string, b: Row) {
 async function followUpsDue(c: Ctx) { const ops = await headOf(c, "OPS"); for (const r of await c.q(`select r.*, s.name school from opsvisit r join school s on s.id=r.school_id where ${PAST_DUE}`, [today()])) { const o = { detail: `${r.school}: was due ${nice(r.follow_up_on)}`, href: `?r=opsvisit:${r.id}`, key: `ovfu:${r.id}:${r.follow_up_on}` }; await notify(c, r.owner_id, `Follow-up past due: ${r.purpose}`, { ...o, level: "act" }); await notify(c, ops, `Follow-up past due: ${r.purpose}`, { ...o, level: "warn" }); } }
 
 /** The daily part, called from jobs.ts. */
-export async function opsJobs(c: Ctx) { await escalateIssues(c); await complianceDue(c); await followUpsDue(c); }
+export async function opsJobs(c: Ctx) { await escalateIssues(c); await complianceDue(c); await followUpsDue(c); await overdueJobs(c); }
 
 /** Routes, added to the API in one line. */
 type Get = (path: string, f: (me: Me, c: any) => Promise<any>) => any; type Post = (path: string, f: (x: Ctx, b: Row, c: any) => Promise<any>) => any;
