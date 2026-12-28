@@ -10,7 +10,7 @@ import { allSteps, schoolView } from "./schoolaccess.ts";
 import { missingToWin } from "./srm.ts";
 import { bad, days, denied, isDate, isId, missing, nice, today } from "./util.ts";
 
-export type Track = { launch_id: string; start: string; target_on: string | null; day: number; of: number; over: number; done: number; total: number; late: number; next: { title: string; due_on: string; owner: string | null } | null; marks: { day: number; state: "done" | "open" | "late" }[] };
+export type Track = { launch_id: string; start: string; target_on: string | null; day: number; of: number; over: number; done: number; total: number; late: number; next: { title: string; due_on: string; owner: string | null } | null; /** The step `next` speaks of, and whether HQ ticks it by itself. */ step: { id: string; auto: boolean } | null; marks: { day: number; state: "done" | "open" | "late" }[] };
 const IST = (x: string) => `(${x} at time zone 'Asia/Kolkata')::date`;
 
 /** The 30 days of one launch. `start` is the India date it began, which is day 0; a go-live target further off makes it longer. */
@@ -18,7 +18,7 @@ export function track(launch: { id: string; start: string; target_on: string | n
   const { id, start, target_on } = launch, day = Math.max(0, days(start, today)), of = Math.max(30, target_on ? days(start, target_on) : 0);
   const rows = [...steps].sort((a, b) => a.due_on.localeCompare(b.due_on) || a.pos - b.pos), late = (s: Row) => !s.done_at && s.due_on < today, next = rows.find((s) => !s.done_at);
   return { launch_id: id, start, target_on, day, of, over: Math.max(0, day - of), done: rows.filter((s) => s.done_at).length, total: rows.length, late: rows.filter(late).length,
-    next: next ? { title: next.title, due_on: next.due_on, owner: next.owner ?? null } : null,
+    next: next ? { title: next.title, due_on: next.due_on, owner: next.owner ?? null } : null, step: next?.id ? { id: next.id, auto: !!next.auto } : null,
     marks: rows.map((s) => ({ day: Math.min(of, Math.max(0, days(start, s.due_on))), state: s.done_at ? "done" : late(s) ? "late" : "open" })) };
 }
 /** A signed deal that hasn't started: what is still missing, since when it was signed, and when the unpaid advance falls due. */

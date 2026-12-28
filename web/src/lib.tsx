@@ -55,3 +55,5 @@ export const sawSchool = (me: string, r: Any) => { try { localStorage.setItem(se
 export const forgetSchools = (me: string) => { try { localStorage.removeItem(seenKey(me)); } catch {} };
 /** A filing's period in words: "2026-11" is "Nov 2026"; anything else (a quarter, a year) is shown as it is. */
 export const period = (p: any) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p || "")) ? new Date(p + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }) : String(p || ""));
+/** The usual reasons, so finishing a late piece of work is one press and not a sentence to type. */
+export const REASONS = ["Waiting for the school", "Waiting for Finance", "Material not ready", "Team member away"];

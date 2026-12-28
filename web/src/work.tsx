@@ -48,7 +48,7 @@ function Months({ d, step, school, dept, filtered }: { d: Any; step?: Step; scho
 /** The schools behind one row, each opening in place. */
 function Schools({ q }: { q: string }) {
   const r = useGet<Any>(`/delivery?${q}`);
-  return <Load q={r} n={3}>{(d) => <><DeliveryList rows={d.rows} grouped />{d.more && <p className="small soft">Showing the first 200. Choose a school to narrow it down.</p>}</>}</Load>;
+  return <Load q={r} n={3}>{(d) => <><DeliveryList rows={d.rows} grouped tick />{d.more && <p className="small soft">Showing the first 200. Choose a school to narrow it down.</p>}</>}</Load>;
 }
 
 /** The share of the year that belongs to one department, on that department's own page. */

@@ -1,66 +1,90 @@
 // One school for Operations: where its 30 days stand, then onboarding, services, issues and reviews, and health.
-import { useEffect, useState, type KeyboardEvent } from "react"; import { Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react"; import { Check, ChevronDown, ChevronUp, Phone, Plus, X } from "lucide-react";
 import { api, day, gap, iso, month, refresh, s, toast, useBoot, useDo, useGet, type Any } from "./lib.tsx";
-import { Do, Empty, FormModal, Load, Tick, useGo } from "./ui.tsx"; import { Glide } from "./flow.tsx"; import { NewRecord } from "./kind.tsx";
+import { Do, Empty, FormModal, Load, Tick, useGo } from "./ui.tsx"; import { NewRecord } from "./kind.tsx";
 import { DeliveryList, factorValue, Health, Rules, SignoffButton, TONE_SHORT } from "./delivery.tsx";
-import { AUTO, StepDetail } from "./record.tsx"; import { dayWords, Track } from "./track.tsx";
+import { AUTO, StepDetail, useMove } from "./record.tsx"; import { dayWords, Track } from "./track.tsx";
 import "./operations.css";
 
 type Aspect = "on" | "services" | "issues" | "health";
-const ASPECTS: [Aspect, string, string?][] = [["on", "Onboarding"], ["services", "Services"], ["issues", "Issues and reviews", "Issues"], ["health", "Health"]];
 const SEV: Any = { Critical: 0, High: 1, Normal: 2 };
 const open = (x: Any) => x.stage === "planned" || x.stage === "doing";
 const lateWork = (x: Any) => open(x) && x.planned_on < iso();
 const lateStep = (x: Any) => !x.done_at && x.due_on < iso();
 
-/** What is looked at first: onboarding while it runs, else whatever is late. */
-function firstAspect(d: Any): Aspect {
-  if (d.ops.state === "waiting" || d.ops.state === "onboarding") return "on";
-  if (d.delivery.some((x: Any) => x.step !== "reviews" && lateWork(x))) return "services";
-  if (d.delivery.some(lateWork) || d.issue.some((x: Any) => x.stage !== "resolved" && (x.severity === "Critical" || (x.due_on && x.due_on < iso())))) return "issues";
-  return d.health.tone === "red" ? "health" : "services";
-}
-
-export function SchoolView({ id, aspect, setAspect, full }: { id: string; aspect: string; setAspect: (a: string) => void; full: () => void }) {
+export function SchoolView({ id, details }: { id: string; details: ReactNode }) {
   const q = useGet("/school/", id);
-  return <Load q={q} n={8}>{(d) => <Summary key={id} d={d} id={id} aspect={aspect as Aspect | ""} setAspect={setAspect} full={full} />}</Load>;
+  return <Load q={q} n={8}>{(d) => <Summary key={id} d={d} id={id} details={details} />}</Load>;
 }
 
-function Summary({ d, id, aspect, setAspect, full }: { d: Any; id: string; aspect: Aspect | ""; setAspect: (a: string) => void; full: () => void }) {
-  const [auto] = useState(() => firstAspect(d)), on = aspect || auto, school = d.school, o = d.ops, t = o.track;
+type Part = "on" | "services" | "issues" | "health" | "about";
+const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" as const : "smooth" as const;
+
+/** Everything about one school, top to bottom. The bar under the header says how each part stands and jumps to it. */
+function Summary({ d, id, details }: { d: Any; id: string; details: ReactNode }) {
+  const b = useBoot(), school = d.school, o = d.ops, t = o.track;
   const launch = d.launch.find((l: Any) => l.stage === "running") || d.launch[0], steps: Any[] = launch ? d.steps.filter((x: Any) => x.launch_id === launch.id) : [];
-  const [step, setStep] = useState(""), [done, setDone] = useState(false), [jump, setJump] = useState("");
-  useEffect(() => { if (!jump) return; const el = document.getElementById("sv-step-" + jump); el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el?.querySelector<HTMLElement>(".step-open")?.focus({ preventScroll: true }); setJump(""); }, [jump]);
+  const [step, setStep] = useState(""), [done, setDone] = useState(false), [jump, setJump] = useState(""), [add, setAdd] = useState("");
+  useEffect(() => { if (!jump) return; const el = document.getElementById("sv-step-" + jump); el?.scrollIntoView({ block: "center", behavior: quiet() }); el?.querySelector<HTMLElement>(".step-open")?.focus({ preventScroll: true }); setJump(""); }, [jump]);
+  const to = (part: Part) => document.getElementById("sv-" + part)?.scrollIntoView({ block: "start", behavior: quiet() });
   const dayOf = (x: Any) => Math.max(0, Math.min(t.of, Math.round((Date.parse(x.due_on) - Date.parse(t.start)) / 864e5)));
   const onDay = (n: number) => steps.filter((x) => dayOf(x) === n);
-  const pick = t && { label: (n: number) => `Day ${n}: ${onDay(n).map((x) => x.title).join(", ")}`, go: (n: number) => { const x = onDay(n).find(lateStep) || onDay(n).find((y) => !y.done_at) || onDay(n)[0]; if (!x) return; setAspect("on"); setStep(x.id); if (x.done_at) setDone(true); setJump(x.id); } };
+  const pick = t && { label: (n: number) => `Day ${n}: ${onDay(n).map((x) => x.title).join(", ")}`, go: (n: number) => { const x = onDay(n).find(lateStep) || onDay(n).find((y) => !y.done_at) || onDay(n)[0]; if (!x) return; setStep(x.id); if (x.done_at) setDone(true); setJump(x.id); } };
 
-  const late = steps.filter(lateStep).length, lateServices = d.delivery.filter((x: Any) => x.step !== "reviews" && lateWork(x)).length, lateReviews = d.delivery.filter((x: Any) => x.step === "reviews" && lateWork(x)).length, issues = d.issue.filter((x: Any) => x.stage !== "resolved"), tone = d.health.tone;
-  const says: Record<Aspect, [string, boolean?]> = {
+  const late = steps.filter(lateStep).length, lateServices = d.delivery.filter((x: Any) => x.step !== "reviews" && lateWork(x)).length, issues = d.issue.filter((x: Any) => x.stage !== "resolved"), tone = d.health.tone, running = o.state === "waiting" || o.state === "onboarding";
+  const says: Record<Part, [string, boolean?]> = {
     on: late ? [`${late} late`, true] : [o.state === "onboarding" ? "On time" : o.state === "waiting" ? "Waiting" : steps.length ? "Done" : "Not started"],
     services: lateServices ? [`${lateServices} late`, true] : [!d.delivery.length ? "No plan" : d.delivery.some(open) ? "On time" : "Up to date"],
-    issues: issues.length ? [`${issues.length} open`, issues.some((x: Any) => x.severity === "Critical")] : lateReviews ? [`${lateReviews} late`, true] : [d.own.includes("issue") ? "None for you" : "None open"],
+    issues: issues.length ? [`${issues.length} open`, issues.some((x: Any) => x.severity === "Critical")] : [d.own.includes("issue") ? "None for you" : "None open"],
     health: [TONE_SHORT[tone] || "Not known", tone === "red"],
+    about: [`${d.contact.length} ${d.contact.length === 1 ? "contact" : "contacts"}`],
   };
-  const keys = (e: KeyboardEvent) => { const i = ASPECTS.findIndex(([k]) => k === on), n = e.key === "ArrowRight" ? (i + 1) % 4 : e.key === "ArrowLeft" ? (i + 3) % 4 : e.key === "Home" ? 0 : e.key === "End" ? 3 : -1; if (n < 0) return; e.preventDefault(); setAspect(ASPECTS[n][0]); document.getElementById("sv-tab-" + ASPECTS[n][0])?.focus(); };
-
+  const part = (k: Part, title: string, body: ReactNode) => <section id={"sv-" + k} className="sv-part" aria-label={title} key={k}><h2>{title}</h2>{body}</section>;
+  const sections: Record<Part, ReactNode> = {
+    on: part("on", "Onboarding", <Onboarding id={id} state={o.state} can={o.can.steps} launch={launch} steps={steps} shown={step} setShown={setStep} done={done} setDone={setDone} />),
+    services: part("services", "Services and visits", <><Services id={id} rows={d.delivery.filter((x: Any) => x.step !== "reviews")} planned={d.delivery.length > 0} can={o.can.services} plan={d.can_plan} /><Related d={d} /></>),
+    issues: part("issues", "Issues, promises and reviews", <Issues d={d} issues={issues} can={o.can.services} />),
+    health: part("health", "Health", <HealthAspect h={d.health} />),
+    about: part("about", "School details", <><Contacts rows={d.contact} />{details}</>),
+  };
+  // while the 30 days run they come first; after that, the year's services do
+  const order: Part[] = running ? ["on", "services", "issues", "health", "about"] : ["services", "issues", "on", "health", "about"];
+  const can = (k: string) => b.kinds[k]?.create;
   return <>
-    <div className="sv-top"><p className="soft">{school.city ? `${school.city}, looked` : "Looked"} after by {school.cs || "nobody in Operations yet"}</p><button type="button" className="btn q s" onClick={full}>Full record</button></div>
+    <p className="sv-top soft">{school.city ? `${school.city}, looked` : "Looked"} after by {school.cs || "nobody in Operations yet"}</p>
     <div className="sv-head">
       {t ? <><div className="sv-dayline"><h2 className={"sv-day num" + (t.over ? " bad" : "")}>{dayWords(t)}</h2>{t.target_on && <span className="small soft">Go-live target {day(t.target_on)}</span>}</div><div className="tk-grow"><Track t={t} size="full" pick={pick} /></div></>
         : o.state === "waiting" ? <Waiting w={o.waiting} />
         : o.state === "sales" ? <><h2 className="sv-day">With Sales</h2><p className="soft">{o.sale || "No deal yet"}</p></>
         : <h2 className="sv-day">{o.state === "ended" ? "No longer active" : o.live_on ? `Live since ${day(o.live_on)}` : o.state === "onboarding" ? "Onboarding" : "Live"}</h2>}
     </div>
-    <div className="sv-tabs" role="tablist" aria-label="About this school" onKeyDown={keys}><Glide on="[aria-selected=true]" />{ASPECTS.map(([k, label, short]) => <button type="button" key={k} id={"sv-tab-" + k} className="sv-tab" role="tab" aria-selected={on === k} aria-controls="sv-panel" tabIndex={on === k ? 0 : -1} onClick={() => setAspect(k)}>
-      <b>{short ? <><span className="sv-long">{label}</span><span className="sv-short">{short}</span></> : label}</b><span className={says[k][1] ? "bad" : ""}>{says[k][0]}</span></button>)}</div>
-    <div id="sv-panel" role="tabpanel" aria-labelledby={"sv-tab-" + on} className="arrive" key={on}>
-      {on === "on" ? <Onboarding id={id} state={o.state} can={o.can.steps} launch={launch} steps={steps} shown={step} setShown={setStep} done={done} setDone={setDone} />
-        : on === "services" ? <Services id={id} rows={d.delivery.filter((x: Any) => x.step !== "reviews")} planned={d.delivery.length > 0} can={o.can.services} plan={d.can_plan} />
-        : on === "issues" ? <Issues id={id} d={d} issues={issues} can={o.can.services} />
-        : <HealthAspect h={d.health} />}
+    <div className="sv-acts top">
+      {can("issue") && <button type="button" className="btn p" onClick={() => setAdd("issue")}><Plus aria-hidden />Issue</button>}
+      {can("opsvisit") && <button type="button" className="btn" onClick={() => setAdd("opsvisit")}><Plus aria-hidden />Visit</button>}
+      {can("commitment") && <button type="button" className="btn" onClick={() => setAdd("commitment")}><Plus aria-hidden />Promise</button>}
+      {can("feedback") && <button type="button" className="btn" onClick={() => setAdd("feedback")}><Plus aria-hidden />Feedback</button>}
+      <SignoffButton school={d.school} />
     </div>
+    <nav className="sv-jump" aria-label="Parts of this school">{order.map((k) => <button type="button" key={k} onClick={() => to(k)}><b>{{ on: "Onboarding", services: "Services", issues: "Issues", health: "Health", about: "Details" }[k]}</b><span className={says[k][1] ? "bad" : ""}>{says[k][0]}</span></button>)}</nav>
+    {order.map((k) => sections[k])}
+    {add && <NewRecord kind={add} init={{ school_id: id }} close={() => setAdd("")} />}
   </>;
+}
+
+/** Visits, kits and training that belong to this school but sit outside the year's plan. */
+function Related({ d }: { d: Any }) {
+  const go = useGo(), rows: [string, Any, string, string][] = [...d.opsvisit.map((x: Any) => ["opsvisit", x, x.purpose, "Visit"]), ...d.need.map((x: Any) => ["need", x, x.title, "Kits"]), ...d.session.map((x: Any) => ["session", x, x.title, "Training"]), ...d.service.map((x: Any) => ["service", x, x.title, "Programme"])] as [string, Any, string, string][];
+  const [all, set] = useState(false);
+  if (!rows.length) return null;
+  return <div className="list sv-rows sv-rel">{rows.slice(0, all ? undefined : 4).map(([kind, x, title, what]) => <button type="button" className="item go" key={x.id} onClick={() => go(`?r=${kind}:${x.id}`)}><span className="grow sv-item"><span>{title}</span><small>{[what, x.on_date ? day(x.on_date) : x.needed_on ? `needed ${day(x.needed_on)}` : "", String(x.stage || "").replace(/_/g, " ")].filter(Boolean).join(", ")}</small></span></button>)}
+    {rows.length > 4 && <button type="button" className="item more" aria-expanded={all} onClick={() => set(!all)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}</div>;
+}
+
+/** Who to ring at the school, one press from the number. */
+function Contacts({ rows }: { rows: Any[] }) {
+  const go = useGo();
+  if (!rows.length) return <p className="sv-none">No contacts yet.</p>;
+  return <ul className="sv-people">{rows.map((x) => <li key={x.id}><button type="button" onClick={() => go(`?r=contact:${x.id}`)}><b>{x.name}</b><small>{x.role || "Contact"}</small></button>{x.phone && <a className="btn s" href={`tel:${x.phone}`} aria-label={`Call ${x.name}`}><Phone aria-hidden />{x.phone}</a>}</li>)}</ul>;
 }
 
 /** The four things that start the 30 days. */
@@ -106,7 +130,7 @@ function Onboarding({ id, state, can, launch, steps, shown, setShown, done, setD
 /** Delivery rows with "Drop for this school", which asks why. */
 function Work({ rows, can }: { rows: Any[]; can: boolean }) {
   const [drop, set] = useState<Any | null>(null);
-  return <><DeliveryList rows={rows} drop={can ? set : undefined} />
+  return <><DeliveryList rows={rows} drop={can ? set : undefined} tick />
     {drop && <FormModal title={`Drop “${drop.title}” for this school?`} fields={{ note: { t: "text", label: "Why is it being dropped?", req: true, big: true } }} go="Drop" bad close={() => set(null)} send={async (v) => { await api(`/delivery/${drop.id}`, { stage: "skipped", note: v.note }); refresh(); toast("Dropped for this school"); }} />}</>;
 }
 
@@ -129,22 +153,20 @@ function Services({ id, rows, planned, can, plan }: { id: string; rows: Any[]; p
   </>;
 }
 
-function Issues({ id, d, issues, can }: { id: string; d: Any; issues: Any[]; can: boolean }) {
-  const b = useBoot(), go = useGo(), [add, setAdd] = useState(""), [done, setDone] = useState(false);
+function Issues({ d, issues, can }: { d: Any; issues: Any[]; can: boolean }) {
+  const go = useGo(), [done, setDone] = useState(false), [move, ask] = useMove(useBoot().kinds.issue || { stages: [] });
   const reviews = d.delivery.filter((x: Any) => x.step === "reviews"), doing = reviews.filter(open), finished = reviews.filter((x: Any) => !open(x)), risks = d.risk.filter((x: Any) => x.stage !== "closed"), promises = d.commitment.filter((x: Any) => x.stage === "open");
   const age = (x: Any) => { const n = -gap(iso(new Date(x.created_at))); return n <= 0 ? "raised today" : `open ${s(n, "day")}`; };
   const item = (kind: string, x: Any, title: string, sub: React.ReactNode) => <button type="button" className="item go" key={x.id} onClick={() => go(`?r=${kind}:${x.id}`)}><span className="grow sv-item"><span>{title}</span><small>{sub}</small></span></button>;
   return <>
     <div className="list sv-rows">
       <h3 className="sv-group">Open issues</h3>
-      {[...issues].sort((x, y) => SEV[x.severity] - SEV[y.severity] || String(x.created_at).localeCompare(String(y.created_at))).map((x) => item("issue", x, x.title, <><span className={x.severity === "Critical" ? "bad" : ""}>{x.severity}</span>, {age(x)}, {x.owner || "Nobody"}</>))}
+      {[...issues].sort((x, y) => SEV[x.severity] - SEV[y.severity] || String(x.created_at).localeCompare(String(y.created_at))).map((x) => <div className="sv-issue" key={x.id}>{item("issue", x, x.title, <><span className={x.severity === "Critical" ? "bad" : ""}>{x.severity}</span>, {age(x)}, {x.owner || "Nobody"}</>)}<button type="button" className="btn s" onClick={() => move(x, "resolved")}>Resolve</button></div>)}{ask}
       {!issues.length && <p className="sv-none">{d.own.includes("issue") ? "No open issues among yours." : "No open issues."}</p>}
       {!!reviews.length && <><h3 className="sv-group">Reviews</h3>{!!doing.length && <Work rows={doing} can={can} />}{!!finished.length && <More label="Done or dropped" n={finished.length} open={done} set={setDone}><Work rows={finished} can={can} /></More>}</>}
       {!!d.feedback.length && <><h3 className="sv-group">Feedback</h3>{d.feedback.slice(0, 6).map((x: Any) => item("feedback", x, x.summary, [x.score ? `${x.score} of 5` : "", day(x.created_at)].filter(Boolean).join(", ")))}</>}
       {!!(risks.length + promises.length) && <><h3 className="sv-group">Risks and promises</h3>{risks.map((x: Any) => item("risk", x, x.title, ["Risk", x.impact && `${String(x.impact).toLowerCase()} impact`, x.owner].filter(Boolean).join(", ")))}{promises.map((x: Any) => item("commitment", x, x.promise, <>Promise{x.due_on && <span className={x.due_on < iso() ? "bad" : ""}>, due {day(x.due_on)}</span>}, {x.owner || "Nobody"}</>))}</>}
     </div>
-    <div className="sv-acts">{b.kinds.issue?.create && <button type="button" className="btn" onClick={() => setAdd("issue")}>Report an issue</button>}{b.kinds.feedback?.create && <button type="button" className="btn" onClick={() => setAdd("feedback")}>Add feedback</button>}<SignoffButton school={d.school} /></div>
-    {add && <NewRecord kind={add} init={{ school_id: id }} close={() => setAdd("")} />}
   </>;
 }
 
