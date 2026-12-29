@@ -65,8 +65,8 @@ export async function raise(c: Ctx, b: Row) {
 }
 
 const kindOf = (v: unknown) => { if (v !== "issue" && v !== "task") throw missing(); return v; };
-/** Who may accept finished work or send it back: the head of Operations, the CEO, or the person who asked for it. */
-export const mayCheck = (me: Me, r: Row) => me.ceo || me.heads.includes("OPS") || (inOps(me) && r.created_by === me.id);
+/** Who may accept finished work or send it back: the head of Operations, the CEO, or the person who asked for it (outside Operations, not when they did the work themselves). */
+export const mayCheck = (me: Me, r: Row) => me.ceo || me.heads.includes("OPS") || (r.created_by === me.id && (inOps(me) || r.owner_id !== me.id));
 async function finished(c: Ctx, kind: string, id: string) {
   const k = KINDS[kind], r = isId(id) ? await read(c, c.me, kind, id) : null; if (!r) throw missing();
   if (!mayCheck(c.me, r)) throw denied("The head of Operations or whoever asked for this checks it.");

@@ -86,7 +86,7 @@ test("A profile shows each reader only what they may see", async () => {
 
 test("Attendance and work in the profile are the counted days and records, month by month", async () => {
   await w.hq(async (c) => { for (const [d, s, late] of [["2026-09-01", "present", 0], ["2026-09-02", "present", 12], ["2026-09-03", "absent", 0], ["2026-09-04", "leave", 0], ["2026-08-31", "remote", 0]] as [string, string, number][]) await c.q("insert into attendance(person_id,on_date,status,late_min) values($1,$2,$3,$4) on conflict do nothing", [W.fellow2.id, d, s, late]); });
-  const r = await W.arrif.get(`/people/${W.fellow2.id}/profile`); assert.deepEqual(r.attendance.months, [{ m: "2026-08", days: 1, present: 1, half: 0, on_leave: 0, absent: 0, late: 0 }, { m: "2026-09", days: 4, present: 2, half: 0, on_leave: 1, absent: 1, late: 1 }]); assert.equal(r.onboarding, null); assert.deepEqual([r.work.pending, r.work.overdue], [0, 0]);
+  const r = await W.arrif.get(`/people/${W.fellow2.id}/profile`); assert.deepEqual(r.attendance.months, [{ m: "2026-08", days: 1, present: 1, half: 0, on_leave: 0, absent: 0, late: 0, hours: 0, over_min: 0 }, { m: "2026-09", days: 4, present: 2, half: 0, on_leave: 1, absent: 1, late: 1, hours: 0, over_min: 0 }]); assert.equal(r.onboarding, null); assert.deepEqual([r.work.pending, r.work.overdue], [0, 0]);
   await W.arrif.post("/r/task", { title: "Call three schools", owner_id: W.fellow2.id, due_on: "2026-09-20" }); const x = await W.shabana.get(`/people/${W.fellow2.id}/profile`); assert.deepEqual([x.work.pending, x.work.overdue], [0, 1]);
 });
 

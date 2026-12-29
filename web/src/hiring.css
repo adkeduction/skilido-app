@@ -59,3 +59,4 @@
 @media (prefers-reduced-motion:reduce){.hi-bulk{animation:none}.hi-card,.hi-col,.hi-strip button{transition:none}}
 .hi-pform .err,.hi-crit .err{color:var(--bad);font-size:13px;font-weight:540}
 @media (max-width:420px){.hi-pform fieldset{grid-template-columns:minmax(0,1fr)}}
+.hi-preview{margin-top:14px}.hi-preview summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:560;color:var(--accent-ink);overflow-wrap:anywhere}.hi-preview summary::before{content:"\25B8";transition:transform .15s}.hi-preview[open] summary::before{transform:rotate(90deg)}

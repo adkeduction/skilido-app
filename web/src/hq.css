@@ -202,3 +202,8 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 @media (max-width:700px){.app .hi-table .tbl:has(td[data-h]) tbody td.pk+td{width:24px}}
 @media (max-width:700px){.app .lc-t{padding:12px 11px}.app .lc-t b{font-size:clamp(17px,5.2vw,22px);overflow-wrap:anywhere}.app .lc-funnel button{min-height:40px}}
 @media (min-width:701px) and (max-width:1600px){.app .hi-open .hi-end .btn.s:has(>.hidephone){width:36px;padding:0}.app .hi-open .hi-end .hidephone{display:none}}
+/* email: what is about to be sent, and the history */
+.mailcheck{display:grid;gap:12px;min-width:0}.mailcheck dl{display:grid;gap:8px;margin:0}.mailcheck dl>div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px}.mailcheck dt{font-size:13px;color:var(--ink2)}.mailcheck dd{margin:0;overflow-wrap:anywhere}.mailcheck dd>span{display:block}
+.mail-body{padding:12px 14px;border-radius:11px;background:var(--tint);font-size:13.5px;line-height:1.55;max-height:260px;overflow:auto;overflow-wrap:anywhere}.mail-file{justify-self:start;max-width:100%}
+.item.mail-row{flex-wrap:wrap}.mail-row>.grow{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.app .sect>.under{margin:8px 2px 0}

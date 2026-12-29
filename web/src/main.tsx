@@ -51,12 +51,16 @@ const ops = (name: "OpsOverview" | "OpsOnboarding" | "OpsReviews" | "OpsIssues" 
 Object.assign(SPECIAL, { "OPS/issue": desk("OpsTasks"), "OPS/compliance": ops("OpsCompliance"), "OPS/opsvisit": ops("OpsVisits"), "OPS/commitment": ops("OpsPromises"), "OPS/risk": ops("OpsRisks"), "OPS/feedback": ops("OpsFeedback") });   // Operations
 /** The school year: Operations' own pages, and each department's share of the month's work. */
 Object.assign(SPECIAL, { "OPS/overview": desk("OpsHome"), "OPS/launch": ops("OpsOverview"), "OPS/reviews": ops("OpsReviews"), "OPS/calendar": calendarPage("ServiceCalendar"), "OPS/steps": calendarPage("OnboardingSteps"), "OPS/delivery": lazy(() => import("./delivery.tsx").then((m) => ({ default: () => <m.default step="delivery" /> }))) }, Object.fromEntries(["SALES", "MKT", "LOGI", "LND", "TECH"].map((d) => [`${d}/delivery`, lazy(() => import("./work.tsx").then((m) => ({ default: () => <m.SchoolWork dept={d} /> })))])));
+/** Help between departments, the same page inside each one. */
+Object.assign(SPECIAL, Object.fromEntries(["SALES", "MKT", "OPS", "LOGI", "LND", "TECH", "FIN", "HR"].map((d) => [`${d}/help`, lazy(() => import("./helpdesk.tsx").then((m) => ({ default: () => <m.HelpDesk dept={d} /> })))])));
 /** The first screen: Today, or for Sales the Today inside the Sales department. */
 function Home() { const to = salesHome(useBoot()); return to ? <Redirect to={to + location.search} replace /> : <Today />; }
 /** Sales' own "Today" is the front screen itself; a head opening somebody else's day still sees theirs. */
 function MyDayTab() { const b = useBoot(); return b.me.depts.includes("SALES") && !b.me.ceo && !new URLSearchParams(useSearch()).get("person") ? <Today inside /> : <SalesDay />; }
 const incentives = (side: "sales" | "finance") => lazy(() => import("./incentives.tsx").then((m) => ({ default: () => <m.default side={side} /> }))); Object.assign(SPECIAL, { "SALES/incentive": incentives("sales"), "FIN/incentive": incentives("finance") });
-const resourcesTab = () => <Resources inside />; Object.assign(SPECIAL, { "OPS/resource": resourcesTab, "SALES/resource": resourcesTab, "MKT/resource": resourcesTab });   // the shared files, inside the department
+const resourcesTab = () => <Resources inside />; const mailTab = (name: "FinEmails" | "HrEmails") => lazy(() => import("./mailing.tsx").then((m) => ({ default: m[name] })));
+Object.assign(SPECIAL, { "FIN/mail": mailTab("FinEmails"), "HR/mail": mailTab("HrEmails") });   // what HQ emailed, and what did not arrive
+Object.assign(SPECIAL, { "OPS/resource": resourcesTab, "SALES/resource": resourcesTab, "MKT/resource": resourcesTab });   // the shared files, inside the department
 function Work() {
   const [path] = useLocation(), b = useBoot(), go = useGo(), shown = useDeferredValue(path), read = (p: string) => { const [, , dc, tc, id] = p.split("/"), d0 = b.work.find((x: Any) => x.code === dc), groups = d0 ? groupsOf(b, d0) : [], d = d0 && { ...d0, groups, tabs: groups.flatMap((g) => g.parts) }, gone = d0 && tc && d0.tabs.some((x: Any) => x.id === tc) ? movedTo(b, dc, tc) : ""; return { d, id, gone, t: d?.tabs.find((x: Any) => x.id === tc) || d?.tabs[0] }; }, { d, t, gone } = read(path), now = read(shown), bar = useRef<HTMLDivElement>(null), way = useRef("in");
   const same = now.d && now.d.code === d?.code ? now : read(path), at = same.t ? same.t.id + "/" + (same.id || "") : "", was = useRef(at);
