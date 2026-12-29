@@ -54,13 +54,13 @@ export default function SalesToday() {
       {!!more && <section aria-labelledby="td-more"><header className="td-head"><h2 id="td-more">Needs action</h2></header><ul className="td-list">
         {owed.slice(0, 3).map((r) => <li className="td-row late" key={r.deal_id}><i><Banknote aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=school:" + r.school_id)}><b>{r.school}</b><span><em>{inr(r.overdue)} payment overdue</em></span></button><span className="do2"><Reach phone={r.phone} name={r.contact || r.school} /></span></li>)}
         {owed.length > 3 && <li><button type="button" className="btn q s" onClick={() => go("/w/SALES/incentive?view=collect")}>All {owed.length} overdue payments</button></li>}
-        {d.unproven.slice(0, 3).map((v: Any) => <li className="td-row pay" key={v.id}><i><BadgeCheck aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=visit:" + v.id)}><b>{v.school}</b><span>Add proof so this {String(v.type || "visit").toLowerCase()} counts, {day(v.on_date)}</span></button><ProofButton id={v.id} /></li>)}
+        {d.unproven.slice(0, 3).map((v: Any) => <li className="td-row pay" key={v.id}><i><BadgeCheck aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=visit:" + v.id)}><b>{v.school}</b><span>{String(v.type || "Visit")} on {day(v.on_date)}, not counted yet</span></button><ProofButton id={v.id} /></li>)}
         {d.unproven.length > 3 && <li><button type="button" className="btn q s" onClick={() => go("/w/SALES/visit?show=done")}>All {d.unproven.length} without proof</button></li>}
         {d.none.slice(0, 3).map((x: Any) => <li className="td-row" key={x.id}><i><CircleHelp aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=deal:" + x.id)}><b>{x.school}</b><span>No next step yet</span></button><button type="button" className="btn s" onClick={() => setLog({ deal: x })}>Set one</button></li>)}
         {d.none.length > 3 && <li><button type="button" className="btn q s" onClick={() => go("/w/SALES/deal")}>All {d.none.length} with no next step</button></li>}
       </ul></section>}
       {!!d.recent.length && <details className="ks-more"><summary>What you logged lately</summary><ul className="td-past">{d.recent.slice(0, 6).map((v: Any) => <li key={v.id}><button type="button" onClick={() => go("?r=visit:" + v.id)}><b>{v.school}</b><span>{[v.type, day(v.on_date), v.outcome].filter(Boolean).join(", ")}</span></button><em className={v.counted ? "" : "no"}>{v.counted ? "Counted" : "No proof"}</em></li>)}</ul></details>}
-      <div className="td-push"><p>Reminders, 15 minutes before</p><PushButton /></div>
+      <div className="td-push"><p>Follow-up reminders</p><PushButton /></div>
       {log && <LogForm deal={log.deal} visit={log.visit} close={() => setLog(null)} />}
       {planning && <NewRecord kind="visit" init={{ owner_id: b.me.id }} close={() => setPlanning(false)} />}
     </div>;

@@ -149,11 +149,7 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
   .app .figs{grid-template-columns:1fr 1fr}.app .fig{border-left:0;border-top:1px solid var(--line);padding:14px 16px}.app .fig:nth-child(-n+2){border-top:0}.app .fig:nth-child(even){border-left:1px solid var(--line)}.app .fig:last-child:nth-child(odd){grid-column:1/-1}.app .fig b{font-size:23px}
   .app .cardx,.app .gr-row .cardx{padding:18px;border-radius:22px}.app .tops,.app .gr-row{gap:12px;margin-bottom:12px}.app .tb{padding:16px}.app .tf{margin-inline:16px}.app .tops>.lead .tv strong{font-size:38px}.app .tops>:not(.lead) .tv strong{font-size:26px}
   .app .cplot{padding-top:42px}.app .cy{top:42px}.app .c1:not(.on) .cv{display:none}.app .cv{left:0}.app .chead strong{font-size:32px}
-  /* filters are one line that slides; adding something is under the thumb */
-  .app .tools:has(>.find2),.app .ol-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:2px 16px 4px}.app .tools:has(>.find2)::-webkit-scrollbar,.app .ol-bar::-webkit-scrollbar{display:none}
-  .app .tools:has(>.find2)>*,.app .ol-bar>*{flex:0 0 auto!important}.app .tools:has(>.find2)>.in,.app .ol-bar>.in{width:auto;max-width:190px}.app .tools:has(>.find2)>input[type=search],.app .ol-bar>input[type=search]{order:-1;width:46vw}.app .tools:has(>.find2)>.grow,.app .ol-bar>.grow{display:none}.app .tools:has(>.find2)>.seg,.app .ol-bar>.seg{max-width:none}
   .app .tools:has(>.find2)>.btn.p:last-child,.app .ol-bar>.btn.p:last-child,.app .bar2>.btn.p:last-child{position:fixed;z-index:12;right:16px;bottom:calc(80px + var(--held,0px) + env(safe-area-inset-bottom));height:52px;padding:0 22px;font-size:15.5px;box-shadow:0 14px 28px -10px rgba(36,70,224,.75)}
-  .app .bar2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:2px 16px 4px}.app .bar2::-webkit-scrollbar{display:none}.app .bar2>*{flex:0 0 auto!important}.app .bar2>.find2{width:56vw}.app .bar2>select.in{width:auto;max-width:180px}
   .app .stage:has(.tools>.find2,.ol-bar,.bar2>.btn.p){padding-bottom:60px}
   .app .sect>header{flex-wrap:wrap}.app .sect>header .acts,.app .sect>header>.row{flex-wrap:wrap}
   .app .od-list li{grid-template-columns:minmax(0,1fr) auto;padding:14px 14px 14px 20px;gap:10px}.app .od-what{grid-column:1/-1}
@@ -228,3 +224,65 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 .mail-body{padding:12px 14px;border-radius:11px;background:var(--tint);font-size:13.5px;line-height:1.55;max-height:260px;overflow:auto;overflow-wrap:anywhere}.mail-file{justify-self:start;max-width:100%}
 .item.mail-row{flex-wrap:wrap}.mail-row>.grow{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .app .sect>.under{margin:8px 2px 0}
+
+
+/* ── phone fit: one left edge, one right edge, nothing cut off or lying over something else ── */
+@media (max-width:900px){
+  .app>.topbar{padding-right:16px}.app .topbar .btn.bell{margin:0}.app .topbar .bell .count{left:auto;right:-3px}
+  /* filters fill the width in tidy rows: words first, then the choices, then the lists */
+  .app .main :is(.tools:not(:empty),.bar2,.ol-bar){display:flex;flex-wrap:wrap;overflow:visible;gap:8px;margin:0 0 14px;padding:0}
+  .app .main :is(.tools,.bar2,.ol-bar)>*{flex:0 0 auto;min-width:0;margin-inline:0}.app .main :is(.tools,.bar2,.ol-bar)>.grow:empty{display:none}.app .main :is(.tools,.bar2,.ol-bar)>.soft.grow{flex:1 1 100%}
+  .app .main :is(.tools,.bar2,.ol-bar)>input[type=search]{order:-2;flex:1 1 100%;width:100%;max-width:none}
+  .app .main :is(.tools,.bar2,.ol-bar)>.seg{order:-1;flex:1 1 100%;margin:0}
+  .app .main :is(.tools,.bar2,.ol-bar)>:is(select.in,input.in:not([type=search]),.lk){flex:1 1 130px;width:auto;max-width:none;text-overflow:ellipsis}
+  .app .main select.in{padding-inline:13px 26px;background-position:right 9px center;border-color:transparent;box-shadow:var(--card)}
+  /* every row of choices is the same white track. The section row above keeps navy, so the two never compete */
+  .app .main :is(.tools,.bar2,.ol-bar,.subtabs,.stage,.page)>.seg{position:relative;display:flex;width:100%;max-width:none;padding:4px;gap:2px;border-radius:99px;background:#fff;box-shadow:var(--card);overflow:visible}
+  .app .main :is(.tools,.bar2,.ol-bar,.subtabs,.stage,.page)>.seg>:is(button,.others){flex:1 1 auto;min-width:0;height:40px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:99px;font-size:14.5px;font-weight:580;color:var(--ink2);background:none;box-shadow:none;white-space:nowrap}
+  .app .main .seg>.glide{background:var(--accent-soft)!important;border-radius:99px;box-shadow:none}.app .main .seg>:is([aria-pressed=true],.others.on){color:var(--accent-ink)!important;font-weight:660!important}
+  .app .main .subtabs{margin:0 0 14px}
+  .app .main .subtabs+*{margin-top:0}.app .main .back{margin:0 0 10px}.app .main .stage>p:last-child>.btn.q.s:only-child{margin:6px 0 0;padding:0;color:var(--accent-ink)}
+  .app .main .stage>.row.wrap:first-child{gap:8px}.app .main .stage>.row.wrap:first-child>select.in{flex:1 1 130px;width:auto;max-width:none}
+  .app .panel .item:has(>.trunc.grow):has(>.num){flex-wrap:wrap;row-gap:4px}.app .panel .item:has(>.num)>.trunc.grow{flex:1 1 100%}
+  .app .main .pl-month{flex:1 1 100%!important}.app .main .tools:has(>.pl-month)>.btn.p{margin:0;flex:1 1 130px}
+  .app .chips2 button{padding-inline:6px;text-align:center}.app .chips2:not(.st-box .chips2) button{padding-inline:14px}
+  .app .main .btn.q[style*="margin-left"],.app .main .link[style*="margin-left"]{margin-left:0!important}
+  .app .list>.empty,.app .empty{padding-block:22px}
+  .app .mr{grid-template-columns:repeat(3,minmax(0,1fr))}.app .mr-tile{padding:14px 12px;font-size:13.5px}
+  .app .chat .chats{padding-inline:16px}.app .chat .chats>header{padding-inline:0}.app .chat .chats .in{width:100%;margin-inline:0}.app .chat .chatrow{margin-inline:-8px;padding-inline:8px}
+  .app :is(.nts,.nt,.nt .grow,.mustread li,.mustread .grow){min-width:0}.app .nts{grid-template-columns:minmax(0,1fr)}.app .nt b,.app .nt .grow>span{white-space:normal;overflow-wrap:anywhere}
+  .app .panel .item .trunc{white-space:normal;overflow:visible}
+}
+@media (max-width:700px){
+  /* one card pattern: name and state on the first line, then facts in even columns with their headings level */
+  .app .main .tbl:has(td[data-h]) thead :is(tr,th),.app .panel .tbl:has(td[data-h]) thead :is(tr,th){background:none!important;box-shadow:none!important;border-radius:0!important}
+  .app .tbl:has(td[data-h]) thead tr{margin-bottom:8px;padding-block:4px 8px}
+  .app .tbl:has(td[data-h]) tbody tr:not(.grp){align-items:flex-start;gap:10px 14px;padding:16px}
+  .app .tbl:has(td[data-h]) tbody tr:after{margin-top:-10px}
+  .app .tbl:has(td[data-h]) tbody td:not(.pk,.pk+td,:first-child,:last-child:not(.r),.state){flex:1 1 27%}
+  .app .tbl:has(td[data-h]) tbody td:not(.pk,.pk+td,:first-child) .ava{display:none}
+  .app .tbl:has(td[data-h]) tbody :is(td.pk+td,td:first-child:not(.pk)),.app .tbl:has(td[data-h]) tbody td.pk+td.hide:not(.oncard)+td{min-width:0;line-height:1.35}
+  .app .main .schools tbody td.r.hide.oncard{display:flex;align-items:baseline;gap:6px;flex:0 0 auto!important}.app .main .schools tbody td.r.hide.oncard:before{margin:0!important}
+  .app .tbl:has(td[data-h]) tbody td.state{order:1;flex:none;max-width:46%}
+  .app .tbl:has(td[data-h]) tbody td .due-soon,.app .tbl:has(td[data-h]) tbody td:not(:last-child,.state) .pill{margin-left:-2px}
+}
+/* names shared by two parts: keep each one's own spacing */
+.app .mr:has(>.mr-tile){padding:0;align-self:auto}.app .dg>.dh{display:block;padding:0 0 4px;text-align:center}
+@media (max-width:900px){
+  .app .tabs a,.app .tabs a:hover{border-radius:0}
+  .app .main .mo-tools>.mo-chips{flex:1 1 100%;flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .app .main .arrive>.row.wrap:first-child>select.in{flex:1 1 130px!important;width:auto!important;max-width:none!important;padding-inline:12px 24px;text-overflow:ellipsis}
+  .app .panel .fc:has(>.open) .v{padding-right:32px;box-sizing:border-box}
+  .app .panel footer>.btn.grow{flex:1 1 auto;padding-inline:12px;font-size:14px}
+  .app .lc+p{margin-top:12px}.app .lc-t{min-height:74px}
+  .app .main .mo-name .mo-open{min-height:0;height:auto;margin:0;padding:3px 0;line-height:1.35}
+  /* a name gets a second line before it is cut */
+  .app .main :is(td,.item .grow,.td-row .w)>.trunc:not(.sub):not(.small){white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
+}
+@media (max-width:700px){
+  .app .tbl:has(td[data-h]) tbody td .pill{max-width:100%;white-space:normal;height:auto!important;min-height:26px;padding-block:4px;border-radius:14px;text-align:left;line-height:1.25}
+  .app .tbl:has(td[data-h]) tbody td:last-child:not(:nth-child(-n+2),.r):has(.pill){max-width:44%}
+  .app .main .schools tbody td[data-h="Needs attention"]{flex:1 1 100%!important}
+}
+@media (max-width:760px){.dlg:is(.big,.vs-dlg):not(.pv){width:100%;margin-inline:0}}
+.app .nts{grid-template-columns:minmax(0,1fr)}.app .nt .grow{min-width:0}.app .nt .grow>:is(b,span){white-space:normal}
