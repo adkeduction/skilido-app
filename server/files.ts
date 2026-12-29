@@ -44,7 +44,7 @@ async function may(q: Q, me: Me, f: Row) {
   if (f.kind === "entry" || f.kind === "bill") return seesMoney(me);
   if (f.kind === "paper") return seesHr(me) || !!(await q.one("select 1 from paper where id=$1 and person_id=$2", [f.ref_id, me.id]));
   if (f.kind === "announcement") return me.admin || !!(await q.one("select 1 from announcement_to t join announcement a on a.id=t.announcement_id where a.id=$1 and t.person_id=$2 and a.stage='published'", [f.ref_id, me.id]));
-  const m = await q.one("select g.id, g.removed_at, exists(select 1 from chat_member x where x.chat_id=g.chat_id and x.person_id=$2) inside, exists(select 1 from chat_report r join chat_msg y on y.id=r.msg_id where y.tag=g.tag and r.state='open') reported from chat_msg g where g.tag=$1", [f.ref_id, me.id]); return !!m && !m.removed_at && (m.inside || (me.admin && m.reported));
+  const m = await q.one("select g.id, g.removed_at, exists(select 1 from chat_member x where x.chat_id=g.chat_id and x.person_id=$2) inside, exists(select 1 from chat_report r join chat_msg y on y.id=r.msg_id where y.tag=g.tag and r.state='open') reported from chat_msg g where g.tag=$1", [f.ref_id, me.id]); return !!m && !m.removed_at && (m.inside || !!me.superAdmin || (me.admin && m.reported));
 }
 /** A file HQ itself attaches to an email it sends (an issued offer letter). No person is reading it, so only HQ's own senders call this. */
 export async function fileToSend(q: Q, id: string) { const f = await q.one("select name, data, stored from file where id=$1", [id]); if (!f || (f.stored && !blobs)) return null; return { name: f.name as string, body: open(f.stored ? await blobs!.get(f.stored) : Buffer.from(f.data)) }; }

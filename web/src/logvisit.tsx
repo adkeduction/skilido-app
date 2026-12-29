@@ -1,45 +1,12 @@
 // The Log school visit pop-up, in three steps: the school and who was met, what happened, and when to go next.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"; import { BellRing, CalendarDays, Check, ChevronRight, MapPin, MessageCircle, MessageSquare, Phone, ShieldCheck, TriangleAlert, UserPlus, Users } from "lucide-react";
-import { api, day, iso, plus, refresh, toast, useBoot, useGet, type Any, ApiError } from "./lib.tsx"; import { Field, Modal, pause, useGo } from "./ui.tsx"; import { FileField } from "./files.tsx"; import { NEXT, hour, weekday, useBooked } from "./visit.tsx"; import "./visit.css"; import "./logvisit.css";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"; import { BellRing, Check, ChevronRight, MapPin, MessageCircle, MessageSquare, Phone, ShieldCheck, TriangleAlert, UserPlus, Users } from "lucide-react";
+import { api, day, iso, plus, refresh, toast, useBoot, useGet, type Any, ApiError } from "./lib.tsx"; import { Field, Modal, pause, useGo } from "./ui.tsx"; import { FileField } from "./files.tsx"; import { Choose, NEXT, When, hour, weekday, useBooked } from "./visit.tsx"; import "./visit.css"; import "./logvisit.css";
 
 const MODES = ["Call", "WhatsApp", "Visit", "Meeting", "Message", "Referral"];
 const MODE_ICON: Any = { Call: Phone, WhatsApp: MessageCircle, Visit: MapPin, Meeting: Users, Message: MessageSquare, Referral: UserPlus, Demo: Users };
-/** Each part of the day, from its first half hour up to the hour it ends, in minutes. */
-const PARTS: [string, number, number][] = [["Morning", 540, 720], ["Afternoon", 720, 1020], ["Evening", 1020, 1200]];
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const minutes = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
-const partOf = (t?: string) => Math.max(0, PARTS.findIndex(([, a, z]) => !!t && minutes(t) >= a && minutes(t) < z));
 const PROOF: Any = { Call: "A screenshot of the call log", Message: "A screenshot of the chat", WhatsApp: "A screenshot of the chat", Referral: "A screenshot of the referral message", Visit: "A photo at the school, or a signed card", Meeting: "A photo at the school, or a signed card", Demo: "A photo of the demo" };
 const CLOSED = ["won", "lost", "on_hold"];
-/** Opens the browser's own date picker from a tile at the end of the strip, for a day further off. */
-function Later({ value, min, set, on, children }: { value: string; min: string; set: (v: string) => void; on: boolean; children: ReactNode }) {
-  const r = useRef<HTMLInputElement>(null);
-  return <span className="vs-other"><button type="button" className={"vs-day" + (on ? " on" : "")} aria-label="Choose a later date" onClick={() => { const el = r.current!; try { el.showPicker(); } catch { el.focus(); el.click(); } }}>{children}</button><input ref={r} type="date" tabIndex={-1} aria-hidden min={min} value={value} onChange={(e) => set(e.target.value)} /></span>;
-}
-/** The day and time of the next step: two weeks to swipe through, then a half hour in the morning, afternoon or evening. */
-function DayTime({ on, at, setOn, setAt, badOn, badAt, booked }: { on?: string; at?: string; setOn: (v: string) => void; setAt: (v: string) => void; badOn?: string; badAt?: string; booked: Any[] }) {
-  const today = iso(), days = Array.from({ length: 14 }, (_, i) => plus(today, i)), far = !!on && !days.includes(on), clockNow = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const [part, setPart] = useState(() => partOf(at || clockNow)), [, from, to] = PARTS[part];
-  const taken = booked.filter((x) => x.on === on).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), busy = new Set(taken.map((x) => String(x.time || "").slice(0, 5)));
-  const times = Array.from({ length: (to - from) / 30 }, (_, i) => hhmm(from + i * 30));
-  if (at && partOf(at) === part && !times.includes(at)) times.push(at), times.sort();   // a time saved earlier that isn't on a half hour
-  // another day can make the chosen time unusable: it is then chosen again
-  const gone = (t: string) => (on === today && t <= clockNow) || busy.has(t);
-  useEffect(() => { if (at && on && gone(at)) setAt(""); }, [on]);
-  return <>
-    <div className="vs-field"><span className="vs-label" id="vs-on">Which day?</span>
-      <div className="vs-days" role="radiogroup" aria-labelledby="vs-on" aria-invalid={!!badOn}>{days.map((d, i) => <button type="button" role="radio" aria-checked={on === d} key={d} onClick={() => setOn(d)}><small>{i === 0 ? "Today" : weekday(d, { weekday: "short" })}</small><b>{weekday(d, { day: "numeric" })}</b><small>{weekday(d, { month: "short" })}</small></button>)}
-        <Later min={today} value={on || ""} set={setOn} on={far}>{far ? <><small>{weekday(on!, { weekday: "short" })}</small><b>{weekday(on!, { day: "numeric" })}</b><small>{weekday(on!, { month: "short" })}</small></> : <><CalendarDays aria-hidden /><small>Later</small></>}</Later></div>
-      {badOn && <span className="err" role="alert">{badOn}</span>}</div>
-    <div className="vs-field"><span className="vs-label" id="vs-at">What time?</span>
-      <div className="vs-pick" role="group" aria-label="Part of the day">{PARTS.map(([l], i) => <button type="button" aria-pressed={part === i} key={l} onClick={() => setPart(i)}>{l}</button>)}</div>
-      <div className="vs-slots" role="radiogroup" aria-labelledby="vs-at" aria-invalid={!!badAt}>{times.map((t) => <button type="button" role="radio" aria-checked={at === t} disabled={gone(t)} key={t} onClick={() => setAt(t)}>{hour(t)}{busy.has(t) && <small>Booked</small>}</button>)}</div>
-      {badAt && <span className="err" role="alert">{badAt}</span>}</div>
-    {!!taken.length && <div className="vs-taken"><b>Already on this day</b><ul>{taken.map((x, i) => <li key={i}><span className="num">{x.time ? hour(String(x.time).slice(0, 5)) : "Any time"}</span>{x.school}</li>)}</ul></div>}
-  </>;
-}
 const Part = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => <fieldset className="vs-part"><legend>{title}{note && <small>{note}</small>}</legend>{children}</fieldset>;
-const Pills = ({ label, v, set, o, bad, opt }: { label: string; v: any; set: (v: any) => void; o: [string, ReactNode][]; bad?: string; opt?: boolean }) => <div className="vs-field"><span className="vs-label">{label}{opt && <span className="faint"> (optional)</span>}</span><div className={"vs-chips" + (bad ? " bad" : "")} role="radiogroup" aria-label={label} aria-invalid={!!bad}>{o.map(([k, l]) => <button type="button" role="radio" aria-checked={v === k} key={k} onClick={() => set(opt && v === k ? null : k)}>{l}</button>)}</div>{bad && <span className="err" role="alert">{bad}</span>}</div>;
 
 /** Where the school stands: a bar for how far, a list to choose, and one tap to move it on a step. */
 function Track({ k, v, was, set }: { k: Any; v?: string; was?: string; set: (v: string) => void }) {
@@ -159,8 +126,8 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
           {!fixed && <div className="vs-pick" role="radiogroup" aria-label="Is the school already in HQ?">{[[false, "Already in HQ"], [true, "New school"]].map(([is, l]) => <button type="button" role="radio" aria-checked={v.new_school === is} key={String(l)} onClick={() => { put("new_school")(is); setOther(false); }}>{l}</button>)}</div>}
           {v.new_school ? <>
             <div className="vs-grid"><div className="wide">{F("school_name", { t: "text", label: "School name", req: true }, true)}</div>{F("city", { t: "text", label: "Area or city", req: true })}{F("students", { t: "int", label: "Estimated students", req: true })}
-              {F("fee_range", { t: "select", label: "Annual fee per student", req: true, o: fees.map((x) => [x, x]) })}{mine && F("owner_id", { t: "ref", ref: "person", label: "Assigned salesperson" })}</div>
-            <Pills label="Board" v={v.board || null} set={put("board")} o={boards.map((x) => [x, x])} bad={bad("board")} />
+              <Choose label="Annual fee per student" v={v.fee_range || ""} set={put("fee_range")} bad={bad("fee_range")}>{fees.map((x) => <option key={x}>{x}</option>)}</Choose>
+              <Choose label="Board" v={v.board || ""} set={put("board")} bad={bad("board")}>{boards.map((x) => <option key={x}>{x}</option>)}</Choose>{mine && F("owner_id", { t: "ref", ref: "person", label: "Assigned salesperson" })}</div>
           </> : <>
             {!fixed && F("school_id", { t: "ref", ref: "school", label: "Which school?", req: true })}
             {fixed && bad("school_id") && <span className="err" role="alert">{bad("school_id")}</span>}
@@ -180,7 +147,7 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
           {bad("type") && <span className="err" role="alert">{bad("type")}</span>}
         </Part>
         {k && !v.new_school && v.school_id && <Part title="Where the school stands">
-          {open.length > 1 && !deal && <Pills label="Which sale?" v={cur?.id} set={(x) => set((o) => ({ ...o, deal_id: x, stage: undefined }))} o={open.map((x) => [x.id, x.title])} />}
+          {open.length > 1 && !deal && <Choose label="Which sale?" v={cur?.id || ""} set={(x) => set((o) => ({ ...o, deal_id: x, stage: undefined }))}>{open.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Choose>}
           <Track k={kStages} v={stage} was={cur?.stage} set={put("stage")} />
           {bad("stage") && <span className="err" role="alert">{bad("stage")}</span>}
           {stage && stage !== cur?.stage && PRICED[stage] && <p className="vs-count no"><TriangleAlert aria-hidden />{PRICED[stage]}</p>}
@@ -197,9 +164,9 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
         </Part>
       </>}
       {step === 2 && <Part title="Schedule the next visit" note={closed ? "Optional" : late ? <span className="vs-due late">Overdue since {day(cur.next_on)}</span> : soon ? <span className="vs-due soon">Follow-up due {day(cur.next_on)}</span> : undefined}>
-        <div className="vs-field"><Pills label="Purpose" v={nextOwn ? "other" : v.next_step || null} set={(x) => { setOwnStep(x === "other"); put("next_step")(x === "other" ? "" : x); }} o={[...NEXT.map((x) => [x, x] as [string, ReactNode]), ["other", "Something else"]]} bad={bad("next_step")} />
-          {nextOwn && <input className="in" autoFocus aria-label="Write the purpose" placeholder="Write the purpose" maxLength={160} value={v.next_step || ""} onChange={(x) => put("next_step")(x.target.value)} />}</div>
-        <DayTime on={v.follow_up_on} at={v.follow_up_time} setOn={put("follow_up_on")} setAt={put("follow_up_time")} badOn={bad("follow_up_on")} badAt={bad("follow_up_time")} booked={booked} />
+        <div><Choose label="Purpose" v={nextOwn ? "other" : v.next_step || ""} set={(x) => { setOwnStep(x === "other"); put("next_step")(x === "other" ? "" : x); }} bad={nextOwn ? undefined : bad("next_step")}>{NEXT.map((x) => <option key={x}>{x}</option>)}<option value="other">Something else</option></Choose>
+          {nextOwn && <><input className="in vs-extra" autoFocus aria-label="Write the purpose" placeholder="Write the purpose" maxLength={160} aria-invalid={!!bad("next_step")} value={v.next_step || ""} onChange={(x) => put("next_step")(x.target.value)} />{bad("next_step") && <span className="err" role="alert">{bad("next_step")}</span>}</>}</div>
+        <When on={v.follow_up_on} at={v.follow_up_time} setOn={put("follow_up_on")} setAt={put("follow_up_time")} badOn={bad("follow_up_on")} badAt={bad("follow_up_time")} booked={booked} />
         {v.follow_up_on && v.follow_up_time && <p className="lv-sum" role="status"><BellRing aria-hidden /><span><b>{v.next_step || "Next visit"}</b>{weekday(v.follow_up_on, { weekday: "long", day: "numeric", month: "long" })} at {hour(v.follow_up_time)}. It goes on your tasks, and HQ reminds you 15 minutes before.</span></p>}
       </Part>}
     </div>

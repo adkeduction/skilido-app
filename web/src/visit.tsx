@@ -8,7 +8,7 @@ export const hour = (t: string) => new Date(`2000-01-01T${t}:00`).toLocaleTimeSt
 export const weekday = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 
 /** One question answered from a list. Long lists stay folded away until they are opened. */
-function Choose({ label, v, set, bad, opt, none = "Choose", children }: { label: string; v: string; set: (v: string) => void; bad?: string; opt?: boolean; none?: string; children: ReactNode }) {
+export function Choose({ label, v, set, bad, opt, none = "Choose", children }: { label: string; v: string; set: (v: string) => void; bad?: string; opt?: boolean; none?: string; children: ReactNode }) {
   const id = useId();
   return <div className="vs-field"><label className="vs-label" htmlFor={id}>{label}{opt && <span className="faint"> (optional)</span>}</label><select id={id} className="in" aria-invalid={!!bad} value={v} onChange={(e) => set(e.target.value)}><option value="" disabled={!opt}>{none}</option>{children}</select>{bad && <span className="err" role="alert">{bad}</span>}</div>;
 }
