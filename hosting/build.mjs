@@ -9,7 +9,7 @@ writeFileSync(here("site/_headers"), `/*
   Strict-Transport-Security: max-age=31536000
   X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https://skilido-sales-files.icons-family-club-web.workers.dev; worker-src 'self'; connect-src 'self' https://skilido-sales-files.icons-family-club-web.workers.dev; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
-/assets/*
+/static/*
   Cache-Control: public, max-age=31536000, immutable
 `); writeFileSync(here("site/robots.txt"), "User-agent: *\nAllow: /apply/\nAllow: /og-hiring.png\nDisallow: /\n");
 const bare = new Set(builtinModules), b = await rolldown({ input: here("function.ts"), platform: "node", resolve: { alias: { "@electric-sql/pglite": here("stub/none.js"), "pg-native": here("stub/none.js"), pdfkit: path.join(root, "node_modules/pdfkit/js/pdfkit.standalone.js") } }, plugins: [{ name: "node", resolveId: (id) => (bare.has(id) ? { id: "node:" + id, external: true } : null) }] });

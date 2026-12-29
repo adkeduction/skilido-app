@@ -28,6 +28,8 @@ export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url); if (u.pathname.startsWith("/_files/")) return files(req, env, u.pathname.slice(8));
     if (u.pathname.startsWith("/apply/")) return applyPage(req, env, u);
+    // While a release rolls out, a server may not have a new file yet. The home page must never be saved in its place, or that browser stays broken.
+    if (/^\/(static|assets)\//.test(u.pathname)) { const f = await env.ASSETS.fetch(req); return (f.headers.get("content-type") || "").startsWith("text/html") ? new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } }) : f; }
     if (/^\/api\/(signin|login|join)/.test(u.pathname) && env.SIGNIN && !(await env.SIGNIN.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return Response.json({ error: "Too many tries. Wait a minute." }, { status: 429 });
     if (u.pathname !== "/api" && !u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req); if (u.pathname === "/api/tick" || u.pathname === "/api/live-who") return Response.json({ error: "Not found." }, { status: 404 });
     if (u.pathname === "/api/live") { const { r } = await backend(env, "/api/live-who", { headers: ask(req, env) }); return r.ok ? hub(env).fetch("https://live/open", { method: "POST", body: await r.text(), signal: req.signal }) : new Response(r.body, r); }
