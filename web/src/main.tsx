@@ -57,6 +57,7 @@ Object.assign(SPECIAL, Object.fromEntries(["SALES", "MKT", "OPS", "LOGI", "LND",
 function Home() { const to = salesHome(useBoot()); return to ? <Redirect to={to + location.search} replace /> : <Today />; }
 /** Sales' own "Today" is the front screen itself; a head opening somebody else's day still sees theirs. */
 function MyDayTab() { const b = useBoot(); return b.me.depts.includes("SALES") && !b.me.ceo && !new URLSearchParams(useSearch()).get("person") ? <Today inside /> : <SalesDay />; }
+const incentives = (side: "sales" | "finance") => lazy(() => import("./incentives.tsx").then((m) => ({ default: () => <m.default side={side} /> }))); Object.assign(SPECIAL, { "SALES/incentive": incentives("sales"), "FIN/incentive": incentives("finance") });
 const resourcesTab = () => <Resources inside />; const mailTab = (name: "FinEmails" | "HrEmails") => lazy(() => import("./mailing.tsx").then((m) => ({ default: m[name] })));
 Object.assign(SPECIAL, { "FIN/mail": mailTab("FinEmails"), "HR/mail": mailTab("HrEmails") });   // what HQ emailed, and what did not arrive
 Object.assign(SPECIAL, { "OPS/resource": resourcesTab, "SALES/resource": resourcesTab, "MKT/resource": resourcesTab });   // the shared files, inside the department

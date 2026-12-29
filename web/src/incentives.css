@@ -1,0 +1,30 @@
+/* Incentives: figures, then a card for each school whose bar fills as the school pays. Colours come from hq.css. */
+.app .in-figs{grid-template-columns:1.25fr repeat(4,minmax(0,1fr))}
+.app .fig.in-lead{background:var(--navy);color:#fff}.app .fig.in-lead .soft{color:#c3caf0}.app .fig.in-lead+.fig{border-left:0}
+.in-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:14px;align-items:start}
+.in-school{background:var(--surface);border-radius:var(--r,16px);box-shadow:var(--card);padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.in-school header{display:flex;align-items:flex-start;gap:12px}.in-school h3{margin:0;font-size:17px;font-weight:620;letter-spacing:-.012em;overflow-wrap:anywhere}.in-school header p{margin:2px 0 0}
+.in-school p{margin:0}
+.in-bar{height:10px;border-radius:99px;background:var(--fill2);overflow:hidden}
+.in-bar i{display:block;height:100%;border-radius:99px;background:var(--climb);transition:width .3s cubic-bezier(.2,.8,.2,1)}
+.in-climb dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 0}
+.in-climb dt{font-size:12.5px;color:var(--ink2)}.in-climb dd{margin:2px 0 0;font-weight:600;font-variant-numeric:tabular-nums}.in-climb dd.bad{color:var(--bad)}
+.in-climb dd.in-earn{color:var(--accent-ink)}.in-earn small{display:block;font-weight:450;color:var(--ink2);font-size:12px}
+.in-more summary{cursor:pointer;color:var(--accent-ink);font-weight:580;font-size:13.5px;min-height:32px;display:flex;align-items:center}
+.in-school ul{list-style:none;margin:6px 0 0;padding:0}.in-school li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.in-school li .grow{min-width:0}.in-school li small,.in-due small{display:block;font-size:12.5px;color:var(--ink2);overflow-wrap:anywhere}
+.in-school li>.num{text-align:right}
+.in-stray{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--tint2);border-radius:14px;padding:10px 12px}
+.in-owed{flex-wrap:wrap;gap:10px 14px}.in-owed>.grow{min-width:200px}.app .in-owed b,.app .in-owed .grow>span{display:block}.in-owed .bad{color:var(--bad)}
+.item>.grow>b{display:block;font-weight:580}.item>.grow>b+span{display:block}
+.in-due+.in-due{border-top:1px solid var(--line2);padding-top:12px}
+.in-due-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.in-due-h .grow{min-width:120px}.in-amt{font-size:20px;font-weight:620;letter-spacing:-.02em}
+@media (max-width:1100px){.app .in-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.app .fig.in-lead{grid-column:1/-1}}
+@media (max-width:640px){.in-school{padding:16px}.in-climb dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.in-bar i{transition:none}}
+.app .in-find{display:block;width:100%;max-width:360px;margin:0 0 12px;border-radius:99px}
+.app .in-next{margin-top:14px}
+.app .in-figs .fig b{font-size:clamp(20px,1.75vw,27px);white-space:nowrap}.app .in-figs .fig{min-width:0;padding-inline:clamp(14px,1.3vw,22px)}
+/* one sheet of figures, not five separate tiles */
+.app .in-figs .fig{border-radius:0;box-shadow:none}
+@media (max-width:1100px){.app .in-figs .fig:not(.in-lead){border-left:0;border-top:1px solid var(--line)}.app .in-figs .fig:not(.in-lead):nth-child(odd){border-left:1px solid var(--line)}.app .in-figs .fig:last-child{grid-column:auto}}

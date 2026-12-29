@@ -1,4 +1,5 @@
 import { halfDays, lateCount } from "./punch.ts";
+import { onReceipt } from "./incentives.ts";
 // Finance. Everything here ends in `post()`: one balanced ledger entry. Reports only ever read the ledger.
 import { audit, ceoId, headOf, nextKey, notify, setting, type Ctx } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
@@ -56,7 +57,7 @@ export async function saveInvoice(c: Ctx, b: Row, id?: string, extra: Row = {}):
 export async function usedRef(c: Ctx, ref: string, side: "in" | "out", not: string | null = null, doc: string | null = null): Promise<string | null> {
   const k = String(ref || "").trim().toLowerCase(); if (!k) return null;
   const hit = side === "in" ? await c.one("select 'invoice '||coalesce(i.number,'') what from receipt r join invoice i on i.id=r.invoice_id where lower(btrim(r.reference))=$1 and ($3::uuid is null or r.invoice_id<>$3) union all select 'entry '||key from entry where way='in' and voided_at is null and lower(btrim(reference))=$1 and ($2::uuid is null or id<>$2) limit 1", [k, not, doc])
-    : await c.one("select 'bill '||b.key what from bill_payment p join bill b on b.id=p.bill_id where lower(btrim(p.reference))=$1 and ($3::uuid is null or p.bill_id<>$3) union all select 'entry '||key from entry where way='out' and voided_at is null and lower(btrim(reference))=$1 and ($2::uuid is null or id<>$2) limit 1", [k, not, doc]);
+    : await c.one("select 'bill '||b.key what from bill_payment p join bill b on b.id=p.bill_id where lower(btrim(p.reference))=$1 and ($3::uuid is null or p.bill_id<>$3) union all select 'entry '||key from entry where way='out' and voided_at is null and lower(btrim(reference))=$1 and ($2::uuid is null or id<>$2) union all select 'a sales incentive payout' from incentive_payout where lower(btrim(reference))=$1 limit 1", [k, not, doc]);
   return hit ? `Reference ${String(ref).trim()} is already recorded, on ${hit.what}. A bank reference is used once.` : null;
 }
 const tdsOf = (v: any, most: number) => { const t = Number(v || 0); if (!Number.isSafeInteger(t) || t < 0 || t >= most) throw bad("TDS should be less than the amount.", "tds"); return t; };
@@ -82,7 +83,7 @@ export async function receive(c: Ctx, id: string, b: Row) {
   await c.q("insert into receipt(invoice_id,on_date,amount,tds,mode,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [id, on, a, tds, String(b.mode || "Bank transfer"), ref, j, c.sys ? null : c.me.id, c.sample]);
   const paid = r.paid + a + tds; await c.q("update invoice set paid=$2, stage=$3, rev=rev+1, updated_at=hq_now() where id=$1", [id, paid, paid === r.total ? "paid" : "part_paid"]);
   await audit(c, "received", "invoice", id, r.number, { amount: a, tds, reference: ref }); c.touched.add("invoice");
-  c.touched.add("school"); if (r.deal_id) { if (r.part === "advance" && paid === r.total) { await tickAuto(c, r.deal_id, "money"); await startIfPaid(c, r.deal_id); } const d = await c.one("select owner_id from deal where id=$1", [r.deal_id]); await notify(c, d?.owner_id, `Payment received from ${r.bill_to}`, { href: `?r=school:${r.school_id}` }); }
+  c.touched.add("school"); if (r.deal_id) await onReceipt(c, r.deal_id); if (r.deal_id) { if (r.part === "advance" && paid === r.total) { await tickAuto(c, r.deal_id, "money"); await startIfPaid(c, r.deal_id); } const d = await c.one("select owner_id from deal where id=$1", [r.deal_id]); await notify(c, d?.owner_id, `Payment received from ${r.bill_to}`, { href: `?r=school:${r.school_id}` }); }
 }
 export const goodMail = (s?: string | null) => (/^[^\s,;@]+@[^\s,;@]+\.[^\s,;@]+$/.test((s || "").trim()) ? s!.trim() : null);
 /** The email as it will go: who it is to, what it says and the file with it. The screen shows exactly this before anything is sent. Skilido's registered address for the school comes first; the one typed on the invoice is for bills with no school record. */
@@ -159,7 +160,7 @@ export function parseCsv(s: string): string[][] { const out: string[][] = [[""]]
 const FREE = "l.account='1000' and not exists(select 1 from bank_txn t where t.line_id=l.id) and not exists(select 1 from journal x where x.reverses=j.id) and j.reverses is null";
 /** Matches a bank line only when exactly one ledger entry fits: same amount, within 5 days, and the reference agrees when both sides have one. */
 async function autoMatch(c: Ctx) { let n = 0; for (const t of await c.q("select * from bank_txn where line_id is null order by on_date")) { const f = await candidates(c, t), ref = norm(t.reference), exact = ref ? f.filter((x) => norm(x.reference) === ref) : [], pick = exact.length === 1 ? exact[0] : !exact.length && f.length === 1 && (!ref || !f[0].reference) ? f[0] : null; if (pick) { await c.q("update bank_txn set line_id=$2 where id=$1", [t.id, pick.id]); n++; } } return n; }
-const candidates = (q: Q, t: Row) => q.q(`select l.id, j.on_date, j.memo, (l.debit-l.credit)::bigint amount, coalesce((select reference from receipt where journal_id=j.id),(select reference from bill_payment where journal_id=j.id),'') reference from journal_line l join journal j on j.id=l.journal_id where ${FREE} and l.debit-l.credit=$1 and j.on_date between $2::date-5 and $2::date+5 order by abs(j.on_date-$2::date)`, [t.amount, t.on_date]);
+const candidates = (q: Q, t: Row) => q.q(`select l.id, j.on_date, j.memo, (l.debit-l.credit)::bigint amount, coalesce((select reference from receipt where journal_id=j.id),(select reference from bill_payment where journal_id=j.id),(select reference from incentive_payout where journal_id=j.id),'') reference from journal_line l join journal j on j.id=l.journal_id where ${FREE} and l.debit-l.credit=$1 and j.on_date between $2::date-5 and $2::date+5 order by abs(j.on_date-$2::date)`, [t.amount, t.on_date]);
 export async function matchBank(c: Ctx, id: string, lineId: number | null) { money(c); const t = await c.one("select * from bank_txn where id=$1", [id]); if (!t) throw missing(); if (lineId && !(await candidates(c, t)).some((x) => Number(x.id) === Number(lineId))) throw bad("That ledger entry doesn't match this bank line."); await c.q("update bank_txn set line_id=$2 where id=$1", [id, lineId]); await audit(c, lineId ? "matched" : "unmatched", "bank", id, t.description); c.touched.add("bank"); }
 export async function bank(q: Q) {
   const rows = await q.q("select t.*, j.memo matched from bank_txn t left join journal_line l on l.id=t.line_id left join journal j on j.id=l.journal_id order by t.line_id is not null, t.on_date desc limit 200");
