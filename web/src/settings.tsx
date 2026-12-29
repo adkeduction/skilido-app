@@ -20,7 +20,7 @@ const Line = ({ t, sub, children }: { t: string; sub?: string; children?: any })
 export default function Settings() {
   const q = useGet("/me/settings"), me = useGet("/me");
   return <Load q={q}>{(d: Any) => <div className="st">
-    {d.viewing && <p className="note">You are looking at someone else's screens. Nothing can be changed, and their private routine and reminders are not shown.</p>}
+    {d.viewing && <p className="note">You are on someone else's screens. These settings stay theirs, and their private routine and reminders are not shown.</p>}
     <Details d={d} mine={me.data?.private || {}} />
     <Hours work={d.work} off={d.viewing} />
     <Routine d={d} />
