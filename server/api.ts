@@ -67,7 +67,7 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
   app.post("/as", async (c) => { if (!o.demo) throw missing(); const b = await body(c); if (!isId(b.id) || !(await db.one("select 1 from person where id=$1 and status='active'", [b.id]))) throw missing(); keep(c, await P.startSession(db, b.id)); return c.json({ ok: true }); });
   app.post("/logout", async (c) => { const t = getCookie(c, cookie); if (t) await db.q("delete from signin where hash=$1", [P.sha(t)]); deleteCookie(c, cookie, { path: "/", secure: !!o.secure }); deleteCookie(c, vcookie, { path: "/", secure: !!o.secure }); deleteCookie(c, pcookie, { path: "/", secure: !!o.secure }); return c.json({ ok: true }); });
   // The CEO and Super Admins can open another person's HQ to see what they see. The CEO only looks. A Super Admin can also act there, as that person, and the activity record names the Super Admin.
-  // Chats and concerns stay private, live messages stay the signed-in person's own, and nobody else can change a person's sign-in, signature, bank details or alerts.
+  // A Super Admin can read that person's chats there but never write in them. Concerns stay private, live messages stay the signed-in person's own, and nobody else can change a person's sign-in, signature, bank details or alerts.
   app.use("*", async (c, next) => {
     const me = await P.whoIs(db, getCookie(c, cookie)); if (!me) return c.json({ error: "Please sign in." }, 401); c.set("me", me);
     const as = me.admin ? getCookie(c, vcookie) : undefined, at = c.req.path.replace(/^\/api/, "");
@@ -76,7 +76,8 @@ export function makeApi(db: Db, o: { demo?: boolean; secure?: boolean; /** The a
       if (them && (me.ceo || !them.ceo)) {
         if (c.req.method !== "GET" && !me.superAdmin) return c.json({ error: `You are looking at ${them.name}'s screens. Nothing can be changed from here.` }, 403);
         if (c.req.method !== "GET" && /^\/(signin|signature|push|me\/(bio|bank))(\/|$)/.test(at)) return c.json({ error: `Sign-in, signature, bank details and alerts stay ${them.name}'s own.` }, 403);
-        if (/^\/(chat|growth\/concerns)/.test(at)) return c.json({ error: "Chats and concerns are private." }, 403);
+        const reading = me.superAdmin && c.req.method === "GET" && !/^\/chat\/safety/.test(at);
+        if (/^\/growth\/concerns/.test(at) || (/^\/chat/.test(at) && !reading)) return c.json({ error: "Chats and concerns are private." }, 403);
         c.set("me", me.superAdmin ? { ...them, by: { id: me.id, name: me.name } } : them); c.set("real", me);
       }
     }

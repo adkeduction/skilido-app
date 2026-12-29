@@ -23,7 +23,9 @@ test("A Super Admin can act on anyone's screens, the CEO's too, and the record n
     const r = await as(v.cookie, "POST", "/r/task", { title: `Made for ${who.id}` }); assert.equal(r.status, 200, JSON.stringify(r.body));
     const a = (await w.db.one("select actor_id, detail from audit order by id desc limit 1"))!; assert.equal(a.actor_id, W.opsstaff.id); assert.ok(a.detail.as);
     for (const [p, b] of [["/me/bio/start", {}], ["/me/bank", {}], ["/push", {}], ["/signature/remove", {}], ["/chat", {}]] as const) assert.equal((await as(v.cookie, "POST", p, b)).status, 403, p);
-    for (const p of ["/chat", "/growth/concerns"]) assert.equal((await as(v.cookie, "GET", p)).status, 403, p);
+    assert.equal((await as(v.cookie, "GET", "/growth/concerns")).status, 403);
+    const list = await as(v.cookie, "GET", "/chat"); assert.equal(list.status, 200); assert.deepEqual(list.body.watch, [], "their own chats only, as they see them");
+    assert.equal((await as(v.cookie, "GET", `/chat/${list.body.chats[0].id}`)).status, 200); assert.equal((await as(v.cookie, "GET", "/chat/safety")).status, 403); assert.equal((await as(v.cookie, "POST", `/chat/${list.body.chats[0].id}`, { body: "Hi", tag: crypto.randomUUID() })).status, 403);
   }
 });
 test("Opening someone's screens is written down under the person who looked", async () => {
