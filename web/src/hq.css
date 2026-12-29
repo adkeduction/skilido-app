@@ -105,7 +105,7 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 .app.chatting>.main{padding:0}.app .full{overflow:hidden}
 .app .st-board{background:var(--navy);border-radius:var(--r)}.app .viewing{background:var(--navy);border-radius:99px}
 .app .ol li,.app .od-list li{border-radius:18px;padding:15px 18px 15px 22px}.app .sv-filters button{border-radius:18px;box-shadow:var(--card)}.app .sv-filters button[aria-pressed=true]{background:var(--navy)}
-.gate{background:var(--navy)}.gate>div{background:#fff;border-radius:28px;padding:32px}.gate .list{box-shadow:none;max-height:56dvh;overflow:auto;margin-inline:-12px}
+.gate{background:var(--navy)}.gate:not(.art)>div{background:#fff;border-radius:28px;padding:32px}.gate .list{box-shadow:none;max-height:56dvh;overflow:auto;margin-inline:-12px}
 
 @media (min-width:901px) and (max-width:1320px){.climb{display:none}.app .top1.lead .tb>:not(.climb){padding-right:0}}
 @media (max-width:1180px){:root{--side:214px}.app .tv strong{font-size:31px}.app .tb{padding:18px 18px 16px}.app .tf{margin-inline:18px}.app .kv{font-size:28px}.app .tabs a{padding-inline:16px}}
@@ -160,7 +160,7 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
   /* looking at someone else's screens: a thin strip resting on the bar, never over the page */
   .app:has(>.viewing){--held:44px}.app>.viewing{left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:13;height:44px;max-width:none;padding:0 8px 0 16px;border-radius:0;background:#fdf0cd;color:#4a3800;box-shadow:none;font-size:13.5px}.app>.viewing span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app>.viewing .btn{height:34px;background:#fff;color:var(--ink)}
   .app.chatting>.main{padding:0}.app .full{height:calc(100dvh - 58px)}.app.talking .full{height:100dvh}
-  .gate{padding:16px}.gate>div{padding:26px 22px}
+  .gate{padding:16px}.gate:not(.art)>div{padding:26px 22px}
 }
 /* rows become cards: name and state on top, the rest under it with its heading. Sorting stays, as a line of choices */
 @media (max-width:700px){
