@@ -55,6 +55,7 @@ Object.assign(SPECIAL, { "OPS/overview": desk("OpsHome"), "OPS/launch": ops("Ops
 function Home() { const to = salesHome(useBoot()); return to ? <Redirect to={to + location.search} replace /> : <Today />; }
 /** Sales' own "Today" is the front screen itself; a head opening somebody else's day still sees theirs. */
 function MyDayTab() { const b = useBoot(); return b.me.depts.includes("SALES") && !b.me.ceo && !new URLSearchParams(useSearch()).get("person") ? <Today inside /> : <SalesDay />; }
+const incentives = (side: "sales" | "finance") => lazy(() => import("./incentives.tsx").then((m) => ({ default: () => <m.default side={side} /> }))); Object.assign(SPECIAL, { "SALES/incentive": incentives("sales"), "FIN/incentive": incentives("finance") });
 const resourcesTab = () => <Resources inside />; Object.assign(SPECIAL, { "OPS/resource": resourcesTab, "SALES/resource": resourcesTab, "MKT/resource": resourcesTab });   // the shared files, inside the department
 function Work() {
   const [path] = useLocation(), b = useBoot(), go = useGo(), shown = useDeferredValue(path), read = (p: string) => { const [, , dc, tc, id] = p.split("/"), d0 = b.work.find((x: Any) => x.code === dc), groups = d0 ? groupsOf(b, d0) : [], d = d0 && { ...d0, groups, tabs: groups.flatMap((g) => g.parts) }, gone = d0 && tc && d0.tabs.some((x: Any) => x.id === tc) ? movedTo(b, dc, tc) : ""; return { d, id, gone, t: d?.tabs.find((x: Any) => x.id === tc) || d?.tabs[0] }; }, { d, t, gone } = read(path), now = read(shown), bar = useRef<HTMLDivElement>(null), way = useRef("in");
