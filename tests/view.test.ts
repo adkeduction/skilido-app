@@ -6,16 +6,25 @@ let w: World, W: World["who"]; before(async () => { w = await world(); W = w.who
 const look = async (who: string, at: string) => { const r = await call(w.app, "POST", "/view", { id: at }, { cookie: W[who].cookie }), set = r.res.headers.get("set-cookie") || ""; return { status: r.status, cookie: `${W[who].cookie}; ${set.split(";")[0]}` }; };
 const as = (cookie: string, method: string, path: string, body?: any) => call(w.app, method, path, body, { cookie });
 
-test("A Super Admin sees a member's HQ as they do, and can change nothing there", async () => {
-  const v = await look("opsstaff", W.fellow1.id); assert.equal(v.status, 200);
+test("The CEO sees a member's HQ as they do, and can change nothing there", async () => {
+  const v = await look("dileep", W.fellow1.id); assert.equal(v.status, 200);
   const boot = (await as(v.cookie, "GET", "/boot")).body; assert.equal(boot.me.id, W.fellow1.id); assert.equal(boot.canView, false); assert.ok(boot.viewing);
   assert.equal((await as(v.cookie, "GET", "/me")).status, 200);
   const before = (await w.db.one("select (select count(*) from task)::int t, (select count(*) from audit)::int a"))!;
   for (const [m, p, b] of [["POST", "/r/task", { title: "Written in someone's name" }], ["POST", "/me/details", { phone: "1" }], ["POST", "/notes/read", {}]] as const) assert.equal((await as(v.cookie, m, p, b)).status, 403, p);
   assert.deepEqual((await w.db.one("select (select count(*) from task)::int t, (select count(*) from audit)::int a")), before);
   for (const p of ["/chat", "/growth/concerns"]) assert.equal((await as(v.cookie, "GET", p)).status, 403, p);
-  assert.equal((await as(v.cookie, "GET", "/live-who")).body.id, W.opsstaff.id, "live messages stay the signed-in person's own");
+  assert.equal((await as(v.cookie, "GET", "/live-who")).body.id, W.dileep.id, "live messages stay the signed-in person's own");
   assert.equal((await as(v.cookie, "POST", "/view/stop", {})).status, 200);
+});
+test("A Super Admin can act on anyone's screens, the CEO's too, and the record names the Super Admin", async () => {
+  for (const who of [W.fellow1, W.dileep]) {
+    const v = await look("opsstaff", who.id); assert.equal((await as(v.cookie, "GET", "/boot")).body.viewing.act, true);
+    const r = await as(v.cookie, "POST", "/r/task", { title: `Made for ${who.id}` }); assert.equal(r.status, 200, JSON.stringify(r.body));
+    const a = (await w.db.one("select actor_id, detail from audit order by id desc limit 1"))!; assert.equal(a.actor_id, W.opsstaff.id); assert.ok(a.detail.as);
+    for (const [p, b] of [["/me/bio/start", {}], ["/me/bank", {}], ["/push", {}], ["/signature/remove", {}], ["/chat", {}]] as const) assert.equal((await as(v.cookie, "POST", p, b)).status, 403, p);
+    for (const p of ["/chat", "/growth/concerns"]) assert.equal((await as(v.cookie, "GET", p)).status, 403, p);
+  }
 });
 test("Opening someone's screens is written down under the person who looked", async () => {
   await look("opsstaff", W.shabana.id);
