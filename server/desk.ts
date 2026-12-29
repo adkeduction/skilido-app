@@ -36,6 +36,12 @@ export async function logActivity(c: Ctx, b: Row) {
   if (!MODES.includes(b.type) && !["Meeting", "Demo"].includes(b.type)) throw bad("Choose how you were in touch.", "type");
   if (!out) throw bad("Write what happened.", "outcome");
   if (b.fee_range && !FEE_RANGES.includes(b.fee_range)) throw bad("Choose the fee range from the list.", "fee_range");
+  const role = word(b.person_role), phone = word(b.phone, 20), knownFee = (x: unknown) => !!x && x !== "Not yet known";
+  const needPerson = (hasRole: unknown, hasPhone: unknown) => {
+    if (!hasRole) throw bad("Write their designation.", "person_role");
+    if (!hasPhone) throw bad("Write their mobile number.", "phone");
+  };
+  if (phone && (!/^\+?[\d\s-]+$/.test(phone) || phone.replace(/\D/g, "").length < 10)) throw bad("Write a mobile number of at least 10 digits.", "phone");
   const target = String(b.stage || deal?.stage || "lead"), waiting = ["won", "lost", "on_hold"].includes(target);
   // every open opportunity leaves this form with a next step and when it happens; a closed one leaves with why
   if (b.follow_up_on && (!isDate(b.follow_up_on) || b.follow_up_on < today())) throw bad("Choose a follow-up date from today on.", "follow_up_on");
@@ -45,19 +51,22 @@ export async function logActivity(c: Ctx, b: Row) {
   if (target === "on_hold" && !word(b.hold_reason) && !deal?.hold_reason) throw bad("Say why it is on hold.", "hold_reason");
   if (b.new_school) {   // a school HQ hasn't seen: it, the person met and a deal to follow up are added with the visit
     const name = word(b.school_name), city = word(b.city), met = word(b.person_name);
-    if (!name) throw bad("Write the school's name.", "school_name"); if (!city) throw bad("Write the area or city.", "city"); if (!(Number(b.students) > 0)) throw bad("Write how many students it has.", "students"); if (!met) throw bad("Write who you met.", "person_name");
+    if (!name) throw bad("Write the school's name.", "school_name"); if (!city) throw bad("Write the area or city.", "city"); if (!(Number(b.students) > 0)) throw bad("Write how many students it has.", "students"); if (!b.board) throw bad("Choose the board.", "board"); if (!knownFee(b.fee_range)) throw bad("Choose the annual fee per student.", "fee_range"); if (!met) throw bad("Write who you met.", "person_name"); needPerson(role, phone);
     if (await c.one("select 1 from school where lower(name)=lower($1) and lower(city)=lower($2)", [name, city])) throw bad("This school is already in HQ. Search for it instead.", "school_name");
     const school = await create(c, "school", { name, city, board: b.board || null, students: Number(b.students), fee_range: b.fee_range || "Not yet known", contact_name: met, contact_role: word(b.person_role) || null, phone: word(b.phone, 20) || null, ...(b.owner_id ? { owner_id: b.owner_id } : {}) });
     b.school_id = school.id; deal = await read(c, c.me, "deal", (await create(c, "deal", { title: name, school_id: school.id, students: Number(b.students), source: b.type === "Referral" ? "Referral" : "Visit", ...(b.owner_id ? { owner_id: b.owner_id } : {}) })).id);
   }
   if (!isId(b.school_id)) throw bad("Choose the school.", "school_id");
   if (!(await c.one(`select 1 from school r where id=$1 and ${pickSql(c.me)}`, [b.school_id]))) throw bad("Choose a school from the list.", "school_id");
-  // what the school already told us is kept on the school, so nobody types it twice
-  if (!b.new_school && (Number(b.students) > 0 || b.fee_range)) {
-    const s = (await c.one("select name, students, fee_range from school where id=$1", [b.school_id]))!, students = Number(b.students) > 0 ? Number(b.students) : s.students, fee = b.fee_range || s.fee_range;
-    if (students !== s.students || fee !== s.fee_range) { await c.q("update school set students=$2, fee_range=$3, rev=rev+1, updated_at=hq_now() where id=$1", [b.school_id, students, fee]); await audit(c, "updated school details", "school", b.school_id, s.name, { students, fee_range: fee }); c.touched.add("school"); }
-  }
-  if (b.contact_id && !(isId(b.contact_id) && (await c.one("select 1 from contact where id=$1 and school_id=$2", [b.contact_id, b.school_id])))) throw bad("Choose someone from this school.", "contact_id"); if (!deal) { const mine = await c.q("select id from deal where school_id=$1 and owner_id=$2 and closed_at is null", [b.school_id, c.me.id]); if (mine.length === 1) deal = await read(c, c.me, "deal", mine[0].id); }
+  // a known school's own details are read here and changed only in its profile
+  if (!b.new_school) { const s = (await c.one("select board, fee_range from school where id=$1", [b.school_id]))!; if (!s.board || !knownFee(s.fee_range)) throw bad("Add the board and annual fee in the school's profile first.", "school_id"); }
+  if (b.contact_id && !(isId(b.contact_id) && (await c.one("select 1 from contact where id=$1 and school_id=$2", [b.contact_id, b.school_id])))) throw bad("Choose someone from this school.", "contact_id");
+  if (!b.contact_id && !word(b.person_name)) throw bad("Write who you were in touch with.", "person_name");
+  // the person needs a designation and a mobile number; blanks on a saved contact are filled, nothing is overwritten
+  const same = b.contact_id ? await c.one("select id, name, role, phone from contact where id=$1", [b.contact_id]) : await c.one("select id, name, role, phone from contact where school_id=$1 and lower(name)=lower($2)", [b.school_id, word(b.person_name)]);
+  needPerson(same?.role || role, same?.phone || phone);
+  if (same && ((!same.role && role) || (!same.phone && phone))) { await c.q("update contact set role=coalesce(nullif(role,''),$2), phone=coalesce(nullif(phone,''),$3), rev=rev+1, updated_at=hq_now() where id=$1", [same.id, role || null, phone || null]); await audit(c, "added contact details", "contact", same.id, same.name, { role: same.role || role, phone: same.phone || phone }); c.touched.add("contact"); }
+  if (!deal) { const mine = await c.q("select id from deal where school_id=$1 and owner_id=$2 and closed_at is null", [b.school_id, c.me.id]); if (mine.length === 1) deal = await read(c, c.me, "deal", mine[0].id); }
   // a school HQ knows but nobody is selling to yet: picking a stage opens its sale
   if (!deal && b.start_sale && b.stage) { const s = (await c.one("select name, students from school where id=$1", [b.school_id]))!; deal = await read(c, c.me, "deal", (await create(c, "deal", { title: s.name, school_id: b.school_id, students: s.students || null, source: b.type === "Referral" ? "Referral" : "Visit" })).id); }
   if (!b.contact_id && word(b.person_name)) { const name = word(b.person_name), known = await c.one("select id from contact where school_id=$1 and lower(name)=lower($2)", [b.school_id, name]); b.contact_id = known?.id || (await create(c, "contact", { name, school_id: b.school_id, role: word(b.person_role) || null, phone: word(b.phone, 20) || null })).id; b.met = b.met || [name, word(b.person_role)].filter(Boolean).join(", "); }

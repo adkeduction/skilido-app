@@ -1,8 +1,8 @@
 .dlg.vs-dlg{width:min(760px,calc(100vw - 24px))}
-.db.vs{display:grid;gap:22px}
+.db.vs{display:grid;gap:22px;align-content:start;min-height:min(460px,62dvh)}
 .vs-pick{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--fill)}
 .vs-pick button{min-height:40px;border-radius:11px;text-align:center;font-weight:600;font-size:14px;color:var(--ink2);min-width:0;transition:background-color .16s var(--ease),color .16s var(--ease)}
-.vs-pick [aria-checked=true]{background:var(--surface);color:var(--ink);box-shadow:var(--card)}
+.vs-pick [aria-checked=true],.vs-pick [aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:var(--card)}
 .vs-part{border:0;margin:0;padding:0;display:grid;gap:12px;min-width:0}
 .vs-part legend{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;width:100%;padding:0 0 8px;margin-bottom:12px;border-bottom:1px solid var(--line);font-size:16px;font-weight:650}
 .vs-part legend small{font-size:12.5px;font-weight:500;color:var(--ink3)}
@@ -28,25 +28,35 @@
 .vs-bar{display:flex;gap:4px}.vs-bar i{flex:1;height:8px;border-radius:999px;background:var(--fill2)}
 .vs-bar i.done{background:var(--accent)}.vs-bar.hold i{background:var(--warn-soft)}.vs-bar.lost i{background:var(--bad-soft)}
 .vs-stage{display:flex;gap:8px;flex-wrap:wrap}.vs-stage select{flex:1;min-width:200px}.vs-stage .btn{min-height:44px}.vs-stage svg{width:16px}
-.vs-days{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
-.vs-days button{display:grid;justify-items:center;align-content:center;gap:1px;width:100%;min-height:66px;padding:8px 2px;border-radius:12px;background:var(--fill);text-align:center}
+.vs-days{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px;scrollbar-width:thin;min-width:0}
+.vs-days>button,.vs-days>.vs-other{flex:0 0 62px;scroll-snap-align:start}
+.vs-days button{display:grid;flex-shrink:0;justify-items:center;align-content:center;gap:1px;width:100%;min-height:66px;padding:8px 2px;border-radius:12px;background:var(--fill);text-align:center}
 .vs-days small{font-size:11.5px;color:var(--ink3)}.vs-days b{font-size:19px;font-weight:700;line-height:1.1}.vs-days svg{width:20px;height:20px;color:var(--accent-ink)}
 .vs-days [aria-checked=true],.vs-days .vs-day.on{background:var(--accent);color:#fff}.vs-days [aria-checked=true] small,.vs-days .on small{color:#fff}
 .vs-days[aria-invalid=true],.vs-slots[aria-invalid=true]{border-radius:12px;box-shadow:0 0 0 1px var(--bad)}
-.vs-slots{display:grid;gap:6px}
-.vs-slot{display:grid;grid-template-columns:82px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
-.vs-slot>span:first-child{font-size:12.5px;color:var(--ink3)}
-.vs-slot button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;border-radius:10px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
-.vs-slot button:disabled{opacity:.35;cursor:default}
-.vs-slot button.busy::after{content:"";position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:999px;background:var(--warn-dot)}
-.vs-slot [aria-checked=true],.vs-slot .vs-odd.on{background:var(--accent);color:#fff}
-.vs-slot svg{width:15px}
+.vs-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.vs-slots button{display:grid;place-content:center;justify-items:center;min-height:44px;border-radius:12px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
+.vs-slots button:disabled{opacity:.4;cursor:default}.vs-slots small{font-size:11px;font-weight:600;color:var(--warn)}
+.vs-slots [aria-checked=true]{background:var(--accent);color:#fff}
 .vs-other{position:relative;display:block;min-width:0}.vs-other input{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
 .vs-taken{padding:10px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:13px}
 .vs-taken ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px;color:var(--ink)}.vs-taken li{display:flex;gap:10px}.vs-taken li span{flex:none;min-width:62px;font-weight:650}
 .vs-sum{display:flex;gap:12px;align-items:center;margin:0;padding:14px 16px;border-radius:14px;background:var(--navy);color:#fff}
 .vs-sum svg{width:22px;height:22px;flex:none;color:var(--sun)}.vs-sum span{display:grid;font-size:13.5px}.vs-sum b{font-size:15.5px}
-@media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-days{grid-template-columns:repeat(4,minmax(0,1fr))}.vs-slot{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-slot>span:first-child{grid-column:1/-1}.vs-stage .btn{width:100%;justify-content:center}}
+.vs-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:0 var(--vs-pad,20px) 12px}
+.vs-steps button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 0 6px;border-bottom:3px solid var(--line);font-weight:600;font-size:13.5px;color:var(--ink3);text-align:left}
+.vs-steps i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:999px;background:var(--fill2);font-style:normal;font-size:12px;color:var(--ink2)}
+.vs-steps svg{width:13px;height:13px}
+.vs-steps button.done{color:var(--ink);border-color:var(--accent)}.vs-steps .done i{background:var(--accent);color:#fff}
+.vs-steps [aria-current=step]{color:var(--accent-ink);border-color:var(--accent)}.vs-steps [aria-current=step] i{background:var(--navy);color:#fff}
+.vs-school{display:grid;gap:10px;padding:14px 16px;border-radius:16px;background:var(--accent-soft)}
+.vs-school header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.vs-school header b{font-size:16px}
+.vs-school header .btn{gap:4px}.vs-school header svg{width:15px}
+.vs-school dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;margin:0}
+.vs-school dt{font-size:12px;color:var(--ink2)}.vs-school dd{margin:0;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.vs-school .gap dd{color:var(--warn)}
+.vs-more summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:600;font-size:13.5px;color:var(--accent-ink)}.vs-more[open] summary{margin-bottom:8px}
+@media (max-width:600px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-slots{grid-template-columns:repeat(3,minmax(0,1fr))}.vs-stage .btn{width:100%;justify-content:center}.vs-school dl{grid-template-columns:repeat(2,minmax(0,1fr))}.vs-steps button{flex-direction:column;gap:4px;font-size:12px;text-align:center}}
 /* A day in Sales: the one thing to do, then what still needs proof. */
 .sd-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center;margin-bottom:16px;padding:22px 24px;border-radius:20px;color:#fff;background:linear-gradient(120deg,var(--navy),#1f55c4)}
 .sd-hero h2{font-size:24px;letter-spacing:-.025em;color:#fff}

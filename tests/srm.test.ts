@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
 import { LAKH, pdf, product, refused, world, type World } from "./help.ts"; import { setClock } from "../server/util.ts"; import { runJobs } from "../server/jobs.ts";
 let w: World, W: World["who"], p3l = "", leap = "", spot = "", school = "", deal = "", pr = "";
-const log = (who: string, b: any) => W[who].try("POST", "/sales/log", { type: "Visit", outcome: "Met the principal", next_step: "Follow up", follow_up_on: "2026-09-20", follow_up_time: "11:00", ...b });
+const log = (who: string, b: any) => W[who].try("POST", "/sales/log", { type: "Visit", outcome: "Met the principal", person_name: "A Contact", person_role: "Principal", phone: "98480 00002", next_step: "Follow up", follow_up_on: "2026-09-20", follow_up_time: "11:00", ...b });
 const line = (product_id: string, o: any = {}) => ({ product_id, class_from: 1, class_to: 5, students: 200, asked_pct: 25, why: "A large group joining at once", ...o });
 const body = (lines: any[], o: any = {}) => ({ deal_id: deal, academic_year: "2027-28", terms: "40% on signing, the rest in 90 days", advance: LAKH, lines, ...o });
 const stage = async () => (await w.db.one("select stage from deal where id=$1", [deal]))!.stage;
@@ -19,7 +19,7 @@ test("Only the CEO or Operations sets programme prices", async () => {
   assert.equal(Number((await w.db.one("select price from product where id=$1", [leap]))!.price), 1500_00);
 });
 test("A first contact must say how, what next and when; then a follow-up lands on the salesperson's list", async () => {
-  const NEW = { new_school: true, school_name: "Lotus School", city: "Guntur", students: 600, person_name: "R. Devi", person_role: "Principal", fee_range: "₹40,000–₹60,000" };
+  const NEW = { new_school: true, school_name: "Lotus School", city: "Guntur", students: 600, person_name: "R. Devi", person_role: "Principal", fee_range: "₹40,000–₹60,000", board: "CBSE" };
   for (const miss of [{ type: "" }, { next_step: "" }, { follow_up_on: null }, { follow_up_time: null }]) refused(await log("fellow1", { ...NEW, ...miss }));
   const r = await log("fellow1", { ...NEW, type: "WhatsApp" }); assert.equal(r.status, 200, JSON.stringify(r.body)); deal = r.body.deal_id; school = (await w.db.one("select school_id from deal where id=$1", [deal]))!.school_id;
   const t = await w.db.q("select owner_id, due_on from task where deal_id=$1 and stage<>'done'", [deal]); assert.equal(t.length, 1); assert.equal(t[0].owner_id, W.fellow1.id); assert.equal(t[0].due_on, "2026-09-20");
