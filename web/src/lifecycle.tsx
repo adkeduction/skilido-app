@@ -12,7 +12,7 @@ export default function Lifecycle() {
   const q = useGet<Any>(`/lifecycle?${new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()}`);
   const see = (href: string) => { setOpen(null); go(href.startsWith("/") ? href : "?r=" + href); };
   const pick = (k: keyof typeof f, label: string, o: [string, string][]) => <select className="in" style={{ width: "auto", flex: "1 1 140px", maxWidth: 220 }} aria-label={label} value={f[k]} onChange={(e) => set({ ...f, [k]: e.target.value })}>{o.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>;
-  return <><Head title="School lifecycle" />
+  return <>{!location.pathname.startsWith("/w/") && <Head title="School lifecycle" />}
     <Load q={q}>{(d) => <>
       <div className="row wrap" style={{ marginBottom: 14 }}>
         {pick("period", "Period", [["month", "This month"], ["quarter", "This quarter"], ["year", "This financial year"], ["all", "All time"]])}

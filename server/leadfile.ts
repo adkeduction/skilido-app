@@ -20,7 +20,7 @@ export async function readLeads(q: Q, me: Me, file: Buffer, platform: string) {
   return { rows: await vet(q, rows), found: Object.keys(col) };
 }
 export async function addLeads(c: Ctx, b: Row) {
-  may(c.me); if (!Array.isArray(b.rows) || !b.rows.length || b.rows.length > 500) throw bad("There is nothing to add.");
+  may(c.me); if (!Array.isArray(b.rows) || !b.rows.length || b.rows.length > 500 || b.rows.some((r: unknown) => !r || typeof r !== "object")) throw bad("There is nothing to add.");
   const rows = (await vet(c, b.rows)).filter((r) => !r.problem); if (!rows.length) throw bad("Every row is already in HQ or has no name.");
   for (const { problem, ...r } of rows as Row[]) await create(c, "lead", r);
   return { added: rows.length, left: b.rows.length - rows.length };

@@ -214,7 +214,7 @@ export async function deliveryJobs(c: Ctx, once: (name: string, key: string) => 
   for (const r of await c.q("select x.*, s.name school from delivery x join school s on s.id=x.school_id where x.stage in ('planned','doing') and x.planned_on<=$1", [addDays(d, 3)])) {
     const late = gap(d, r.planned_on), o = { detail: r.school, href: `/delivery?d=${r.id}` };
     if (late <= 0) await notify(c, r.owner_id, `Due ${late ? "soon" : "today"}: ${r.title}`, { ...o, level: "act", key: `dlv:${r.id}:${r.planned_on}` });
-    else { await notify(c, r.owner_id, `${late} days late: ${r.title}`, { ...o, level: "warn", key: `dlvlate:${r.id}:${Math.floor(late / 7)}` }); if (late >= 7) await notify(c, await headOf(c, r.dept), `${late} days late: ${r.title}`, { ...o, level: "warn", key: `dlvhead:${r.id}` }); }
+    else { await notify(c, r.owner_id, `${late} days late: ${r.title}`, { ...o, level: "warn", key: `dlvlate:${r.id}:${Math.floor(late / 7)}` }); const head = late >= 7 ? await headOf(c, r.dept) : null; if (head && head !== r.owner_id) await notify(c, head, `${late} days late: ${r.title}`, { ...o, level: "warn", key: `dlvhead:${r.id}` }); }
   }
   const schools = await c.q("select * from school where stage in ('live','at_risk')"), h = await healthFor(c, schools.map((s) => s.id));
   for (const s of schools) for (const x of h[s.id].factors.filter((y: Row) => y.tone === "red")) {

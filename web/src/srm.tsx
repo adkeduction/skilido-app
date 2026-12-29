@@ -83,7 +83,7 @@ export function ProposalForm({ deal, from, close }: { deal: Any; from?: Any; clo
   const sum = chosen.reduce((a, r) => { const l = lines[r.id], gross = (r.price || 0) * (Number(l.students) || 0), off = Math.round((gross * Math.min(30, Number(l.asked_pct) || 0)) / 100); return { gross: a.gross + gross, off: a.off + off }; }, { gross: 0, off: 0 }), total = sum.gross - sum.off;
   const save = async (x: FormEvent) => {
     x.preventDefault();
-    const r = await send.run("/proposals", { ...v, advance: v.advance ?? 0, deal_id: deal.id, lines: chosen.map((p) => ({ product_id: p.id, ...lines[p.id] })) }, "Proposal saved");
+    const r = await send.run("/proposals", { ...v, advance: v.advance ?? 0, deal_id: deal.id, lines: chosen.map((p) => ({ product_id: p.id, ...lines[p.id], asked_pct: lines[p.id].asked_pct === "" ? 0 : lines[p.id].asked_pct })) }, "Proposal saved");
     if (r) { close(); if (!from) { if (location.pathname.endsWith("/proposal") || location.pathname === "/proposals") setOpen(r.id); else go("/proposals?p=" + r.id); } }
   };
   const opts = Array.from({ length: 13 }, (_, n) => <option key={n} value={n}>{cls(n)}</option>);

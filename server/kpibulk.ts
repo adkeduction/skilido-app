@@ -36,7 +36,7 @@ export async function readKpis(q: Q, me: Me, file: Buffer) {
 }
 /** All of them or none. A target that has not changed is left alone, so nobody is told about it twice. A KPI HQ doesn't measure becomes a task with that target, due at the end of the month. */
 export async function saveKpis(c: Ctx, b: Row) {
-  only(c.me); if (!Array.isArray(b.rows) || !b.rows.length || b.rows.length > 300) throw bad("There is nothing to save.");
+  only(c.me); if (!Array.isArray(b.rows) || !b.rows.length || b.rows.length > 300 || b.rows.some((r: unknown) => !r || typeof r !== "object")) throw bad("There is nothing to save.");
   const board = await kpiBoard(c, c.me), seen = new Set<string>(), due = monthEnd(today()); let set = 0, tasks = 0, same = 0;
   for (const [i, r] of (b.rows as Row[]).entries()) {
     const d = board.depts.find((x) => x.code === r.dept), p = d?.people.find((x) => x.id === r.person_id), m = d?.metrics.find((x) => x.id === r.metric), t = Number(r.target), label = String(r.label || "").trim().slice(0, 200), name = `${d?.name || "Row " + (i + 1)}, ${m?.label || label || "no KPI"}`;

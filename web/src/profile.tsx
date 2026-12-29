@@ -21,7 +21,7 @@ function Slot({ name, v, go }: { name: string; v: Any | null; go: (href: string)
 }
 
 /** The page is read when the panel closes, not when it opened: a button in the panel may have moved to another page underneath. */
-export function PersonPanel() { const [p] = useParam("p"), [, nav] = useLocation(), close = () => { const path = location.pathname; const n = new URLSearchParams(location.search); n.delete("p"); n.delete("ps"); const t = n.toString().replace(/%3A/g, ":"); nav(t ? `${path}?${t}` : path, { replace: true }); }; return <AnimatePresence>{p && <Person key="person" id={p} close={close} />}</AnimatePresence>; }
+export function PersonPanel() { const [raw] = useParam("p"), [at, nav] = useLocation(), p = /^\/(proposals|calendar)$|\/(proposal|plan)$/.test(at) ? "" : raw /* there ?p= is a proposal or the calendar's person filter */, close = () => { const path = location.pathname; const n = new URLSearchParams(location.search); n.delete("p"); n.delete("ps"); const t = n.toString().replace(/%3A/g, ":"); nav(t ? `${path}?${t}` : path, { replace: true }); }; return <AnimatePresence>{p && <Person key="person" id={p} close={close} />}</AnimatePresence>; }
 function Person({ id, close }: { id: string; close: () => void }) { const q = useGet("/people/", id, "/profile"), d = q.data as Any; return <Shell label="Person" wide close={close} reset={id}>{d && d.person.id === id ? <Body d={d} close={close} /> : <PanelWait close={close} q={q} />}</Shell>; }
 
 function Body({ d, close }: { d: Any; close: () => void }) {

@@ -35,7 +35,7 @@ export function BankBook() {
       <div className="row">{r.mine ? <span className="soft small">Someone else approves yours</span> : <><button type="button" className="btn q s" onClick={() => refuse(r)}>Refuse</button><Do cls="btn yes s" run={() => api(`/pay-details/${r.id}/decide`, { yes: true }).then(() => { refresh(); toast("Approved"); })}>Approve</Do></>}</div></div>)}</div></Sect>}
     <Sect title="Salary accounts" n={d.current.length || undefined} act={d.current.length ? <button type="button" className="btn s" onClick={file}><Download />Excel</button> : undefined}>
       {d.current.length ? <div className="list">{d.current.map((r: Any) => <div className="bankrow" key={r.id}><div className="grow"><b>{r.name}</b><span className="soft small">{r.holder}, {r.bank_name}, {r.ifsc}</span></div>{number(r)}</div>)}</div> : <p className="soft small">Nobody has added bank details yet.</p>}
-      {!!d.missing.length && <p className="soft small" style={{ marginTop: 10 }}>Still to add ({s(d.missing.length, "person", "people")}): {d.missing.map((x: Any) => x.name).join(", ")}.</p>}
+      {!!d.missing.length && <p className="soft small" style={{ marginTop: 10 }}>Still to add ({s(d.missing.length, "person", "people")}): {d.missing.slice(0, 8).map((x: Any) => x.name).join(", ")}{d.missing.length > 8 ? ` and ${d.missing.length - 8} more` : ""}.</p>}
     </Sect>
     {no && <FormModal title={`Refuse ${no.name}'s change`} go="Refuse" bad fields={{ note: { t: "text", label: "Why, so they can fix it", req: true, big: true } }} close={() => refuse(null)} send={async (v) => { await api(`/pay-details/${no.id}/decide`, { yes: false, note: v.note }); refresh(); }} />}
   </>}</Load>;

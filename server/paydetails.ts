@@ -39,7 +39,7 @@ export async function send(c: Ctx, b: Row) {
 }
 
 export async function withdraw(c: Ctx) {
-  await c.q("update pay_detail set state='withdrawn' where person_id=$1 and state='waiting'", [c.me.id]); await audit(c, "withdrew a bank detail change", "person", c.me.id, c.me.name); c.touched.add("person");
+  if (!(await c.q("update pay_detail set state='withdrawn' where person_id=$1 and state='waiting' returning 1", [c.me.id])).length) return; await audit(c, "withdrew a bank detail change", "person", c.me.id, c.me.name); c.touched.add("person");
 }
 
 export async function decide(c: Ctx, id: string, yes: boolean, note: string) {

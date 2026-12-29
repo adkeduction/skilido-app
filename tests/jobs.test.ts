@@ -24,3 +24,9 @@ test("A school near its renewal date gets one renewal deal, with the last seller
   day("2026-09-27"); const a = await deal(w, "fellow1", "Renewing School"); await win(w, "fellow1", a.deal); await w.db.q("update school set stage='live', renewal_on='2026-11-01' where id=$1", [a.school]); await runJobs(w.db); await runJobs(w.db); const r = await w.db.q("select owner_id, value, stage from deal where title='Renewal: Renewing School'"); assert.deepEqual(r, [{ owner_id: W.fellow1.id, value: LAKH, stage: "qualified" }]);
 });
 test("Tax filings for the month are added once, with the right due dates", async () => { day("2026-10-01"); await runJobs(w.db); await runJobs(w.db); assert.deepEqual((await w.db.q("select name, period, due_on from filing where period='2026-09' order by due_on")).map((f) => [f.name, f.due_on]), [["TDS payment", "2026-10-07"], ["GSTR-1", "2026-10-11"], ["GSTR-3B", "2026-10-20"]]); });
+test("Late work a head does themselves is told to them once, not once as owner and again as head", async () => {
+  day("2026-09-15"); const a = await deal(w, "fellow1", "Head Does It"); await win(w, "fellow1", a.deal); await W.dileep.post("/delivery/plan", { school_id: a.school });
+  await w.db.q("update delivery set stage='planned', planned_on='2026-09-01', owner_id=(select head_id from department where code=delivery.dept) where school_id=$1", [a.school]);
+  assert.ok((await w.db.q("select 1 from delivery where school_id=$1 and owner_id is not null", [a.school])).length, "the school has work to be late"); await runJobs(w.db);
+  assert.deepEqual(await w.db.q("select person_id, text, href from notification where href like '/delivery%' and text like '%days late%' group by 1,2,3 having count(*)>1"), []);
+});

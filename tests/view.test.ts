@@ -1,6 +1,6 @@
 // The CEO and Super Admins may look at another person's HQ. Looking must never change anything or open what is private.
 import { after, before, test } from "node:test"; import assert from "node:assert/strict";
-import { call, world, type World } from "./help.ts";
+import { call, pdf, world, type World } from "./help.ts";
 let w: World, W: World["who"]; before(async () => { w = await world(); W = w.who; await w.db.q("update person set super_admin=true where id=$1", [W.opsstaff.id]); }); after(async () => { await w.db.close(); });
 /** The same browser, after choosing whose screens to look at. */
 const look = async (who: string, at: string) => { const r = await call(w.app, "POST", "/view", { id: at }, { cookie: W[who].cookie }), set = r.res.headers.get("set-cookie") || ""; return { status: r.status, cookie: `${W[who].cookie}; ${set.split(";")[0]}` }; };
@@ -26,4 +26,15 @@ test("Only the CEO and Super Admins can look", async () => {
   assert.equal((await look("opsstaff", W.dileep.id)).status, 200, "a Super Admin has the CEO's portal");
   assert.equal((await as(`${W.fellow1.cookie}; hqv=${W.shabana.id}`, "GET", "/boot")).body.me.id, W.fellow1.id, "a copied cookie does nothing");
   
+});
+
+test("A document opened while looking at someone's screens is written under the person who looked", async () => {
+  const w = await world("2026-09-15"), { dileep, hrstaff, fellow1 } = w.who;
+  const head = await dileep.post("/people", { username: "hrhead", name: "Hina HR", depts: ["HR"] }); await dileep.post("/heads/HR", { person_id: head.id });
+  const paper = await w.id("insert into paper(key,title,person_id,owner_id,created_by,type,stage) values('P-9','Offer letter',$1,$1,$1,'Other','to_verify') returning id", [fellow1.id]);
+  const file = await pdf(w, fellow1); await w.db.q("update file set kind='paper', ref_id=$2 where id=$1", [file, paper]);
+  const on = await call(w.app, "POST", "/view", { id: head.id }, { cookie: dileep.cookie }), cookie = `${dileep.cookie}; ${on.res.headers.get("set-cookie")!.split(";")[0]}`;
+  await call(w.app, "GET", `/files/${file}`, undefined, { cookie });
+  assert.deepEqual(await w.db.q("select actor_id from audit where action='opened a document'"), [{ actor_id: dileep.id }]);
+  await w.db.close();
 });

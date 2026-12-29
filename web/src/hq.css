@@ -175,3 +175,30 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 @media (max-width:700px){.app .stage .row:has(>h2,>b+.grow):has(>.btn.i){flex-wrap:wrap}.app .stage .row:has(>.btn.i)>:is(h2,b){white-space:nowrap}}
 @media (max-width:700px){.app .stage .row:has(>.btn.i)>h2.grow{flex:1 1 100%}}
 @media (min-width:901px) and (max-width:1240px){.app .main .tbl tbody td:last-child,.app .main .tbl thead th:last-child{position:sticky!important;right:-8px;z-index:1}.app .main .tbl tbody td:last-child{background:inherit}.app .main .list.tbl.scroll:not(.side2) thead th:last-child{z-index:4;top:auto}}
+/* finishing pass: a section under a list keeps its own space, filters stay on one line, a total lines up past the tick column */
+.app :is(.list,.arrive)+.sect{margin-top:26px}
+@media (min-width:901px){.app .tools select.in{max-width:170px}.app .tools .in.find2{flex-basis:120px}}
+@media (min-width:701px){.app .tbl:has(th.pk) tfoot tr::before{content:"";display:table-cell;background:var(--accent-soft)}}
+@media (max-width:700px){
+  .app .st-box .chips2{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.app .st-box .chips2 button{min-width:0;padding:0}
+  .app .hi-table .tbl:has(td[data-h]) tbody td.pk+td{order:0;flex:none;min-width:0;width:24px}.app .hi-table .tbl:has(td[data-h]) tbody td.pk+td+td{order:1;flex:1 1 0;min-width:0}.app .hi-table .tbl:has(td[data-h]) tbody td.pk+td+td:before{display:none}.app .hi-table .tbl:has(td[data-h]) tbody td.pk~td:last-child{order:1;flex:none;align-self:flex-start}
+  .app .lc{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* a cell with a second line under the name wraps inside its own column */
+@media (min-width:901px){.app .main .list.tbl td:has(>span>br+.small){white-space:normal;min-width:180px}}
+/* phone: anything you press is at least 40px tall; a text link keeps its look and gets a wider reach */
+@media (max-width:700px){
+  .app .topbar .brand{display:flex;align-items:center;min-height:44px}
+  .app .main :is(.mo-chips button,.chips .chip,button.filechip,.gkey button,.alsoline button,.need-more,.sort,.su-name),.app .panel :is(.mo-chips button,.chips .chip,button.filechip){min-height:40px}
+  .app .main button.pl-day{min-height:40px;min-width:40px}
+  .app .main :is(a.link,button.link,button.linkish,.bk-dn,.switch){position:relative}
+  .app .main :is(a.link,button.link,button.linkish,.bk-dn,.switch)::after{content:"";position:absolute;inset:-12px -6px}
+  .app .main .mo-open{display:block;line-height:40px;margin-block:-9px}
+}
+/* four figures stay on one row on a small laptop; the pinned last column casts a soft edge so it reads as "more behind" */
+@media (min-width:901px){.app .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+@media (min-width:901px) and (max-width:1240px){.app .main .tbl tbody td:last-child{box-shadow:-10px 0 10px -10px rgba(15,23,98,.28)}}
+.app .hi-table .tbl :is(td,th).pk{display:none}.app .hi-table .tbl .pk+td{min-width:0;width:46px}
+@media (max-width:700px){.app .hi-table .tbl:has(td[data-h]) tbody td.pk+td{width:24px}}
+@media (max-width:700px){.app .lc-t{padding:12px 11px}.app .lc-t b{font-size:clamp(17px,5.2vw,22px);overflow-wrap:anywhere}.app .lc-funnel button{min-height:40px}}
+@media (min-width:701px) and (max-width:1600px){.app .hi-open .hi-end .btn.s:has(>.hidephone){width:36px;padding:0}.app .hi-open .hi-end .hidephone{display:none}}
