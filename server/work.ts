@@ -8,7 +8,7 @@ import { fieldSql, noPrices, schoolView, stepSql } from "./schoolaccess.ts";
 import { setting, type Me } from "./ctx.ts";
 import type { Q, Row } from "./db.ts";
 import { filesOf } from "./files.ts"; import { duties, kpis, kpisFor, leads } from "./people.ts";
-import { addDays, denied, fyStart, isId, missing, monthName, today, whole } from "./util.ts";
+import { addDays, addMonths, denied, fyStart, isId, missing, monthName, monthStart, today, whole } from "./util.ts";
 import { DEFAULT_WEIGHTS, weights } from "./sales2.ts";
 import { financeList } from "./logistics2.ts";
 import { toConfirm } from "./helpdesk.ts";
@@ -127,7 +127,11 @@ export async function salesView(q: Q, me: Me) {
   const people = await q.q(`select d.owner_id id, p.name, coalesce(sum(value) filter (where d.stage='won' and d.closed_at>=$1::date),0)::bigint won, (count(*) filter (where d.stage='won' and d.closed_at>=$1::date))::int n_won, (count(*) filter (where d.stage='lost' and d.closed_at>=$1::date))::int n_lost, coalesce(sum(value) filter (where d.closed_at is null),0)::bigint open, (count(*) filter (where d.closed_at is null))::int n_open, (select count(*)::int from visit v where v.owner_id=d.owner_id and v.stage='done' and v.closed_at>=$1::date) visits from deal d join person p on p.id=d.owner_id where true ${w} group by 1,2 order by 3 desc`, p);
   const funnel = await q.q(`select stage, count(*)::int n, coalesce(sum(value),0)::bigint v from deal d where ($1::date is not null) ${w} group by 1`, p), source = await q.q(`select source, count(*)::int n, (count(*) filter (where stage='won'))::int won, coalesce(sum(value) filter (where stage='won'),0)::bigint v from deal d where created_at>=$1::date ${w} group by 1 order by 2 desc`, p);
   const won = people.reduce((s, x) => s + x.n_won, 0), cost = all ? Number((await q.one("select coalesce(sum(l.debit-l.credit),0)::bigint v from journal_line l join journal j on j.id=l.journal_id join account a on a.code=l.account where a.type='expense' and l.dept in ('SALES','MKT') and j.on_date>=$1", [from]))!.v) : null;
-  return { from, people, funnel, source, forecast: await pipeline(q, all ? null : me.id), cac: cost == null ? null : { cost, won, each: won ? Math.round(cost / won) : null } };
+  // won month by month, and each span beside the one before it, both cut at today so a part month is compared with a part month
+  const now = monthStart(), back = (n: number) => addMonths(now, -n), won_ = "from deal d where d.stage='won' and d.closed_at is not null", day = "(d.closed_at at time zone 'Asia/Kolkata')::date", me1 = all ? null : me.id;
+  const months = await q.q(`select to_char(${day},'YYYY-MM') m, count(*)::int n, coalesce(sum(value),0)::bigint v ${won_} and ${day}>=$1::date and ($2::uuid is null or d.owner_id=$2) group by 1 order by 1`, [back(11), me1]), spans: Row[] = [];
+  for (const n of [3, 6, 12]) spans.push({ n, ...(await q.one(`select coalesce(sum(value) filter (where ${day}>=$1::date and ${day}<=$2::date),0)::bigint v, (count(*) filter (where ${day}>=$1::date and ${day}<=$2::date))::int won, coalesce(sum(value) filter (where ${day}>=$3::date and ${day}<=$4::date),0)::bigint was ${won_} and ($5::uuid is null or d.owner_id=$5)`, [back(n - 1), today(), back(2 * n - 1), addMonths(today(), -n), me1])) });
+  return { from, months, spans, people, funnel, source, forecast: await pipeline(q, all ? null : me.id), cac: cost == null ? null : { cost, won, each: won ? Math.round(cost / won) : null } };
 }
 export const CHANCE: Record<string, number> = DEFAULT_WEIGHTS;   // the starting weights; the Head of Sales changes them (sales2.ts)
 export async function pipeline(q: Q, owner: string | null = null) { const chance = await weights(q), rows = await q.q("select stage, coalesce(to_char(expected_on,'YYYY-MM'),'none') m, count(*)::int n, coalesce(sum(value),0)::bigint v, (count(*) filter (where value is null))::int blank from deal where closed_at is null and ($1::uuid is null or owner_id=$1) group by 1,2", [owner]), by: Record<string, number> = {}; let open = 0, likely = 0, blank = 0, n = 0; for (const r of rows) { const l = Math.round((r.v * chance[r.stage]) / 100); open += r.v; likely += l; blank += r.blank; n += r.n; by[r.m] = (by[r.m] || 0) + l; } return { open, likely, blank, n, months: Object.entries(by).sort().map(([m, v]) => ({ m, v })), chance }; }

@@ -1,7 +1,7 @@
 // Which lists sit together under one tab. The server still decides what each person may open; this only arranges it.
 import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
-  SALES: [["Overview", ["overview", "team", "results", "lifecycle"]], ["Today", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["Schools", ["school", "delivery"]], ["Incentives", ["incentive"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
+  SALES: [["Overview", ["results", "team", "overview"]], ["Today", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["Schools", ["school", "delivery", "lifecycle"]], ["Incentives", ["incentive"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["Schools", ["school", "delivery"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   OPS: [["Overview", ["overview"]], ["Schools", ["launch", "lifecycle"]], ["Tasks", ["issue", "delivery", "commitment", "opsvisit", "reviews", "need", "compliance", "service", "risk", "feedback", "help"]], ["Resources", ["resource"]], ["Settings", ["calendar", "steps", "proposal", "plan"]]],
   LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]], ["Schools", ["school", "delivery"]], ["Work plan", ["plan"]]],
@@ -27,12 +27,18 @@ export function movedTo(b: Any, dept: string, tab: string) {
   if (tab === "school" && b.kinds.school && b.schools) return dept === "OPS" ? "/w/OPS/launch" : allSchools(b) ? "/schools" : "";
   const h = HOME[tab]; return h && h !== dept && b.work.some((d: Any) => d.code === h && d.tabs.some((t: Any) => t.id === tab)) ? `/w/${h}/${tab}` : "";
 }
+/** No section shows more than three tabs. The first two stay in place; the third holds the rest, or the one that is open. */
+export function threeTabs<T extends { id: string; quiet?: boolean }>(parts: T[], at: string): { show: T[]; rest: T[] } {
+  const seen = parts.filter((p) => !p.quiet || p.id === at);
+  return seen.length <= 3 ? { show: seen, rest: [] } : { show: seen.slice(0, 2), rest: seen.slice(2) };
+}
 export type Group = { label: string; parts: { id: string; label: string; quiet?: boolean }[] };
 export function groupsOf(b: Any, d: Any): Group[] {
   const left = new Map<string, Any>(d.tabs.filter((t: Any) => !movedTo(b, d.code, t.id) && !(b.me.ceo && !b.me.superAdmin && t.id === "desk")).map((t: Any) => [t.id, t])), out: Group[] = [];
-  for (const [label, ids] of G[d.code] || []) { const parts = ids.filter((i) => left.has(i)).map((i) => { const t = left.get(i)!; left.delete(i); return { id: i, label: CALL[`${d.code}/${i}`] || t.label, quiet: QUIET.includes(`${d.code}/${i}`) }; }); if (parts.length) out.push({ label: parts.length === 1 && parts[0].id !== "overview" && d.code !== "OPS" ? d.tabs.find((t: Any) => t.id === parts[0].id).label : label, parts }); }
+  // someone who works in Sales, head or not, starts at Home: their day first, then the figures. A head also finds the team there.
+  const own = d.code === "SALES" && left.has("desk") && !b.me.ceo, plan: [string, string[]][] = own ? [["Home", ["desk", "results", "team", "overview"]], ...G.SALES.filter(([l]) => l !== "Overview" && l !== "Today")] : G[d.code] || [];
+  if (own) { const r = left.get("results"); if (r) left.set("results", { ...r, label: "Overview" }); const t = left.get("desk"); left.set("desk", { ...t, label: "Today" }); }
+  for (const [label, ids] of plan) { const parts = ids.filter((i) => left.has(i)).map((i) => { const t = left.get(i)!; left.delete(i); return { id: i, label: CALL[`${d.code}/${i}`] || t.label, quiet: QUIET.includes(`${d.code}/${i}`) }; }); if (parts.length) out.push({ label: parts.length === 1 && parts[0].id !== "overview" && d.code !== "OPS" ? d.tabs.find((t: Any) => t.id === parts[0].id).label : label, parts }); }
   for (const t of left.values()) out.push({ label: t.label, parts: [{ id: t.id, label: t.label }] });   // anything new on the server still shows
-  // someone without the summary starts on their own day
-  if (!left.size && d.code === "SALES" && !d.tabs.some((t: Any) => t.id === "overview")) out.sort((x, y) => +(y.label === "Today") - +(x.label === "Today"));
   return out;
 }

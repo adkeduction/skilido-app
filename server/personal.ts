@@ -118,7 +118,7 @@ export async function schedule(q: Q, me: Me, id: string) {
   return { work: (await q.one("select work from person_pref where person_id=$1", [id]))?.work || {} };
 }
 
-/** Sends due reminders and routine times, each once. HQ looks every 10 minutes. */
+/** Sends due reminders, each once. HQ looks every 10 minutes. */
 export async function personalJobs(c: Ctx, each: (c: Ctx, name: string, rows: Row[], f: (r: Row) => Promise<any>) => Promise<void>) {
   const t = now();
   await each(c, "personal", await c.q("select r.* from reminder r join person p on p.id=r.person_id and p.status='active' where r.done_at is null and r.due_at<=$1 order by r.due_at limit 500 for update of r", [t.toISOString()]), async (r) => {
@@ -126,16 +126,7 @@ export async function personalJobs(c: Ctx, each: (c: Ctx, name: string, rows: Ro
     if (r.repeat === "none") await c.q("update reminder set done_at=hq_now() where id=$1", [r.id]);
     else await c.q("update reminder set due_at=$2 where id=$1", [r.id, nextDue(r.due_at, r.repeat, r.month_day, t).toISOString()]);
   });
-  // A routine time is sent within the hour after it, so one added later in the day does not go off at once.
-  const day = today(), rows = await c.q("select r.* from responsibility r join person p on p.id=r.person_id and p.status='active' where r.own and r.remind and r.at_time is not null");
-  await each(c, "personal", rows, async (r) => {
-    for (const d of [day, addDays(day, -1)]) {
-      const ago = t.getTime() - moment(d, String(r.at_time).slice(0, 5)).getTime();
-      if (ago < 0 || ago >= 60 * 60_000 || (r.days?.length && !r.days.includes(dowOf(d)))) continue;
-      if (await c.one("select 1 from responsibility_done where responsibility_id=$1 and period=$2", [r.id, span(r.cadence, d).key])) continue;   // already ticked
-      await notify(c, r.person_id, r.text, { detail: "Your routine", href: "/me/settings", level: "act", key: `routine:${r.id}:${d}`, self: true });
-    }
-  });
+  // Routine left the screens on 29 Dec 2026, so its times are no longer sent. What people had written is kept.
 }
 
 type Get = (path: string, f: (me: Me, c: any) => Promise<any>) => unknown;

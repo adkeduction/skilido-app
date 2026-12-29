@@ -156,6 +156,6 @@ export function ProofButton({ id, label = "Add proof" }: { id: string; label?: s
 }
 /** The proof on a visit's own panel. */
 export function VisitProof({ d }: { d: Any }) {
-  const r = d.record; if (r.stage !== "done") return null; const files: Any[] = d.proof || [];
+  const r = d.row; if (r.stage !== "done") return null; const files: Any[] = d.proof || [];
   return <section className="sect"><header><h2>Proof</h2><ProofButton id={r.id} label={files.length ? "Add more" : "Add proof"} /></header>{files.length ? <Files list={files} pics /> : <p className="vs-count no">{r.needs_proof ? <><TriangleAlert aria-hidden />Not counted until proof is added.</> : "Logged before proof was asked for."}</p>}</section>;
 }

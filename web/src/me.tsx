@@ -1,4 +1,4 @@
-// The profile: a person's details, attendance, leave, payslips and documents. Work, targets and responsibilities live in the main tabs, not here.
+// The profile: a person's details, attendance, leave, payslips and documents. Work and targets live in the main tabs, not here.
 import { MyBank } from "./bank.tsx"; import { SignatureCard } from "./signature.tsx";
 import "./me.css";
 import { lazy, Suspense, useState } from "react";
@@ -15,7 +15,7 @@ import { Folder, MyCalendar, MyLeave } from "./hr.tsx";
 
 const Mine = lazy(() => import("./settings.tsx"));
 const Company = lazy(() => import("./places.tsx").then((m: any) => ({ default: m.Settings as React.ComponentType<any> })));
-const TABS = [["details", "Details", IdCard, "Phone, bank account and work details"], ["attendance", "Attendance", CalendarCheck, "Punch in and out, and your month"], ["leave", "Leave", Plane, "Ask for leave and see what is left"], ["payslips", "Payslips", ReceiptText, "View and download each month"], ["documents", "Documents", FileText, "Your papers and what is missing"], ["settings", "Settings", Gear, "My routine, reminders, notifications and sign out"]] as const;
+const TABS = [["details", "Details", IdCard, "Phone, bank account and work details"], ["attendance", "Attendance", CalendarCheck, "Punch in and out, and your month"], ["leave", "Leave", Plane, "Ask for leave and see what is left"], ["payslips", "Payslips", ReceiptText, "View and download each month"], ["documents", "Documents", FileText, "Your papers and what is missing"], ["settings", "Settings", Gear, "Reminders, notifications and sign out"]] as const;
 
 export default function Profile({ tab }: { tab: "" | "details" | "attendance" | "leave" | "payslips" | "documents" | "settings" }) {
   const b = useBoot(), q = useGet("/me"), tabs = TABS.filter(([k]) => b.punches || (k !== "attendance" && k !== "leave"));
