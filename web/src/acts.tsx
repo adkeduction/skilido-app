@@ -1,7 +1,7 @@
 // Short forms used in more than one place: log a call, send and confirm a delivery, share a document.
 import { preview } from "./preview.tsx";
 import { api, refresh, toast, type Any } from "./lib.tsx"; import { FormModal, Menu } from "./ui.tsx";
-export { LogForm } from "./visit.tsx";
+export { LogForm } from "./logvisit.tsx";
 const done = (t: string) => { refresh(); toast(t); };
 export const ConfirmNeed = ({ r, close }: { r: Any; close: () => void }) => <FormModal title="Confirm delivery" intro={r.title} go="Confirm" fields={{ received_by: { t: "text", label: "Who received it", req: true }, good_qty: { t: "int", label: "How many arrived in good order", req: true, hint: "If fewer arrived, HQ raises a new need for the rest" } }} init={{ good_qty: r.qty }} close={close} send={async (v) => { await api(`/need/${r.id}/confirm`, v); done("Delivery confirmed"); }} />;
 export const SendNeed = ({ r, close }: { r: Any; close: () => void }) => <FormModal title="Send it" intro={r.title} go="Mark as sent" fields={{ carrier: { t: "text", label: "Courier or driver", req: true }, tracking: { t: "text", label: "Tracking number" }, ship_cost: { t: "money", label: "Courier cost before GST", hint: "Finance gets this as a bill to check" } }} init={{ carrier: r.carrier, tracking: r.tracking }} close={close} send={async (v) => { await api(`/r/need/${r.id}/move`, { to: "sent", ...v }); done("Sent"); }} />;

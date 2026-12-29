@@ -130,14 +130,12 @@ test("A monthly reminder on the 31st keeps to month end and returns to the 31st"
   day("2026-09-15");
 });
 
-test("A routine time is sent once on its day, and not after it is ticked", async () => {
+test("Routine left HQ: a saved routine is kept, but its time sends nothing", async () => {
   await w.db.q("delete from responsibility where own");
-  await ok(fellow1, "/me/routine", { text: "Morning calls", cadence: "day", at_time: "09:30", days: [3], remind: true }); await ok(fellow1, "/me/routine", { text: "Done early", cadence: "day", at_time: "09:30", remind: true });
-  await fellow1.post(`/duty/${(await w.db.one("select id from responsibility where text='Done early'"))!.id}/tick`, { done: true });
-  const count = async (t: string) => (await w.db.one("select count(*)::int n from notification where person_id=$1 and text=$2", [fellow1.id, t]))!.n;
-  at("2026-09-15", "09:35"); await runJobs(w.db); assert.equal(await count("Morning calls"), 0, "a Tuesday");
-  at("2026-09-16", "09:35"); await runJobs(w.db); await runJobs(w.db); assert.equal(await count("Morning calls"), 1); assert.equal(await count("Done early"), 1, "a new day, not yet ticked");
-  at("2026-09-23", "14:00"); await runJobs(w.db); assert.equal(await count("Morning calls"), 1, "not hours late");
+  await ok(fellow1, "/me/routine", { text: "Morning calls", cadence: "day", at_time: "09:30", remind: true });
+  at("2026-09-16", "09:35"); await runJobs(w.db);
+  assert.equal((await w.db.one("select count(*)::int n from notification where person_id=$1 and text='Morning calls'", [fellow1.id]))!.n, 0);
+  assert.equal((await w.db.one("select count(*)::int n from responsibility where own and text='Morning calls'"))!.n, 1);
   day("2026-09-15");
 });
 

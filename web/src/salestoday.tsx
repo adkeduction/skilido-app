@@ -1,12 +1,10 @@
 // What a salesperson sees first: every call, visit and meeting they owe, in the order it falls due.
-import { useState, type ReactNode } from "react";
-import { BellRing, CalendarPlus, MapPin, MessageCircle, MonitorPlay, Phone, Plus, Send, Users } from "lucide-react";
-import { day, gap, iso, s, useBoot, useGet, type Any } from "./lib.tsx";
-import { Load, Seg, useGo } from "./ui.tsx";
-import { NewRecord } from "./kind.tsx";
-import { PushButton } from "./push.tsx";
-import { LogForm, ProofButton } from "./visit.tsx";
-import "./salestoday.css";
+import { useState } from "react";
+import { BadgeCheck, Banknote, CalendarPlus, Check, CircleHelp, MapPin, MessageCircle, MonitorPlay, NotebookPen, Phone, Send, Users } from "lucide-react";
+import { day, gap, inr, iso, s, useBoot, useGet, type Any } from "./lib.tsx";
+import { Load, useGo } from "./ui.tsx";
+import { PlanForm, ProofButton } from "./visit.tsx"; import { LogForm } from "./logvisit.tsx";
+import "./salesapp.css";
 
 /** What the person has to do. Each says it in one word, and only the ones done by phone offer a phone. */
 const KINDS: Record<string, { verb: string; group: string; I: typeof Phone }> = {
@@ -29,47 +27,35 @@ function agenda(d: Any): Any[] {
   return [...visits, ...deals].sort((a, b) => a.on.localeCompare(b.on) || (a.time || "99").localeCompare(b.time || "99"));
 }
 
+/** The number to reach someone on, as the one round button that suits the job. */
+const Reach = ({ kind, phone, name }: { kind?: string; phone?: string; name: string }) => !phone ? null : kind === "whatsapp" || kind === "send" ? <a className="btn i" href={whatsapp(phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${name}`} title="WhatsApp"><MessageCircle aria-hidden /></a> : <a className="btn i" href={`tel:${digits(phone)}`} aria-label={`Call ${name}`} title="Call"><Phone aria-hidden /></a>;
+const lateBy = (on: string) => s(-gap(on), "day") + " late";
+
+/** The day in one look: log or plan a visit, then what is late and what is due today. */
 export default function SalesToday() {
-  const b = useBoot(), go = useGo(), desk = useGet<Any>("/sales/desk"), [only, setOnly] = useState(""), [log, setLog] = useState<Any | null>(null), [planning, setPlanning] = useState(false);
+  const b = useBoot(), go = useGo(), desk = useGet<Any>("/sales/desk"), money = useGet<Any>("/incentives"), [pick, setPick] = useState(""), [only, setOnly] = useState(""), [log, setLog] = useState<Any | null>(null), [planning, setPlanning] = useState(false);
   return <Load q={desk} n={4}>{(d) => {
-    const all = agenda(d), today = iso();
-    const late = all.filter((x) => x.on < today), now = all.filter((x) => x.on === today);
-    const due = all.filter((x) => x.on <= today), later = all.length - due.length, shown = due.filter((x) => !only || KINDS[x.kind].group === only), count = (g: string) => due.filter((x) => KINDS[x.kind].group === g).length;
-    const groups: [string, Any[], boolean?][] = [["Today", shown.filter((x) => x.on === today)], ["Pending, overdue", shown.filter((x) => x.on < today), true]];
-    const nums: [ReactNode, string, boolean][] = [[now.length, "Due today", false], [late.length, "Pending, overdue", late.length > 0], [d.unproven.length, "Waiting for proof", d.unproven.length > 0]];
-    const Item = (x: Any) => {
-      const K = KINDS[x.kind], behind = x.on < today;
-      return <li className={"st-item" + (behind ? " behind" : "")} key={x.key}>
-        <span className="st-when"><b className="num">{clock(x.time) || (behind ? s(-gap(x.on), "day") + " late" : x.on === today ? "Any time" : day(x.on))}</b>{x.time && x.on !== today && <span>{behind ? s(-gap(x.on), "day") + " late" : day(x.on)}</span>}</span>
-        <span className={"st-verb " + x.kind}><K.I aria-hidden />{K.verb}</span>
-        <button type="button" className="st-who" onClick={() => go(x.open)}><b className="trunc">{x.school}</b><span className="trunc">{[x.what, x.who].filter(Boolean).join(", ")}</span></button>
-        <span className="st-do">
-          {x.kind === "call" && x.phone && <a className="btn s st-reach" href={`tel:${digits(x.phone)}`} aria-label={`Call ${x.who || x.school}`}><Phone aria-hidden />{x.phone}</a>}
-          {(x.kind === "whatsapp" || x.kind === "send") && x.phone && <a className="btn s st-reach wa" href={whatsapp(x.phone)} target="_blank" rel="noreferrer" aria-label={`Open WhatsApp for ${x.who || x.school}`}><MessageCircle aria-hidden />WhatsApp</a>}
-          <button type="button" className="btn s" onClick={() => setLog(x.visit ? { visit: x.visit } : { deal: x.deal })}>Done, log it</button>
-        </span>
-      </li>;
-    };
-    return <div className="st">
-      <section className="st-board" aria-label="Your day">
-        <div className="st-lead"><h2>Hello, {b.me.name.split(" ")[0]}</h2>
-          <span className="st-acts"><button type="button" className="st-plan" onClick={() => setPlanning(true)}><CalendarPlus aria-hidden />Plan a visit</button><button type="button" className="st-go" onClick={() => setLog({})}><Plus aria-hidden />Log a school visit</button></span></div>
-        <dl className="st-nums">{nums.map(([v, l, hot]) => <div key={l} className={hot ? "hot" : ""}><dt>{l}</dt><dd className="num">{v}</dd></div>)}</dl>
-      </section>
-      <div className="st-remind"><BellRing aria-hidden /><p><b>Reminders for your follow-ups</b><span>HQ reminds you 15 minutes before the time you set.</span></p><PushButton /></div>
-      <section aria-labelledby="st-agenda">
-        <header className="st-head"><h2 id="st-agenda">What you have to do</h2>
-          <Seg label="Show" v={only} set={setOnly} o={[["", `All ${due.length}`], ...GROUPS.filter(([g]) => count(g)).map(([g, l]) => [g, `${l} ${count(g)}`] as [string, string])]} /></header>
-        {groups.map(([title, rows, bad]) => !!rows.length && <div className="st-group" key={title}><h3 className={bad ? "bad" : ""}>{title}<span>{rows.length}</span></h3><ul>{rows.map(Item)}</ul></div>)}
-        {!shown.length && <p className="st-none">{only ? "Nothing of this sort is due." : "Nothing is due today. Log a visit or plan the next step on a deal."}</p>}
-        {later > 0 && <button type="button" className="st-idle" onClick={() => go("/w/SALES/plan")}>{s(later, "follow-up is", "follow-ups are")} booked for later days. Open the work plan</button>}
-        {!!d.none.length && <button type="button" className="st-idle" onClick={() => go("/w/SALES/deal")}>{s(d.none.length, "open deal has", "open deals have")} no next step yet. Set one</button>}
-      </section>
-      {!!d.unproven.length && <section className="st-proof" aria-labelledby="st-proof"><header className="st-head"><h2 id="st-proof">Add proof so these count</h2>{d.unproven.length > 3 && <button type="button" className="btn q s" onClick={() => go("/w/SALES")}>See all {d.unproven.length}</button>}</header>
-        <ul>{d.unproven.slice(0, 3).map((v: Any) => <li key={v.id}><button type="button" onClick={() => go("?r=visit:" + v.id)}><b className="trunc">{v.school}</b><span className="trunc">{[v.type, v.met, day(v.on_date)].filter(Boolean).join(", ")}</span></button><ProofButton id={v.id} /></li>)}</ul></section>}
-      {!!d.recent.length && <section aria-labelledby="st-recent"><header className="st-head"><h2 id="st-recent">Lately</h2></header><ul className="st-recent">{d.recent.slice(0, 4).map((v: Any) => <li key={v.id}><button type="button" onClick={() => go("?r=visit:" + v.id)}><b className="trunc">{v.school}</b><span className="trunc">{[v.type, day(v.on_date), v.outcome].filter(Boolean).join(", ")}</span></button><em className={v.counted ? "" : "no"}>{v.counted ? "Counted" : "No proof"}</em></li>)}</ul></section>}
+    const all = agenda(d), today = iso(), sets: Any = { late: all.filter((x) => x.on < today), now: all.filter((x) => x.on === today), soon: all.filter((x) => x.on > today) };
+    const show = pick || (sets.late.length ? "late" : "now"), rows: Any[] = sets[show].filter((x: Any) => !only || KINDS[x.kind].group === only), after = sets.soon[0], groups = GROUPS.filter(([g]) => sets[show].some((x: Any) => KINDS[x.kind].group === g));
+    const when = (x: Any) => [x.on < today ? lateBy(x.on) : x.on === today ? "" : day(x.on), clock(x.time)].filter(Boolean).join(", ") || "Any time today", done = (x: Any) => setLog(x.visit ? { visit: x.visit } : { deal: x.deal });
+    const owed = ((money.data?.rows || []) as Any[]).filter((r) => r.overdue > 0 && r.person_id === b.me.id).sort((x, y) => y.overdue - x.overdue), more = owed.length + d.unproven.length + d.none.length;
+    return <div className="td">
+      <div className="td-acts"><button type="button" className="lead" onClick={() => setLog({})}><i aria-hidden><NotebookPen /></i>Log a visit</button><button type="button" onClick={() => setPlanning(true)}><i aria-hidden><CalendarPlus /></i>Plan a visit</button></div>
+      <section aria-labelledby="td-list"><header className="td-head"><h2 id="td-list">Follow-ups</h2>{groups.length > 1 && <select className="in" aria-label="Kind of follow-up" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">All kinds</option>{groups.map(([g, l]) => <option key={g} value={g}>{l}</option>)}</select>}</header>
+        <div className="td-tiles" role="group" aria-label="Which follow-ups">{([["late", "Overdue"], ["now", "Today"]] as const).map(([k, l]) => <button type="button" key={k} className={k === "late" && sets.late.length ? "late" : ""} aria-pressed={show === k} onClick={() => { setPick(k); setOnly(""); }}><span>{l}</span><b className="num">{sets[k].length}</b></button>)}</div>
+        {rows.length ? <ul className="td-list">{rows.map((x: Any) => { const K = KINDS[x.kind]; return <li className={"td-row" + (x.on < today ? " late" : "")} key={x.key}><i title={K.verb}><K.I aria-label={K.verb} /></i><button type="button" className="w" onClick={() => go(x.open)}><b>{x.school}</b><span><em>{when(x)}</em>{x.what ? `, ${x.what}` : ""}</span></button><span className="do2"><Reach kind={x.kind} phone={x.phone} name={x.who || x.school} /><button type="button" className="btn i" aria-label={`Log it for ${x.school}`} title="Log it" onClick={() => done(x)}><Check aria-hidden /></button></span></li>; })}</ul>
+          : <p className="td-none"><b>{show === "late" ? "Nothing is overdue." : "Nothing is due today."}</b>{after && <span>Next: {after.school}, {day(after.on)}</span>}</p>}</section>
+      {!!more && <section aria-labelledby="td-more"><header className="td-head"><h2 id="td-more">Needs action</h2></header><ul className="td-list">
+        {owed.slice(0, 3).map((r) => <li className="td-row late" key={r.deal_id}><i><Banknote aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=school:" + r.school_id)}><b>{r.school}</b><span><em>{inr(r.overdue)} payment overdue</em></span></button><span className="do2"><Reach phone={r.phone} name={r.contact || r.school} /></span></li>)}
+        {owed.length > 3 && <li><button type="button" className="btn q s" onClick={() => go("/w/SALES/incentive?view=collect")}>All {owed.length} overdue payments</button></li>}
+        {d.unproven.slice(0, 3).map((v: Any) => <li className="td-row pay" key={v.id}><i><BadgeCheck aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=visit:" + v.id)}><b>{v.school}</b><span>{String(v.type || "Visit")} on {day(v.on_date)}, not counted yet</span></button><ProofButton id={v.id} /></li>)}
+        {d.unproven.length > 3 && <li><button type="button" className="btn q s" onClick={() => go("/w/SALES/visit?show=done")}>All {d.unproven.length} without proof</button></li>}
+        {d.none.slice(0, 3).map((x: Any) => <li className="td-row" key={x.id}><i><CircleHelp aria-hidden /></i><button type="button" className="w" onClick={() => go("?r=deal:" + x.id)}><b>{x.school}</b><span>No next step yet</span></button><button type="button" className="btn s" onClick={() => setLog({ deal: x })}>Set one</button></li>)}
+        {d.none.length > 3 && <li><button type="button" className="btn q s" onClick={() => go("/w/SALES/deal")}>All {d.none.length} with no next step</button></li>}
+      </ul></section>}
+      {!!d.recent.length && <details className="ks-more"><summary>What you logged lately</summary><ul className="td-past">{d.recent.slice(0, 6).map((v: Any) => <li key={v.id}><button type="button" onClick={() => go("?r=visit:" + v.id)}><b>{v.school}</b><span>{[v.type, day(v.on_date), v.outcome].filter(Boolean).join(", ")}</span></button><em className={v.counted ? "" : "no"}>{v.counted ? "Counted" : "No proof"}</em></li>)}</ul></details>}
       {log && <LogForm deal={log.deal} visit={log.visit} close={() => setLog(null)} />}
-      {planning && <NewRecord kind="visit" init={{ owner_id: b.me.id }} close={() => setPlanning(false)} />}
+      {planning && <PlanForm close={() => setPlanning(false)} />}
     </div>;
   }}</Load>;
 }

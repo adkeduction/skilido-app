@@ -53,3 +53,11 @@ test("A lost deal needs a reason from the list, and Results shows why deals are 
   assert.deepEqual((await W.fellow2.get("/sales/lost")).rows.map((r: any) => [r.reason, r.n]), [["Other", 1]], "a seller sees their own"); assert.equal((await W.clerk.try("GET", "/sales/lost")).status, 403);
   assert.ok((await W.fellow1.get("/sales/setup")).lost.includes("Went quiet"));
 });
+test("The overview compares each span of months with the one before it, and a seller sees only their own", async () => {
+  let no = 0; const at = async (who: string, on: string, v: number) => { const x = await deal(w, who, `Span School ${++no}`, { deal: { value: v } }); await w.db.q("update deal set stage='won', value=$3, closed_at=$2::timestamptz where id=$1", [x.deal, on + "T12:00:00+05:30", v]); };
+  const span = async (who: string, n: number) => (await W[who].get("/sales")).spans.find((x: any) => x.n === n), a = await span("fellow1", 3), all = await span("arrif", 3), other = await span("fellow2", 3);
+  await at("fellow1", "2026-09-02", 700_00); await at("fellow1", "2026-06-05", 300_00); await at("fellow1", "2026-06-28", 900_00);   // the last is past the same day of the earlier span
+  const z = await span("fellow1", 3); assert.equal(z.v - a.v, 700_00); assert.equal(z.was - a.was, 300_00); assert.equal(z.won - a.won, 1);
+  assert.equal((await span("arrif", 3)).v - all.v, 700_00); assert.deepEqual(await span("fellow2", 3), other);
+  assert.ok((await W.fellow1.get("/sales")).months.find((x: any) => x.m === "2026-09").v >= 700_00);
+});

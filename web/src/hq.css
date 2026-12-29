@@ -110,38 +110,55 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 @media (min-width:901px) and (max-width:1320px){.climb{display:none}.app .top1.lead .tb>:not(.climb){padding-right:0}}
 @media (max-width:1180px){:root{--side:214px}.app .tv strong{font-size:31px}.app .tb{padding:18px 18px 16px}.app .tf{margin-inline:18px}.app .kv{font-size:28px}.app .tabs a{padding-inline:16px}}
 
+/* the last of three tabs, when a section has more than three parts: it shows the open one and lists the rest */
+.app .others{position:relative;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border-radius:99px;font-size:14px;font-weight:520;color:var(--ink2)}.app .others>span{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis}.app .others svg{width:15px;height:15px;flex:none}.app .others.on{color:var(--accent-ink)}
+.app .others select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer;border:0}.app .others:has(select:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+/* notifications: what must be confirmed first, then the rest */
+.app .mustread{background:var(--navy);color:#fff;border-radius:var(--r);padding:18px 18px 8px;margin-bottom:18px;max-width:820px}.app .mustread h2{display:flex;align-items:center;gap:10px;margin:0 0 8px}.app .mustread .count{position:static;background:var(--sun);color:#2b2000}
+.app .mustread ul{list-style:none;margin:0;padding:0}.app .mustread li+li{border-top:1px solid rgba(255,255,255,.14)}.app .mustread button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;text-align:left;color:inherit}.app .mustread button>svg{width:20px;height:20px;flex:none;color:var(--sun)}.app .mustread button b,.app .mustread button .grow>span{display:block}.app .mustread button .grow>span{font-size:13px;color:#c9d0f2}.app .mustread em{font-style:normal;font-weight:620;font-size:14px;padding:9px 16px;border-radius:99px;background:var(--sun);color:#2b2000}
+.app .nts{display:grid;gap:8px;max-width:820px}.app .nt{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:64px;padding:13px 15px;border-radius:18px;background:#fff;box-shadow:var(--card);text-align:left;transition:transform .16s}.app .nt:active{transform:scale(.985)}.app .nt i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink)}.app .nt i svg{width:18px;height:18px}.app .nt b{display:block;font-weight:620;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.app .nt .grow>span{display:block;margin-top:2px;font-size:13.5px;color:var(--ink2)}.app .nt small{flex:none;font-size:12.5px;color:var(--ink3);padding-top:2px}
+.app .nt.hot i{background:var(--bad-soft);color:var(--bad)}.app .nt.old{background:none;box-shadow:none}.app .nt.old b{font-weight:480;color:var(--ink2)}.app .nt.old i{background:var(--fill2);color:var(--ink3)}
+.app .nw-ack{align-items:flex-start}.app .nw-ack>svg{width:20px;height:20px;flex:none;color:var(--ok)}
+/* more */
+.app .mr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(104px,30%),1fr));gap:10px}.app .mr-tile{min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;min-height:98px;padding:14px;border-radius:20px;background:#fff;box-shadow:var(--card);font-size:14px;font-weight:580;line-height:1.2;text-align:left;transition:transform .16s}.app .mr-tile:active{transform:scale(.97)}.app .mr-tile>span{position:relative;display:block}.app .mr-tile svg{width:24px;height:24px;stroke-width:1.8;color:var(--accent)}.app .mr-tile .count{position:absolute;left:16px;top:-7px;font-style:normal;background:#cf3526;color:#fff}
+.app .mr-me{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;margin-bottom:22px;border-radius:var(--r);background:var(--navy);color:#fff;text-align:left}.app .mr-me b{display:block;font-size:17px;font-weight:640}.app .mr-me .grow>span{font-size:13.5px;color:#c9d0f2}.app .mr-me .ava{background:var(--sun);color:#2b2000}
+
 /* ── phone: its own layout ── */
 @media (max-width:900px){
   .app{background:var(--bg)}.app>.side:before,.app>.side:after{display:none}
-  .app>.main{padding:0 16px calc(118px + env(safe-area-inset-bottom));background:none}
-  .app>.topbar{background:var(--navy);backdrop-filter:none;color:#fff;height:58px;padding:0 8px 0 18px}.app .topbar :is(.btn.q,.bell),.app .topbar :is(.btn.q,.bell):hover{color:#fff;background:none}.app .topbar .btn.q:active{background:rgba(255,255,255,.12)}.app .topbar .bell .count{background:var(--sun);color:#2b2000;box-shadow:0 0 0 2px var(--navy)}
-  .app .foldup{margin:0 -16px;padding:0 16px;background:var(--navy)}.app .foldup .banner{margin:4px 0 10px}
-  /* the page's name sits in the navy, and the first card starts under its curve */
-  .app .page{padding-top:16px}.app .page :is(.head.dept,.head:first-child:not(.stage *)){background:var(--navy);color:#fff;margin:-16px -16px 18px;padding:8px 18px 22px;border-radius:0 0 28px 28px;gap:12px}.app .page :is(.head.dept,.head:first-child:not(.stage *)) h1{color:#fff;font-size:27px}.app .page :is(.head.dept,.head:first-child:not(.stage *)) :is(.soft,p){color:#c9d0f2}.app .page :is(.head.dept,.head:first-child:not(.stage *)) .btn:not(.p){background:rgba(255,255,255,.13);color:#fff;box-shadow:none}.app .page :is(.head.dept,.head:first-child:not(.stage *)) .btn.p{background:var(--sun);color:#2b2000}
-  .app .page .head.dept.dept{margin-bottom:0;padding-bottom:4px;border-radius:0}
-  .app .tabwrap{top:58px;margin:0 -16px 16px;padding:8px 0 16px;background:var(--navy);border-radius:0 0 28px 28px}.app .tabwrap:before{display:none}.app .tabwrap:has(+.parts){margin-bottom:12px}
-  .app .tabglass{width:100%;border-radius:0}.app .tabs{padding:0 16px;gap:6px}.app .tabs a{height:44px;background:rgba(255,255,255,.1);color:#dfe4fb;box-shadow:none;padding:0 18px}.app .tabs a:hover{background:rgba(255,255,255,.1);color:#fff}.app .tabs a[aria-current],.app .tabs a[aria-current]:hover{color:var(--navy);background:none}.app .tabs .glide{background:#fff}
-  .app .parts{margin:0 -16px 14px;padding:0 16px;gap:2px}.app .parts a{height:44px;padding:0 16px;font-size:14.5px}
-  /* the bar along the bottom floats, and where you are is the white pill */
-  .app .tabbar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:28px;background:var(--navy);box-shadow:0 16px 34px -12px rgba(15,23,98,.6)}
-  .app .tabbar>:not(.glide){min-height:54px;font-size:12px;color:#c9d0f2;border-radius:22px;gap:3px}.app .tabbar [aria-current]{color:var(--navy);font-weight:620}.app .tabbar .glide{background:#fff;border-radius:22px}.app .tabbar .count{background:var(--sun);color:#2b2000;box-shadow:0 0 0 2px var(--navy)}
-  .app .tabbar .cap{color:#c9d0f2}.app .tabbar .cap span{background:var(--sun);color:#2b2000;box-shadow:0 0 0 5px var(--bg)}
+  .app>.main{padding:0 16px calc(96px + var(--held,0px) + env(safe-area-inset-bottom));background:none}
+  .app>.topbar{background:var(--bg);backdrop-filter:none;color:var(--ink);height:58px;padding:0 12px 0 16px;gap:8px;transition:box-shadow .2s}.app>.topbar.past{box-shadow:0 1px 0 var(--line2)}.app .topbar .brand b{color:var(--ink)}.app .topbar :is(.btn.q,.bell),.app .topbar :is(.btn.q,.bell):hover{width:42px;height:42px;border-radius:50%;color:var(--ink);background:#fff;box-shadow:var(--card)}.app .topbar .btn.q:active{background:var(--fill2)}.app .topbar .bell .count{left:24px;top:-3px;background:#cf3526;color:#fff;box-shadow:0 0 0 2px var(--bg)}
+  .app .foldup .banner{margin:4px 0 10px}
+  /* the page opens with its name on the light sheet; navy is kept for the one card that matters most */
+  .app .page{padding-top:10px}.app .page :is(.head.dept,.head:first-child:not(.stage *)){margin:0 0 14px;padding:0;gap:10px;background:none;color:var(--ink)}.app .page :is(.head.dept,.head:first-child:not(.stage *)) h1{font-size:29px;font-weight:700;letter-spacing:-.03em}
+  .app .page .head.dept.dept{margin-bottom:10px;padding:0}
+  .app .tabwrap{top:58px;margin:0 -16px 14px;padding:0;background:var(--bg);box-shadow:inset 0 -1px 0 var(--line2);border-radius:0}.app .tabwrap:before,.app .tabwrap.held{display:none}
+  .app .tabglass{width:100%;border-radius:0}.app .tabs{padding:0 10px;gap:0}.app .tabs a,.app .tabs a:hover{height:46px;padding:0 13px;background:none;color:var(--ink3);box-shadow:none;font-weight:560}.app .tabs a[aria-current],.app .tabs a[aria-current]:hover{color:var(--ink);font-weight:660;background:none;box-shadow:inset 0 -3px 0 var(--accent)}.app .tabs .glide{display:none}
+  /* a row of at most three, all on screen: one filled, the others plain words */
+  .app .parts,.app .seg.fold,.app .subtabs .seg{display:flex;width:100%;max-width:none;margin:0 0 14px;padding:4px;gap:2px;border-radius:99px;background:#fff;box-shadow:var(--card);overflow:visible}.app .subtabs{margin:0;overflow:visible}
+  .app .parts>:is(a,.others),.app .seg.fold>:is(button,.others),.app .subtabs .seg>:is(button,.others){flex:1 1 auto;min-width:0;height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;border-radius:99px;font-size:14.5px;font-weight:580;color:var(--ink2);background:none;box-shadow:none;white-space:nowrap}
+  .app .parts>:is([aria-current],.others.on),.app .seg.fold>:is([aria-pressed=true],.others.on),.app .subtabs .seg>:is([aria-pressed=true],.others.on){color:#fff}.app :is(.parts,.seg.fold,.subtabs .seg)>.glide{background:var(--navy);border-radius:99px;box-shadow:none}
+  /* the bar along the bottom: white, edge to edge, the place you are in is filled in */
+  .app .tabbar{left:0;right:0;bottom:0;padding:9px 6px calc(8px + env(safe-area-inset-bottom));border-radius:0;background:#fff;box-shadow:0 -1px 0 var(--line2)}
+  .app .tabbar>*{min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:500;line-height:1.1;color:#747a90;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:color .16s}.app .tabbar .tbi{position:relative;display:grid;place-items:center;width:28px;height:26px;transition:transform .16s}.app .tabbar .tbi svg{width:26px;height:26px}
+  .app .tabbar>:active .tbi{transform:scale(.88)}.app .tabbar [aria-current]{color:var(--navy);font-weight:680}
+  .app .tabbar .count{position:absolute;left:17px;top:-5px;margin:0;background:var(--sun);color:#2b2000;box-shadow:0 0 0 2px #fff}
+  .app .tabbar .cap .tbi{width:50px;height:50px;margin-top:-26px;border-radius:50%;background:var(--accent);color:#fff;box-shadow:0 0 0 4px #fff}
   .app .btn{height:44px}.app .btn.s{height:40px;padding:0 15px}.app .btn.i{width:44px}.app .btn.i.s{width:40px}.app .in{height:46px;font-size:16px}.app :is(.tools,.bar2,.ol-bar,.sv-find) .in{height:44px}.app .seg button{height:38px}
   .app .kpis{gap:12px}.app .kpi{padding-top:15px}.app .kpi>*{padding-inline:15px}.app .kv{font-size:26px}.app .kr{min-height:32px}.app .kf{min-height:44px;padding-block:8px}.app .kpi>.meter{margin:0 15px 14px}.app .kl{font-size:14px}
   .app .figs{grid-template-columns:1fr 1fr}.app .fig{border-left:0;border-top:1px solid var(--line);padding:14px 16px}.app .fig:nth-child(-n+2){border-top:0}.app .fig:nth-child(even){border-left:1px solid var(--line)}.app .fig:last-child:nth-child(odd){grid-column:1/-1}.app .fig b{font-size:23px}
   .app .cardx,.app .gr-row .cardx{padding:18px;border-radius:22px}.app .tops,.app .gr-row{gap:12px;margin-bottom:12px}.app .tb{padding:16px}.app .tf{margin-inline:16px}.app .tops>.lead .tv strong{font-size:38px}.app .tops>:not(.lead) .tv strong{font-size:26px}
   .app .cplot{padding-top:42px}.app .cy{top:42px}.app .c1:not(.on) .cv{display:none}.app .cv{left:0}.app .chead strong{font-size:32px}
-  /* filters are one line that slides; adding something is under the thumb */
-  .app .tools:has(>.find2),.app .ol-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:2px 16px 4px}.app .tools:has(>.find2)::-webkit-scrollbar,.app .ol-bar::-webkit-scrollbar{display:none}
-  .app .tools:has(>.find2)>*,.app .ol-bar>*{flex:0 0 auto!important}.app .tools:has(>.find2)>.in,.app .ol-bar>.in{width:auto;max-width:190px}.app .tools:has(>.find2)>input[type=search],.app .ol-bar>input[type=search]{order:-1;width:46vw}.app .tools:has(>.find2)>.grow,.app .ol-bar>.grow{display:none}.app .tools:has(>.find2)>.seg,.app .ol-bar>.seg{max-width:none}
-  .app .tools:has(>.find2)>.btn.p:last-child,.app .ol-bar>.btn.p:last-child{position:fixed;z-index:12;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));height:52px;padding:0 22px;font-size:15.5px;box-shadow:0 14px 28px -10px rgba(36,70,224,.75)}
-  .app .stage:has(.tools>.find2,.ol-bar){padding-bottom:64px}
+  .app .tools:has(>.find2)>.btn.p:last-child,.app .ol-bar>.btn.p:last-child,.app .bar2>.btn.p:last-child{position:fixed;z-index:12;right:16px;bottom:calc(80px + var(--held,0px) + env(safe-area-inset-bottom));height:52px;padding:0 22px;font-size:15.5px;box-shadow:0 14px 28px -10px rgba(36,70,224,.75)}
+  .app .stage:has(.tools>.find2,.ol-bar,.bar2>.btn.p){padding-bottom:60px}
   .app .sect>header{flex-wrap:wrap}.app .sect>header .acts,.app .sect>header>.row{flex-wrap:wrap}
   .app .od-list li{grid-template-columns:minmax(0,1fr) auto;padding:14px 14px 14px 20px;gap:10px}.app .od-what{grid-column:1/-1}
   .app .item:has(>.pill):has(>:is(.btn,.do)){flex-wrap:wrap}.app .item:has(>.pill):has(>:is(.btn,.do))>.grow{flex:1 1 60%}
   .app .item:has(>.pr-money){flex-wrap:wrap;gap:8px 12px}.app .item:has(>.pr-money)>.grow{flex:1 1 100%}.app .item>.pr-money{margin-right:auto;text-align:left}
   .app .board{grid-auto-columns:84%;scroll-snap-type:x mandatory;margin-inline:-16px;padding-inline:16px;scroll-padding:16px}.app .col{scroll-snap-align:start;max-height:none}
-  .app .panel,.app .panel.wide{border-radius:28px 28px 0 0}.app .toasts{bottom:calc(98px + env(safe-area-inset-bottom))}.app .viewing{bottom:calc(92px + env(safe-area-inset-bottom))}
+  .app .panel,.app .panel.wide{border-radius:28px 28px 0 0}.toasts{bottom:calc(80px + env(safe-area-inset-bottom))}
+  /* looking at someone else's screens: a thin strip resting on the bar, never over the page */
+  .app:has(>.viewing){--held:44px}.app>.viewing{left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:13;height:44px;max-width:none;padding:0 8px 0 16px;border-radius:0;background:#fdf0cd;color:#4a3800;box-shadow:none;font-size:13.5px}.app>.viewing span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app>.viewing .btn{height:34px;background:#fff;color:var(--ink)}
   .app.chatting>.main{padding:0}.app .full{height:calc(100dvh - 58px)}.app.talking .full{height:100dvh}
   .gate{padding:16px}.gate:not(.art)>div{padding:26px 22px}
 }
@@ -207,3 +224,72 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 .mail-body{padding:12px 14px;border-radius:11px;background:var(--tint);font-size:13.5px;line-height:1.55;max-height:260px;overflow:auto;overflow-wrap:anywhere}.mail-file{justify-self:start;max-width:100%}
 .item.mail-row{flex-wrap:wrap}.mail-row>.grow{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .app .sect>.under{margin:8px 2px 0}
+
+
+/* ── phone fit: one left edge, one right edge, nothing cut off or lying over something else ── */
+@media (max-width:900px){
+  .app>.topbar{padding-right:16px}.app .topbar .btn.bell{margin:0}.app .topbar .bell .count{left:auto;right:-3px}
+  /* filters fill the width in tidy rows: words first, then the choices, then the lists */
+  .app .main :is(.tools:not(:empty),.bar2,.ol-bar){display:flex;flex-wrap:wrap;overflow:visible;gap:8px;margin:0 0 14px;padding:0}
+  .app .main :is(.tools,.bar2,.ol-bar)>*{flex:0 0 auto;min-width:0;margin-inline:0}.app .main :is(.tools,.bar2,.ol-bar)>.grow:empty{display:none}.app .main :is(.tools,.bar2,.ol-bar)>.soft.grow{flex:1 1 100%}
+  .app .main :is(.tools,.bar2,.ol-bar)>input[type=search]{order:-2;flex:1 1 100%;width:100%;max-width:none}
+  .app .main :is(.tools,.bar2,.ol-bar)>.seg{order:-1;flex:1 1 100%;margin:0}
+  .app .main :is(.tools,.bar2,.ol-bar)>:is(select.in,input.in:not([type=search]),.lk){flex:1 1 130px;width:auto;max-width:none;text-overflow:ellipsis}
+  .app .main select.in{padding-inline:13px 26px;background-position:right 9px center;border-color:transparent;box-shadow:var(--card)}
+  /* every row of choices is the same white track. The section row above keeps navy, so the two never compete */
+  .app .main :is(.tools,.bar2,.ol-bar,.subtabs,.stage,.page)>.seg{position:relative;display:flex;width:100%;max-width:none;padding:4px;gap:2px;border-radius:99px;background:#fff;box-shadow:var(--card);overflow:visible}
+  .app .main :is(.tools,.bar2,.ol-bar,.subtabs,.stage,.page)>.seg>:is(button,.others){flex:1 1 auto;min-width:0;height:40px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:99px;font-size:14.5px;font-weight:580;color:var(--ink2);background:none;box-shadow:none;white-space:nowrap}
+  .app .main .seg>.glide{background:var(--accent-soft)!important;border-radius:99px;box-shadow:none}.app .main .seg>:is([aria-pressed=true],.others.on){color:var(--accent-ink)!important;font-weight:660!important}
+  .app .main .subtabs{margin:0 0 14px}
+  .app .main .subtabs+*{margin-top:0}.app .main .back{margin:0 0 10px}.app .main .stage>p:last-child>.btn.q.s:only-child{margin:6px 0 0;padding:0;color:var(--accent-ink)}
+  .app .main .stage>.row.wrap:first-child{gap:8px}.app .main .stage>.row.wrap:first-child>select.in{flex:1 1 130px;width:auto;max-width:none}
+  .app .panel .item:has(>.trunc.grow):has(>.num){flex-wrap:wrap;row-gap:4px}.app .panel .item:has(>.num)>.trunc.grow{flex:1 1 100%}
+  .app .main .pl-month{flex:1 1 100%!important}.app .main .tools:has(>.pl-month)>.btn.p{margin:0;flex:1 1 130px}
+  .app .chips2 button{padding-inline:6px;text-align:center}.app .chips2:not(.st-box .chips2) button{padding-inline:14px}
+  .app .main .btn.q[style*="margin-left"],.app .main .link[style*="margin-left"]{margin-left:0!important}
+  .app .list>.empty,.app .empty{padding-block:22px}
+  .app .mr{grid-template-columns:repeat(3,minmax(0,1fr))}.app .mr-tile{padding:14px 12px;font-size:13.5px}
+  .app .chat .chats{padding-inline:16px}.app .chat .chats>header{padding-inline:0}.app .chat .chats .in{width:100%;margin-inline:0}.app .chat .chatrow{margin-inline:-8px;padding-inline:8px}
+  .app :is(.nts,.nt,.nt .grow,.mustread li,.mustread .grow){min-width:0}.app .nts{grid-template-columns:minmax(0,1fr)}.app .nt b,.app .nt .grow>span{white-space:normal;overflow-wrap:anywhere}
+  .app .panel .item .trunc{white-space:normal;overflow:visible}
+}
+@media (max-width:700px){
+  /* one card pattern: name and state on the first line, then facts in even columns with their headings level */
+  .app .main .tbl:has(td[data-h]) thead :is(tr,th),.app .panel .tbl:has(td[data-h]) thead :is(tr,th){background:none!important;box-shadow:none!important;border-radius:0!important}
+  .app .tbl:has(td[data-h]) thead tr{margin-bottom:8px;padding-block:4px 8px}
+  .app .tbl:has(td[data-h]) tbody tr:not(.grp){align-items:flex-start;gap:10px 14px;padding:16px}
+  .app .tbl:has(td[data-h]) tbody tr:after{margin-top:-10px}
+  .app .tbl:has(td[data-h]) tbody td:not(.pk,.pk+td,:first-child,:last-child:not(.r),.state){flex:1 1 27%}
+  .app .tbl:has(td[data-h]) tbody td:not(.pk,.pk+td,:first-child) .ava{display:none}
+  .app .tbl:has(td[data-h]) tbody :is(td.pk+td,td:first-child:not(.pk)),.app .tbl:has(td[data-h]) tbody td.pk+td.hide:not(.oncard)+td{min-width:0;line-height:1.35}
+  .app .main .schools tbody td.r.hide.oncard{display:flex;align-items:baseline;gap:6px;flex:0 0 auto!important}.app .main .schools tbody td.r.hide.oncard:before{margin:0!important}
+  .app .tbl:has(td[data-h]) tbody td.state{order:1;flex:none;max-width:46%}
+  .app .tbl:has(td[data-h]) tbody td .due-soon,.app .tbl:has(td[data-h]) tbody td:not(:last-child,.state) .pill{margin-left:-2px}
+}
+/* names shared by two parts: keep each one's own spacing */
+.app .mr:has(>.mr-tile){padding:0;align-self:auto}.app .dg>.dh{display:block;padding:0 0 4px;text-align:center}
+@media (max-width:900px){
+  .app .tabs a,.app .tabs a:hover{border-radius:0}
+  .app .main .mo-tools>.mo-chips{flex:1 1 100%;flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .app .main .arrive>.row.wrap:first-child>select.in{flex:1 1 130px!important;width:auto!important;max-width:none!important;padding-inline:12px 24px;text-overflow:ellipsis}
+  .app .panel .fc:has(>.open) .v{padding-right:32px;box-sizing:border-box}
+  .app .panel footer>.btn.grow{flex:1 1 auto;padding-inline:12px;font-size:14px}
+  .app .lc+p{margin-top:12px}.app .lc-t{min-height:74px}
+  .app .main .mo-name .mo-open{min-height:0;height:auto;margin:0;padding:3px 0;line-height:1.35}
+  /* a name gets a second line before it is cut */
+  .app .main :is(td,.item .grow,.td-row .w)>.trunc:not(.sub):not(.small){white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
+}
+@media (max-width:700px){
+  .app .tbl:has(td[data-h]) tbody td .pill{max-width:100%;white-space:normal;height:auto!important;min-height:26px;padding-block:4px;border-radius:14px;text-align:left;line-height:1.25}
+  .app .tbl:has(td[data-h]) tbody td:last-child:not(:nth-child(-n+2),.r):has(.pill){max-width:44%}
+  .app .main .schools tbody td[data-h="Needs attention"]{flex:1 1 100%!important}
+}
+@media (max-width:760px){.dlg:is(.big,.vs-dlg):not(.pv){width:100%;margin-inline:0}}
+.app .nts{grid-template-columns:minmax(0,1fr)}.app .nt .grow{min-width:0}.app .nt .grow>:is(b,span){white-space:normal}
+/* the offer of reminders, inside Notifications */
+.app .pushask{display:flex;align-items:center;gap:14px;max-width:820px;margin-bottom:14px;padding:14px 16px;border-radius:20px;background:var(--accent-soft)}
+.app .pushask i{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;background:#fff;color:var(--accent)}.app .pushask i svg{width:20px;height:20px;stroke-width:1.8}
+.app .pushask .grow{min-width:0}.app .pushask .grow :is(b,span){display:block}.app .pushask .grow b{font-weight:640}.app .pushask .grow span{margin-top:1px;font-size:13.5px;line-height:1.35;color:var(--ink2)}.app .pushask .btn{flex:none}
+@media (max-width:420px){.app .pushask{flex-wrap:wrap}.app .pushask .grow{flex:1 1 200px}.app .pushask .btn{width:100%}}
+.app .mr+.sect{margin-top:26px}
+.app .mr+p{margin-top:18px}

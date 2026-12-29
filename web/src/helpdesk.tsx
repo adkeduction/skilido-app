@@ -27,22 +27,27 @@ function Detail({ r, close, act }: { r: Any; close: () => void; act: (a: Act) =>
   </div></Modal>;
 }
 
-/** With a department it is that department's page; without one, everything this person has a part in. */
+/** One request for help, with everything this person may do to it. */
+export function HelpOne({ r, close }: { r: Any; close: () => void }) {
+  const [act, set] = useState<Act>(""), send = (path: string, done: string, body: (v: Any) => Any) => async (v: Any) => { await api(`/help/${r.id}/${path}`, body(v)); toast(done); refresh(); };
+  const FORMS: Record<string, Any> = {
+    assign: { title: "Give to someone", go: "Give", fields: { person_id: { t: "select", list: true, label: "Who will handle it", req: true, o: [["", "Choose"], ...(r.people || [])] } }, send: send("assign", "Given to them", (v) => v) },
+    decline: { title: "Decline", go: "Decline", bad: true, fields: { note: { t: "long", label: "Why, so they know what to change", req: true } }, send: send("answer", "Declined", (v) => ({ yes: false, note: v.note })) },
+    resolve: { title: "Mark resolved", go: "Mark resolved", fields: { note: { t: "long", label: "What was done", req: true } }, send: send("resolve", "Sent back to be confirmed", (v) => v) },
+    reopen: { title: "Reopen", go: "Reopen", fields: { note: { t: "long", label: "What still needs doing", req: true } }, send: send("confirm", "Reopened", (v) => ({ yes: false, note: v.note })) },
+    note: { title: "Add a note", go: "Add note", fields: { note: { t: "long", label: "Note", req: true } }, send: send("note", "Note added", (v) => v) },
+  };
+  return act ? <FormModal key={act} {...(FORMS[act] as any)} intro={r.title} close={() => set("")} /> : <Detail r={r} close={close} act={set} />;
+}
+/** Requests for help as rows. Pressing one opens it. */
+export const HelpRows = ({ rows, side, open }: { rows: Any[]; side: "in" | "out"; open: (id: string) => void }) => <div className="list">{rows.map((x) => <Card key={x.id} r={x} side={side} open={() => open(x.id)} />)}</div>;
+export const HelpMine = ({ r, open }: { r: Any; open: () => void }) => <Card r={r} side="out" open={open} />;
+/** A department's own page of help asked and given. */
 export function HelpDesk({ dept }: { dept?: string }) {
-  const q = useGet("/help", dept ? `?dept=${dept}` : ""), [open, set] = useState<{ id: string; side: "in" | "out"; act: Act } | null>(null);
+  const q = useGet("/help", dept ? `?dept=${dept}` : ""), [open, set] = useState("");
   return <Load q={q}>{(d) => {
-    const r: Any = open && [...d.incoming, ...d.outgoing].find((x: Any) => x.id === open.id), live = (x: Any) => ["waiting", "working", "resolved"].includes(x.stage);
-    const list = (title: string, rows: Any[], side: "in" | "out", empty: string) => <Sect title={title} n={rows.filter(live).length || undefined}>{rows.length ? <div className="list">{rows.map((x: Any) => <Card key={x.id} r={x} side={side} open={() => set({ id: x.id, side, act: "" })} />)}</div> : <div className="list"><Empty>{empty}</Empty></div>}</Sect>;
-    const send = (path: string, done: string, body: (v: Any) => Any) => async (v: Any) => { await api(`/help/${r.id}/${path}`, body(v)); toast(done); refresh(); };
-    const back = () => set((o) => o && { ...o, act: "" }), FORMS: Record<string, Any> = {
-      assign: { title: "Give to someone", go: "Give", fields: { person_id: { t: "select", label: "Who will handle it", req: true, o: [["", "Choose"], ...(r?.people || [])] } }, send: send("assign", "Given to them", (v) => v) },
-      decline: { title: "Decline", go: "Decline", bad: true, fields: { note: { t: "long", label: "Why, so they know what to change", req: true } }, send: send("answer", "Declined", (v) => ({ yes: false, note: v.note })) },
-      resolve: { title: "Mark resolved", go: "Mark resolved", fields: { note: { t: "long", label: "What was done", req: true } }, send: send("resolve", "Sent back to be confirmed", (v) => v) },
-      reopen: { title: "Reopen", go: "Reopen", fields: { note: { t: "long", label: "What still needs doing", req: true } }, send: send("confirm", "Reopened", (v) => ({ yes: false, note: v.note })) },
-      note: { title: "Add a note", go: "Add note", fields: { note: { t: "long", label: "Note", req: true } }, send: send("note", "Note added", (v) => v) },
-    };
-    return <>{list("Coming in", d.incoming, "in", "No requests from other teams.")}{list("Asked of other teams", d.outgoing, "out", "Nothing asked yet. Use New, then Ask another team.")}
-      {r && !open!.act && <Detail r={r} close={() => set(null)} act={(act) => set({ ...open!, act })} />}
-      {r && open!.act && <FormModal key={open!.act} {...(FORMS[open!.act] as any)} intro={r.title} close={back} />}</>;
+    const r: Any = open && [...d.incoming, ...d.outgoing].find((x: Any) => x.id === open), live = (x: Any) => ["waiting", "working", "resolved"].includes(x.stage);
+    const list = (title: string, rows: Any[], side: "in" | "out", empty: string) => <Sect title={title} n={rows.filter(live).length || undefined}>{rows.length ? <HelpRows rows={rows} side={side} open={set} /> : <div className="list"><Empty>{empty}</Empty></div>}</Sect>;
+    return <>{list("Coming in", d.incoming, "in", "No requests from other teams.")}{list("Asked of other teams", d.outgoing, "out", "Nothing asked yet.")}{r && <HelpOne r={r} close={() => set("")} />}</>;
   }}</Load>;
 }

@@ -23,11 +23,11 @@ test("A claim appears under claims to pay once approved, and leaves when it is r
   await decide(a, true); await decide(b, false);
   const s = (await command()).staff; assert.equal(s.claims, before + 1); assert.equal(s.claims_sum, 500_00);
 });
-test("Confirming an announcement again adds nothing to the record, and one that asks for no confirmation records none", async () => {
+test("Every announcement must be confirmed, and confirming it again adds nothing to the record", async () => {
   const n = async () => (await w.db.one("select count(*)::int n from audit where action='confirmed an announcement'"))!.n;
   const a = await W.dileep.post("/announcements", { title: "Read and confirm", body: "x", needs_ack: true }), b = await W.dileep.post("/announcements", { title: "Just news", body: "x" });
   await W.loader.post(`/announcements/${a.id}/confirm`); await W.loader.post(`/announcements/${a.id}/confirm`); await W.loader.post(`/announcements/${b.id}/confirm`);
-  assert.equal(await n(), 1);
+  assert.equal((await w.db.one("select needs_ack from announcement where id=$1", [b.id]))!.needs_ack, true, "asked for even when the form leaves it out"); assert.equal(await n(), 2);
 });
 test("Withdrawing a bank change that isn't there records nothing", async () => {
   await W.loader.post("/me/bank/withdraw");
