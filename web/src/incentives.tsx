@@ -1,18 +1,17 @@
-// Incentives, one record seen from two sides. Sales: what each school has paid, what that has earned and when it arrives.
+// Commissions, one record seen from two sides. Sales: what each school has paid, what that has earned and when it arrives.
 // Finance: who to approve, what to pay on the 10th, and the history. Every figure comes from the server.
 import { useState } from "react";
 import { Banknote, BellRing, MessageCircle, Phone } from "lucide-react";
-import { Link } from "wouter";
-import { day, inr, iso, useDo, useGet, type Any } from "./lib.tsx";
+import { big, day, inr, iso, month, useDo, useGet, type Any } from "./lib.tsx";
 import { Do, Empty, FormModal, Head, Load, Modal, Field, Pill, Sect, Seg, toPaise, useGo, useParam } from "./ui.tsx";
 import { FileField, Files } from "./files.tsx";
-import { Ask } from "./requests.tsx";
 import "./incentives.css"; import "./salesapp.css";
 
 const sum = (l: Any[], k: string) => l.reduce((a, r) => a + Number(r[k] || 0), 0);
-const STATE: Any = { onboarding: ["", "Onboarding"], verify: ["warn", "With Finance"], approved: ["ok", "Approved"], refused: ["", "No incentive"] };
+const STATE: Any = { onboarding: ["", "Onboarding"], verify: ["warn", "With Finance"], approved: ["ok", "Approved"], refused: ["", "No commission"] };
 const PART: Any = { advance: "Advance", balance: "Balance" };
-const next10 = (due: Any[]) => [...due].filter((d) => d.total > 0).sort((a, b) => (a.due_on < b.due_on ? -1 : 1))[0];
+/** The next payout day, with everyone paid on it added up. */
+const next10 = (due: Any[]): Any | undefined => { const on = due.filter((d) => d.total > 0).map((d) => d.due_on).sort()[0]; return on && { due_on: on, total: sum(due.filter((d) => d.total > 0 && d.due_on === on), "total") }; };
 const dial = (p: string) => p.replace(/[^\d+]/g, ""), wa = (p: string) => { const d = p.replace(/\D/g, ""); return `https://wa.me/${d.length === 10 ? "91" + d : d}`; };
 
 export default function Incentives({ side }: { side: "sales" | "finance" }) {
@@ -54,8 +53,28 @@ function School({ r, who, children, split }: { r: Any; who?: boolean; children?:
   </article>;
 }
 
-/** The same card on the school's own page. */
-export const IncentiveCard = ({ r }: { r: Any }) => <section className="sect"><header><h2>{r.rate}% incentive</h2><span className="acts"><Pill t={STATE[r.state][0]}>{STATE[r.state][1]}</Pill></span></header><div className="in-school"><Climb r={r} />{r.state === "refused" && <p className="small soft">{r.note || "No incentive is due on this sale."}</p>}<History r={r} /></div></section>;
+/** The 10th of the month after: when a payment made on this day reaches the salesperson. */
+const tenth = (on: string) => new Date(Date.UTC(+on.slice(0, 4), +on.slice(5, 7), 10)).toISOString().slice(0, 10);
+/** Every instalment of the contract in order: what the school pays and when, and the commission each one brings. */
+function Schedule({ r }: { r: Any }) {
+  const t = iso(), ok = r.state === "approved", inv: Any[] = r.invoices;
+  if (!inv.length) return <p className="soft small">No invoice has been raised for this sale yet.</p>;
+  return <ol className="cm-plan">{inv.map((i) => {
+    const got: Any[] = r.receipts.filter((x: Any) => x.invoice_id === i.id), lines: Any[] = r.lines.filter((l: Any) => got.some((x) => x.id === l.receipt_id)), made = sum(lines, "amount"), left = i.total ? Math.round(((i.left * i.subtotal) / i.total) * r.rate / 100) : 0, late = i.left > 0 && i.due_on && i.due_on < t && i.stage !== "draft", done = i.left <= 0, last = got.map((x) => x.on_date).sort().pop(), sent = lines.length > 0 && lines.every((l) => l.paid_on), pay = lines.map((l) => l.paid_on || l.due_on).sort().pop();
+    return <li key={i.id} className={done ? "done" : late ? "late" : ""}><div><b>{PART[i.part] || "Payment"}</b><b className="num">{inr(i.total)}</b></div>
+      <p>{done ? `Paid${last ? ` on ${day(last)}` : ""}` : `${late ? "Overdue since" : i.due_on ? "Due" : "No due date"}${i.due_on ? ` ${day(i.due_on)}` : ""}${i.left < i.total ? `, ${inr(i.left)} left` : ""}`}</p>
+      {r.state !== "refused" && <p className="cm-get">{made > 0 && <span>{inr(made)} {sent ? `paid to ${r.first}` : "earned"}{pay ? `, ${sent ? "" : "arrives "}${day(pay)}` : ""}</span>}{left > 0 && <span>{inr(left)} {ok ? "commission when paid" : "possible"}{ok && i.due_on && !late ? `, arrives ${day(tenth(i.due_on))}` : ""}</span>}</p>}</li>; })}</ol>;
+}
+/** A school's own Commission tab: how much, where it has got to, and the payments it depends on. */
+export function SchoolCommission({ rows, me }: { rows: Any[]; me: string }) {
+  if (!rows.length) return <div className="list"><Empty>Commission starts when this school's sale is won. It then grows with every payment the school makes.</Empty></div>;
+  return <>{rows.map((x) => { const r: Any = { ...x, first: x.person_id === me ? "you" : String(x.person || "them").split(" ")[0] }, ok = r.state === "approved"; return <div className="arrive" key={r.deal_id}>
+    <section className="sp-hero" aria-label="Commission"><header><span>{ok ? `${r.rate}% commission` : "Could earn"}</span><Pill t={STATE[r.state][0]}>{STATE[r.state][1]}</Pill></header><strong className="num">{inr(ok ? r.eligible : r.possible)}</strong><p>{ok ? `on a contract of ${inr(r.value)} before GST` : r.state === "refused" ? r.note || "No commission is due on this sale." : r.state === "verify" ? "Finance is checking this sale." : "Starts once the school is onboarded and Finance approves it."}</p>{ok && <Split r={r as any} />}</section>
+    {ok && <dl className="cm-four">{([["Earned", r.earned, EARN], ["Paid", r.paid, PAID], ["Upcoming", r.earned - r.paid, SOON], ["Still to earn", Math.max(0, r.eligible - r.earned), ELIG]] as const).map(([l, v, k]) => <div key={l} style={{ "--k": k } as Any}><dt>{l}</dt><dd className="num">{inr(v)}</dd></div>)}</dl>}
+    <section className="sect"><header><h2>Payment intervals</h2></header><Schedule r={r} /></section>
+    {r.lines.filter((l: Any) => !l.receipt_id).map((l: Any) => <p className="small soft" key={l.id}>Correction of {inr(l.amount)} on {day(l.earned_on)}: {l.note}</p>)}
+  </div>; })}</>;
+}
 
 /** Cards, twelve at a time, with a search once there are more than that. */
 function Cards({ rows, none, card }: { rows: Any[]; none: string; card: (r: Any) => React.ReactNode }) {
@@ -70,28 +89,43 @@ function Cards({ rows, none, card }: { rows: Any[]; none: string; card: (r: Any)
 }
 
 /* ───────── sales */
+/** Commission by the month it arrives: what has come, and what is on its way. Press a month to read it. */
+function Months({ rows, earned, paid, pay }: { rows: Any[]; earned: number; paid: number; pay?: Any }) {
+  const now = iso(), list = Array.from({ length: 6 }, (_, i) => ({ m: new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7) - 1 - 4 + i, 1)).toISOString().slice(0, 7), got: 0, due: 0 })), [at, point] = useState(-1);
+  for (const r of rows) for (const l of r.lines as Any[]) { const on = String(l.paid_on || (l.due_on < now ? now : l.due_on)).slice(0, 7), x = list.find((y) => y.m === on); if (x) x[l.paid_on ? "got" : "due"] += Number(l.amount); }
+  const top = Math.max(1, ...list.map((x) => x.got + x.due)), first = list.findIndex((x) => x.due > 0), on = at >= 0 ? at : first >= 0 ? first : 4, one = list[on], h = (v: number) => ({ height: `${Math.max(0, (v / top) * 100)}%` });
+  return <section className="wn cm-hero" aria-label="Commission earned"><div className="wn-top"><span>Commission earned</span><strong className="num">{big(earned)}</strong><p>{pay ? `Next payout ${inr(pay.total)} on ${day(pay.due_on)}` : paid ? "Everything earned has been paid" : "It grows with every payment a school makes"}</p></div>
+    <div className="wn-bars" style={{ "--n": 6 } as Any}>{list.map((x, i) => <button type="button" key={x.m} aria-pressed={i === on} aria-label={`${month(x.m, true)}: ${inr(x.got)} received, ${inr(x.due)} coming`} onClick={() => point(i)}><span className="cm-stack">{x.due > 0 && <i className="due" style={h(x.due)} />}{x.got > 0 && <i className="got" style={h(x.got)} />}{!(x.got + x.due) && <i className="nil" />}</span><small>{month(x.m).slice(0, 3)}</small></button>)}</div>
+    <p className="wn-one" aria-live="polite"><span>{month(one.m, true)}</span>{one.got > 0 && <b className="num got">{inr(one.got)} received</b>}{one.due > 0 && <b className="num">{inr(one.due)} coming</b>}{!(one.got + one.due) && <span>Nothing</span>}</p></section>;
+}
+/** What schools have paid out of everything billed, as one ring. */
+function Ring({ got, coming, late }: { got: number; coming: number; late: number }) {
+  const all = got + coming + late, R = 40, C = 2 * Math.PI * R; let from = 0;
+  const parts = ([["Received", got, "#2f9d68"], ["To collect", coming, "var(--sun)"], ["Overdue", late, "#d8432f"]] as const).map(([l, v, k]) => { const len = all ? (v / all) * C : 0, x = { l, v, k, len, from }; from += len; return x; });
+  return <section className="cm-ring" aria-labelledby="cm-ring"><h2 id="cm-ring">Payments from schools</h2><div><svg viewBox="0 0 100 100" role="img" aria-label={`${all ? Math.round((100 * got) / all) : 0}% received`}><circle cx="50" cy="50" r={R} stroke="var(--fill2)" />{parts.filter((x) => x.len > 0).map((x) => <circle key={x.l} cx="50" cy="50" r={R} stroke={x.k} strokeDasharray={`${Math.max(1, x.len - (x.len < C - 1 ? 2.5 : 0))} ${C}`} strokeDashoffset={-x.from} transform="rotate(-90 50 50)" />)}<text x="50" y="50">{all ? Math.round((100 * got) / all) : 0}%</text><text x="50" y="63" className="s">received</text></svg>
+    <dl>{parts.map((x) => <div key={x.l} style={{ "--k": x.k } as Any}><dt>{x.l}</dt><dd className={"num" + (x.l === "Overdue" && x.v ? " bad" : "")}>{big(x.v)}</dd></div>)}</dl></div></section>;
+}
 function Sales({ d }: { d: Any }) {
-  const [claim, setClaim] = useState(false), go = useGo(), open_ = (id: string) => go("?r=school:" + id), rows: Any[] = d.rows, pay = next10(d.due), mine = useGet<any>("/requests"), remind = useDo("/r/task", { done: "Added to your tasks for today" }), [view, show] = useParam("view", "schools");
-  const owed = rows.filter((r) => r.outstanding > 0).sort((a, b) => b.overdue - a.overdue || ((a.next?.on || "9") < (b.next?.on || "9") ? -1 : 1)), claims = (mine.data?.mine || []).filter((r: Any) => r.type === "expense"), team = new Set(rows.map((r) => r.person_id)).size > 1;
-  const eligible = sum(rows, "eligible"), earned = sum(rows, "earned"), paid = sum(rows, "paid"), soon = earned - paid, wait = sum(rows.filter((r) => r.state === "onboarding" || r.state === "verify"), "possible");
-  const four: [string, number, string, string][] = [["Eligible", eligible, ELIG, `${d.rate}% of every approved contract`], ["Earned", earned, EARN, "Your share of what schools have paid"], ["Paid", paid, PAID, "Already sent to you"], ["Upcoming", soon, SOON, pay ? `Next on ${day(pay.due_on)}` : "Nothing waiting"]];
+  const go = useGo(), rows: Any[] = d.rows, pay = next10(d.due), remind = useDo("/r/task", { done: "Added to your tasks for today" }), [view, show] = useParam("view", "collect"), open = (id: string) => go("?r=school:" + id);
+  const owed = rows.filter((r) => r.outstanding > 0).sort((a, b) => b.overdue - a.overdue || ((a.next?.on || "9") < (b.next?.on || "9") ? -1 : 1)), team = new Set(rows.map((r) => r.person_id)).size > 1;
+  const eligible = sum(rows, "eligible"), earned = sum(rows, "earned"), paid = sum(rows, "paid"), soon = earned - paid, wait = sum(rows.filter((r) => r.state === "onboarding" || r.state === "verify"), "possible"), late = sum(rows, "overdue"), at = ["collect", "paid", "schools"].includes(view) ? view : "collect";
+  const best = [...rows].filter((r) => r.state !== "refused").sort((a, b) => (b.eligible || b.possible) - (a.eligible || a.possible)), top = Math.max(1, ...best.map((r) => r.eligible || r.possible)), [all, setAll] = useState(false);
   return <>
-    <div className="ivh"><Head title="Incentives"><button className="btn p" onClick={() => setClaim(true)}>Claim an expense</button></Head></div>
-    <section className="iv" aria-label="Your incentive"><div className="iv-top"><div><span>Next payout</span><strong className="num">{inr(pay?.total || 0)}</strong></div><p>{pay ? <>Arrives<b>{day(pay.due_on)}</b></> : "Nothing scheduled yet"}</p></div><Split r={{ eligible, earned, paid }} /></section>
-    <div className="iv-four">{four.map(([l, v, k, note]) => <div key={l} style={{ "--k": k } as Any}><h3>{l}</h3><b className="num">{inr(v)}</b><p>{note}</p></div>)}</div>
-    {wait > 0 && <p className="ks-note" style={{ marginTop: 0 }}><b>{inr(wait)} more becomes eligible once Finance approves</b></p>}
-    <div className="subtabs"><Seg label="Show" v={view} set={show} o={[["schools", "Schools"], ["collect", `To collect${owed.length ? ` ${owed.length}` : ""}`], ["paid", "Payouts"]]} /></div>
-    {view === "collect" ? (owed.length ? <ul className="td-list">{owed.map((r) => <li className={"td-row" + (r.overdue ? " late" : " pay")} key={r.deal_id}><i><Banknote aria-hidden /></i>
-        <button type="button" className="w" onClick={() => open_(r.school_id)}><b>{r.school}</b><span><em>{r.overdue ? `${inr(r.overdue)} overdue` : r.next ? `${inr(r.next.amount)} due ${day(r.next.on)}` : `${inr(r.outstanding)} owed`}</em></span></button>
+    <div className="ivh"><Head title="Commissions" /></div>
+    <div className="cm-top"><Months rows={rows} earned={earned} paid={paid} pay={pay} />
+      <div className="cm-side"><section className="cm-card" aria-label="Where your commission is"><header><h2>{team ? "" : "Your "}{d.rate}% on approved contracts</h2></header><Split r={{ eligible, earned, paid }} />
+        <dl className="cm-four">{([["Eligible", eligible, ELIG], ["Earned", earned, EARN], ["Paid", paid, PAID], ["Upcoming", soon, SOON]] as const).map(([l, v, k]) => <div key={l} style={{ "--k": k } as Any}><dt>{l}</dt><dd className="num">{big(v)}</dd></div>)}</dl>
+        {wait > 0 && <p className="cm-wait">{big(wait)} more once Finance approves</p>}</section>
+      <Ring got={sum(rows, "received")} coming={Math.max(0, sum(rows, "outstanding") - late)} late={late} /></div></div>
+    <div className="subtabs"><Seg label="Show" v={at} set={show} o={[["collect", `To collect${owed.length ? ` ${owed.length}` : ""}`], ["paid", "Received"], ["schools", "By school"]]} /></div>
+    {at === "collect" ? (owed.length ? <ul className="td-list">{owed.map((r) => <li className={"td-row" + (r.overdue ? " late" : " pay")} key={r.deal_id}><i><Banknote aria-hidden /></i>
+        <button type="button" className="w" onClick={() => open(r.school_id)}><b>{r.school}</b><span><em>{r.overdue ? `${inr(r.overdue)} overdue` : r.next ? `${inr(r.next.amount)} due ${day(r.next.on)}` : `${inr(r.outstanding)} owed`}</em></span></button>
         <span className="do2">{r.phone && <><a className="btn i" href={`tel:${dial(r.phone)}`} aria-label={`Call ${r.school}`} title="Call"><Phone /></a><a className="btn i" href={wa(r.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${r.school}`} title="WhatsApp"><MessageCircle /></a></>}<button type="button" className="btn i" aria-label={`Remind me about ${r.school}`} title="Remind me" disabled={remind.isPending} onClick={() => remind.mutate({ title: `Follow up payment: ${r.school}`, due_on: iso(), school_id: r.school_id })}><BellRing /></button></span>
-      </li>)}</ul> : <p className="td-none">No school owes anything.</p>)
-    : view === "paid" ? <><Sect title={team ? "Paid out" : "Paid to you"} n={d.paid.length || undefined}><div className="list">{d.paid.length ? d.paid.map((y: Any) => <Paid key={y.id} y={y} who={team} />) : <Empty>Nothing paid yet. Payouts go out on the 10th.</Empty>}</div></Sect>
-      <Sect title="Your expense claims" act={<Link className="link" href="/requests">All requests</Link>}><div className="list">{claims.length ? claims.slice(0, 12).map((r: Any) => <div className="item" key={r.id}><span className="grow"><b>{r.title}</b><span className="small soft">{day(String(r.created_at).slice(0, 10))}{r.returned_why ? `, ${r.returned_why}` : ""}</span></span><span className="num">{inr(r.amount)}</span><Pill t={CLAIM[r.stage]?.[0]}>{CLAIM[r.stage]?.[1] || r.stage}</Pill></div>) : <Empty>Claim school visits, events and travel, with a photo of the receipt.</Empty>}</div></Sect></>
-    : <Cards rows={rows} none={`A school appears here once its sale is won. Your ${d.rate}% then grows with every payment the school makes.`} card={(r) => <School key={r.deal_id} r={r} who={team} />} />}
-    {claim && <Ask type="expense" fixed close={() => setClaim(false)} />}
+      </li>)}</ul> : <p className="td-none"><b>No school owes anything.</b></p>)
+    : at === "paid" ? <div className="list">{d.paid.length ? d.paid.map((y: Any) => <Paid key={y.id} y={y} who={team} />) : <Empty>Nothing paid yet. Payouts go out on the 10th.</Empty>}</div>
+    : best.length ? <><ul className="cm-by">{(all ? best : best.slice(0, 8)).map((r) => <li key={r.deal_id}><button type="button" onClick={() => open(r.school_id)}><span><b>{r.school}</b><b className="num">{big(r.eligible || r.possible)}</b></span><i aria-hidden style={{ width: `${Math.max(4, ((r.eligible || r.possible) / top) * 100)}%` }}><i style={{ width: `${r.eligible ? (100 * r.paid) / r.eligible : 0}%`, background: PAID }} /><i style={{ width: `${r.eligible ? (100 * Math.max(0, r.earned - r.paid)) / r.eligible : 0}%`, background: SOON }} /></i><small>{[team && r.person, r.state === "approved" ? `${big(r.earned)} earned` : STATE[r.state][1]].filter(Boolean).join(", ")}</small></button></li>)}</ul>{best.length > 8 && <button type="button" className="btn in-next" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${best.length}`}</button>}</> : <div className="list"><Empty>A school appears here once its sale is won.</Empty></div>}
   </>;
 }
-const CLAIM: Any = { waiting: ["warn", "Waiting"], approved: ["accent", "With Finance"], awaiting: ["accent", "To be paid"], paid: ["ok", "Paid"], rejected: ["bad", "Not approved"], withdrawn: ["", "Withdrawn"] };
 const Paid = ({ y, who }: { y: Any; who?: boolean }) => <div className="item"><span className="grow"><b>{who ? y.person : day(y.on_date)}</b><span className="small soft">{who ? `${day(y.on_date)}, ` : ""}ref {y.reference}{y.tds ? `, ${inr(y.tds)} tax deducted` : ""}</span></span><Files list={y.files} /><span className="num">{inr(y.gross - y.tds)}</span></div>;
 
 /* ───────── finance */
@@ -104,18 +138,18 @@ function Finance({ d }: { d: Any }) {
   const review = (r: Any) => open({ title: `${r.state === "approved" ? "Correct" : "Approve"}: ${r.school}`, go: r.state === "approved" ? "Save" : "Approve", intro: <>Sold by {r.owner}, contract {inr(r.contract)} before GST. {d.rate}% is paid only on money the school has paid.</>,
     fields: { person_id: { t: "select", label: "Salesperson", req: true, o: d.people.map((p: Any) => [p.id, p.name]) }, value: { t: "money", label: "Confirmed deal value, before GST", req: true }, note: { t: "long", label: "Reason, if you changed either" } },
     init: { person_id: r.person_id, value: r.value }, send: (v: Any) => decide.mutateAsync({ deal_id: r.deal_id, ...v }) });
-  const refuse = (r: Any) => open({ title: `No incentive: ${r.school}`, go: "Confirm", bad: true, fields: { note: { t: "long", label: "Why no incentive is due", req: true } }, send: (v: Any) => decide.mutateAsync({ deal_id: r.deal_id, yes: false, ...v }) });
+  const refuse = (r: Any) => open({ title: `No commission: ${r.school}`, go: "Confirm", bad: true, fields: { note: { t: "long", label: "Why no commission is due", req: true } }, send: (v: Any) => decide.mutateAsync({ deal_id: r.deal_id, yes: false, ...v }) });
   const halve = (i: Any) => open({ title: "Split the balance into two terms", go: "Split", intro: <>{inr(i.subtotal)} before GST. The second term is the rest.</>,
     fields: { amount: { t: "money", label: "First term, before GST", req: true }, first_on: { t: "date", label: "First term due", req: true }, second_on: { t: "date", label: "Second term due", req: true } }, init: { amount: Math.round(i.subtotal / 2) }, send: (v: Any) => split.mutateAsync({ invoice_id: i.id, ...v }) });
   const actions = (r: Any) => <>
     {r.unlinked.map((i: Any) => <p className="in-stray small" key={i.id}><span className="grow">{inr(i.paid)} was paid on {i.number}, which names no sale.</span><Do cls="btn s" run={() => link.mutateAsync({ invoice_id: i.id, deal_id: r.deal_id })}>Count it here</Do></p>)}
-    {r.state !== "onboarding" && <div className="row wrap">{r.state === "verify" ? <><button className="btn s p" onClick={() => review(r)}>Review and approve</button><button className="btn s q" onClick={() => refuse(r)}>No incentive</button></> : <button className="btn s q" onClick={() => review(r)}>{r.state === "refused" ? "Approve after all" : "Correct"}</button>}</div>}
+    {r.state !== "onboarding" && <div className="row wrap">{r.state === "verify" ? <><button className="btn s p" onClick={() => review(r)}>Review and approve</button><button className="btn s q" onClick={() => refuse(r)}>No commission</button></> : <button className="btn s q" onClick={() => review(r)}>{r.state === "refused" ? "Approve after all" : "Correct"}</button>}</div>}
   </>;
   const list = (l: Any[], none: string) => <Cards rows={[...l].sort((a, b) => b.received - a.received)} none={none} card={(r) => <School key={r.deal_id} r={r} who split={halve}>{actions(r)}</School>} />;
   return <>
-    <Head title="Incentives" />
+    <Head title="Commissions" />
     <div className="figs in-figs">
-      <Fig lead label="Ready to pay" v={inr(sum(ready, "total"))} note={ready.length ? `${ready.length} ${ready.length === 1 ? "person" : "people"}` : next10(d.due) ? `Next on ${day(next10(d.due).due_on)}` : "Nothing scheduled"} />
+      <Fig lead label="Ready to pay" v={inr(sum(ready, "total"))} note={ready.length ? `${ready.length} ${ready.length === 1 ? "person" : "people"}` : next10(d.due) ? `Next on ${day(next10(d.due)!.due_on)}` : "Nothing scheduled"} />
       <Fig label="To approve" v={String(verify.length)} note={waiting.length ? `${waiting.length} still onboarding` : "No school waiting on you"} />
       <Fig label="Earned, not yet paid" v={inr(sum(rows, "waiting"))} />
       <Fig label="Paid out" v={inr(sum(rows, "paid"))} />
@@ -127,7 +161,7 @@ function Finance({ d }: { d: Any }) {
     {(tab === "pay" || tab === "paid") && (people.length ? <div className="in-grid">{people.map((l) => <article className="in-school" key={l[0].person_id}><header><div className="grow"><h3>{l[0].person}</h3><p className="small soft">{d.me === l[0].person_id ? "Your own: someone else pays it" : "Paid on the 10th"}</p></div></header>
       {l.map((x: Any) => <div className="in-due" key={x.due_on}><div className="in-due-h"><span className="grow"><b>{day(x.due_on)}</b><small>{x.total <= 0 ? "Comes off the next payout" : x.total !== x.amount ? `${inr(x.total)} with earlier amounts` : x.due_on <= today ? "Due now" : "Scheduled"}</small></span><span className="num in-amt">{inr(x.amount)}</span>{x.due_on <= today && x.total > 0 && x === ready.find((y) => y.person_id === x.person_id) && d.me !== x.person_id && <button className="btn s p" onClick={() => open({ pay: x })}>Pay {inr(x.total)}</button>}</div>
         <ul>{x.items.map((i: Any, n: number) => <li key={n}><span className="grow">{i.school}<small>{day(i.earned_on)}, {i.note}</small></span><span className="num">{inr(i.amount)}</span></li>)}</ul></div>)}
-    </article>)}</div> : <div className="list"><Empty>No payout is waiting. One appears as soon as a school with an approved incentive pays.</Empty></div>)}
+    </article>)}</div> : <div className="list"><Empty>No payout is waiting. One appears as soon as a school with an approved commission pays.</Empty></div>)}
     {(tab === "pay" || tab === "paid") && <>
       <Sect title="Payouts made" n={d.paid.length}><div className="list">{d.paid.length ? d.paid.map((y: Any) => <Paid key={y.id} y={y} who />) : <Empty>Nothing paid yet.</Empty>}</div></Sect>
       <Sect title="Who did what"><div className="list">{d.log.length ? d.log.map((x: Any) => <div className="item" key={x.id}><span className="grow"><b>{x.who || "HQ"} {x.action}</b><span className="small soft">{x.label}{x.detail?.value ? `, value ${inr(x.detail.value)}` : ""}{x.detail?.gross ? `, ${inr(x.detail.gross)}` : ""}{x.detail?.note ? `. ${x.detail.note}` : ""}</span></span><span className="small soft">{day(String(x.at).slice(0, 10))}</span></div>) : <Empty>Approvals, corrections and payments are recorded here.</Empty>}</div></Sect>

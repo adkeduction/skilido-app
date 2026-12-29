@@ -1,7 +1,7 @@
 // Which lists sit together under one tab. The server still decides what each person may open; this only arranges it.
 import type { Any } from "./lib.tsx";
 const G: Record<string, [string, string[]][]> = {
-  SALES: [["Overview", ["results", "team", "overview"]], ["Today", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["Schools", ["school", "delivery", "lifecycle"]], ["Incentives", ["incentive"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
+  SALES: [["Overview", ["results", "team", "overview"]], ["Today", ["desk"]], ["Pipeline", ["deal", "proposal", "quote", "visit"]], ["Schools", ["school", "lifecycle"]], ["Commissions", ["incentive"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   MKT: [["Overview", ["overview", "results", "webstat"]], ["Leads", ["lead"]], ["Campaigns", ["campaign", "adstat", "post", "creative"]], ["Schools", ["school", "delivery"]], ["Resources", ["resource"]], ["Work plan", ["plan"]]],
   OPS: [["Overview", ["overview"]], ["Schools", ["launch", "lifecycle"]], ["Tasks", ["issue", "delivery", "commitment", "opsvisit", "reviews", "need", "compliance", "service", "risk", "feedback", "help"]], ["Resources", ["resource"]], ["Settings", ["calendar", "steps", "proposal", "plan"]]],
   LOGI: [["Overview", ["overview"]], ["Deliveries", ["need"]], ["Stock", ["item", "moves", "asset"]], ["Orders", ["orders", "vendor"]], ["Schools", ["school", "delivery"]], ["Work plan", ["plan"]]],
@@ -10,7 +10,7 @@ const G: Record<string, [string, string[]][]> = {
   FIN: [["Overview", ["overview"]], ["Books", ["entries", "ledger", "sheet"]], ["Invoices", ["invoices", "mail"]], ["Money out", ["bills", "claims", "incentive", "payroll", "subscription"]], ["GST and tax", ["filing"]], ["Reports", ["profit", "cash", "budget", "spend", "profitability"]], ["Schools", ["school"]], ["Work plan", ["plan"]]],
   HR: [["Overview", ["overview"]], ["Hiring", ["opening", "candidate", "interview"]], ["People", ["people", "onboarding", "paper", "letters"]], ["Emails", ["mail"]], ["Concerns", ["concern"]], ["Time", ["attendance", "holiday"]], ["Payroll", ["payroll"]], ["Work plan", ["plan"]]],
 };
-const CALL: Any = { "OPS/delivery": "Services", "OPS/opsvisit": "Visits", "OPS/reviews": "Reviews", "OPS/need": "Kits", "OPS/issue": "Department work", "OPS/launch": "All schools", "OPS/compliance": "Compliance", "OPS/commitment": "Promises", "OPS/calendar": "Year plan", "OPS/steps": "30-day steps", "OPS/proposal": "Approvals", "OPS/plan": "Work plan", "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "SALES/school": "All schools", "MKT/school": "All schools", "LOGI/school": "All schools", "LND/school": "All schools", "TECH/school": "All schools", "SALES/delivery": "School work", "MKT/delivery": "School work", "LOGI/delivery": "School work", "LND/delivery": "School work", "TECH/delivery": "School work" };
+const CALL: Any = { "OPS/delivery": "Services", "OPS/opsvisit": "Visits", "OPS/reviews": "Reviews", "OPS/need": "Kits", "OPS/issue": "Department work", "OPS/launch": "All schools", "OPS/compliance": "Compliance", "OPS/commitment": "Promises", "OPS/calendar": "Year plan", "OPS/steps": "30-day steps", "OPS/proposal": "Approvals", "OPS/plan": "Work plan", "SALES/overview": "Summary", "MKT/overview": "Summary", "SALES/deal": "Deals", "MKT/webstat": "Website", "SALES/school": "All schools", "MKT/school": "All schools", "LOGI/school": "All schools", "LND/school": "All schools", "TECH/school": "All schools", "SALES/lifecycle": "Overview", "SALES/incentive": "Commissions", "MKT/delivery": "School work", "LOGI/delivery": "School work", "LND/delivery": "School work", "TECH/delivery": "School work" };
 /** Still open from a link or from inside a school, but not offered as a chip: the school's own view covers them. */
 const QUIET = ["OPS/lifecycle", "OPS/service", "OPS/risk", "OPS/feedback", "SALES/quote"];
 /** Someone whose schools are the Operations tab has no second Schools list in the menu. */
@@ -24,6 +24,8 @@ const HOME: Record<string, string> = { resource: "MKT", need: "LOGI", feedback: 
 export const salesHome = (b: Any): string => !b.me.ceo && b.me.depts.includes("SALES") && b.work.some((d: Any) => d.code === "SALES" && d.tabs.some((t: Any) => t.id === "desk")) ? "/w/SALES/desk" : "";
 /** Where a list has moved to for this person, or nothing when it is at home. */
 export function movedTo(b: Any, dept: string, tab: string) {
+  if (tab === "help") return "/requests";   // one Requests page holds help between teams too
+  if (dept === "SALES" && tab === "delivery") return "/w/SALES/school";
   if (tab === "school" && b.kinds.school && b.schools) return dept === "OPS" ? "/w/OPS/launch" : allSchools(b) ? "/schools" : "";
   const h = HOME[tab]; return h && h !== dept && b.work.some((d: Any) => d.code === h && d.tabs.some((t: Any) => t.id === tab)) ? `/w/${h}/${tab}` : "";
 }

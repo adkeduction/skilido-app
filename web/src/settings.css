@@ -14,3 +14,5 @@
 .st .switch[disabled]{opacity:.55}
 .st-add{margin-top:10px}
 @media (prefers-reduced-motion:reduce){.st .switch,.st .switch i{transition:none}}
+.st .item .grow br{display:none}.st .item .grow :is(b,.sub){display:block}
+.st .item>select.in{flex:0 1 auto;width:auto;max-width:58%;margin-left:auto}

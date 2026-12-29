@@ -1,51 +1,48 @@
 // Logging a school visit, call or demo: which school, who was met, what happened, and the proof that makes it count.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"; import { BellRing, Camera, CalendarDays, Check, ChevronRight, Clock, MapPin, MessageCircle, MessageSquare, Phone, ShieldCheck, TriangleAlert, UserPlus, Users } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react"; import { BellRing, Camera, Check, ChevronDown, Plus, Search, ShieldCheck, TriangleAlert } from "lucide-react";
 import { api, day, iso, plus, refresh, toast, useBoot, useGet, type Any, ApiError } from "./lib.tsx"; import { Field, Modal, pause } from "./ui.tsx"; import { FileField, Files, upload } from "./files.tsx"; import "./visit.css";
 
 const MODES = ["Call", "WhatsApp", "Visit", "Meeting", "Message", "Referral"];
-const MODE_ICON: Any = { Call: Phone, WhatsApp: MessageCircle, Visit: MapPin, Meeting: Users, Message: MessageSquare, Referral: UserPlus, Demo: Users };
 export const NEXT = ["Call back", "Meet the principal", "Meet the correspondent", "Visit the school", "Send a WhatsApp", "Give a demo", "Send the proposal", "Send the quotation", "Follow up on payment"];
-const SLOTS: [string, string[]][] = [["Morning", ["09:00", "10:00", "11:00"]], ["Afternoon", ["12:00", "14:00", "15:00", "16:00"]], ["Evening", ["17:00", "18:00"]]];
+const TIMES = Array.from({ length: 23 }, (_, i) => `${String(8 + (i >> 1)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 const PROOF: Any = { Call: "A screenshot of the call log", Message: "A screenshot of the chat", WhatsApp: "A screenshot of the chat", Referral: "A screenshot of the referral message", Visit: "A photo at the school, or a signed card", Meeting: "A photo at the school, or a signed card", Demo: "A photo of the demo" };
 const CLOSED = ["won", "lost", "on_hold"];
 const hour = (t: string) => new Date(`2000-01-01T${t}:00`).toLocaleTimeString("en-IN", { hour: "numeric", ...(t.endsWith(":00") ? {} : { minute: "2-digit" }) });
 const weekday = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 
-/** Opens the browser's own picker from a button that looks like the choices beside it. */
-function Other({ type, value, min, set, cls, label, children }: { type: "date" | "time"; value: string; min?: string; set: (v: string) => void; cls: string; label: string; children: ReactNode }) {
-  const r = useRef<HTMLInputElement>(null);
-  return <span className="vs-other"><button type="button" className={cls} aria-label={label} onClick={() => { const el = r.current!; try { el.showPicker(); } catch { el.focus(); el.click(); } }}>{children}</button><input ref={r} type={type} tabIndex={-1} aria-hidden min={min} value={value} onChange={(e) => set(e.target.value)} /></span>;
+/** One question answered from a list. Long lists stay folded away until they are opened. */
+function Choose({ label, v, set, bad, opt, none = "Choose", children }: { label: string; v: string; set: (v: string) => void; bad?: string; opt?: boolean; none?: string; children: ReactNode }) {
+  const id = useId();
+  return <div className="vs-field"><label className="vs-label" htmlFor={id}>{label}{opt && <span className="faint"> (optional)</span>}</label><select id={id} className="in" aria-invalid={!!bad} value={v} onChange={(e) => set(e.target.value)}><option value="" disabled={!opt}>{none}</option>{children}</select>{bad && <span className="err" role="alert">{bad}</span>}</div>;
 }
-/** The day and time of the next step, each one tap, showing what is already booked then. */
-export function When({ on, at, setOn, setAt, badOn, badAt, booked }: { on?: string; at?: string; setOn: (v: string) => void; setAt: (v: string) => void; badOn?: string; badAt?: string; booked: Any[] }) {
-  const today = iso(), days = Array.from({ length: 7 }, (_, i) => plus(today, i)), far = !!on && !days.includes(on), clockNow = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const taken = booked.filter((x) => x.on === on).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), busy = new Set(taken.map((x) => String(x.time || "").slice(0, 5))), odd = !!at && !SLOTS.some(([, t]) => t.includes(at));
-  return <>
-    <div className="vs-field"><span className="vs-label" id="vs-on">Which day?</span>
-      <div className="vs-days" role="radiogroup" aria-labelledby="vs-on" aria-invalid={!!badOn}>{days.map((d, i) => <button type="button" role="radio" aria-checked={on === d} key={d} onClick={() => setOn(d)}><small>{i === 0 ? "Today" : i === 1 ? "Tmrw" : weekday(d, { weekday: "short" })}</small><b>{weekday(d, { day: "numeric" })}</b><small>{weekday(d, { month: "short" })}</small></button>)}
-        <Other type="date" min={today} value={on || ""} set={setOn} cls={"vs-day" + (far ? " on" : "")} label="Choose another date">{far ? <><small>{weekday(on!, { weekday: "short" })}</small><b>{weekday(on!, { day: "numeric" })}</b><small>{weekday(on!, { month: "short" })}</small></> : <><CalendarDays aria-hidden /><small>Later</small></>}</Other></div>
-      {badOn && <span className="err" role="alert">{badOn}</span>}</div>
-    <div className="vs-field"><span className="vs-label" id="vs-at">What time?</span>
-      <div className="vs-slots" role="radiogroup" aria-labelledby="vs-at" aria-invalid={!!badAt}>{SLOTS.map(([part, times]) => <div className="vs-slot" key={part}><span>{part}</span>{times.map((t) => <button type="button" role="radio" aria-checked={at === t} disabled={on === today && t <= clockNow} className={busy.has(t) ? "busy" : ""} key={t} onClick={() => setAt(t)}>{hour(t)}</button>)}{part === "Evening" && <Other type="time" value={at || ""} set={setAt} cls={"vs-odd" + (odd ? " on" : "")} label="Choose another time">{odd ? hour(at!) : <><Clock aria-hidden />Other</>}</Other>}</div>)}</div>
-      {badAt && <span className="err" role="alert">{badAt}</span>}</div>
-    {!!taken.length && <div className="vs-taken"><b>Already on this day</b><ul>{taken.map((x, i) => <li key={i}><span className="num">{x.time ? hour(String(x.time).slice(0, 5)) : "Any time"}</span>{x.what}, {x.school}</li>)}</ul></div>}
-  </>;
+/** The day and time of the next step from two lists, with what is already booked marked in the times. */
+export function When({ on, at, setOn, setAt, badOn, badAt, booked, optTime }: { on?: string; at?: string; setOn: (v: string) => void; setAt: (v: string) => void; badOn?: string; badAt?: string; booked: Any[]; optTime?: boolean }) {
+  const today = iso(), days = Array.from({ length: 7 }, (_, i) => plus(today, i)), [far, setFar] = useState(!!on && !days.includes(on)), [odd, setOdd] = useState(!!at && !TIMES.includes(at)), clockNow = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const busy = new Map(booked.filter((x) => x.on === on && x.time).map((x) => [String(x.time).slice(0, 5), x.school]));
+  return <div className="vs-two">
+    <div><Choose label="Which day?" v={far ? "far" : on || ""} bad={far ? undefined : badOn} set={(x) => { setFar(x === "far"); setOn(x === "far" ? "" : x); }}>{days.map((d, i) => <option key={d} value={d}>{i === 0 ? "Today" : i === 1 ? "Tomorrow" : `${weekday(d, { weekday: "short" })}, ${weekday(d, { day: "numeric", month: "short" })}`}</option>)}<option value="far">Another date</option></Choose>
+      {far && <><input className="in vs-extra" type="date" aria-label="Choose the date" aria-invalid={!!badOn} min={today} value={on || ""} onChange={(e) => setOn(e.target.value)} />{badOn && <span className="err" role="alert">{badOn}</span>}</>}</div>
+    <div><Choose label="What time?" opt={optTime} none={optTime ? "Any time" : "Choose"} v={odd ? "odd" : at || ""} bad={odd ? undefined : badAt} set={(x) => { setOdd(x === "odd"); setAt(x === "odd" ? "" : x); }}>{TIMES.filter((x) => on !== today || x > clockNow || x === at).map((x) => <option key={x} value={x}>{hour(x)}{busy.has(x) ? `, ${busy.get(x)}` : ""}</option>)}<option value="odd">Another time</option></Choose>
+      {odd && <><input className="in vs-extra" type="time" aria-label="Choose the time" aria-invalid={!!badAt} value={at || ""} onChange={(e) => setAt(e.target.value)} />{badAt && <span className="err" role="alert">{badAt}</span>}</>}</div>
+  </div>;
 }
-const Part = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => <fieldset className="vs-part"><legend>{title}{note && <small>{note}</small>}</legend>{children}</fieldset>;
-const Pills = ({ label, v, set, o, bad, opt }: { label: string; v: any; set: (v: any) => void; o: [string, ReactNode][]; bad?: string; opt?: boolean }) => <div className="vs-field"><span className="vs-label">{label}{opt && <span className="faint"> (optional)</span>}</span><div className={"vs-chips" + (bad ? " bad" : "")} role="radiogroup" aria-label={label} aria-invalid={!!bad}>{o.map(([k, l]) => <button type="button" role="radio" aria-checked={v === k} key={k} onClick={() => set(opt && v === k ? null : k)}>{l}</button>)}</div>{bad && <span className="err" role="alert">{bad}</span>}</div>;
+/** The next step from the usual ones, or in your own words. */
+function NextStep({ v, set, bad }: { v?: string; set: (v: string) => void; bad?: string }) {
+  const [own, setOwn] = useState(!!v && !NEXT.includes(v));
+  return <div><Choose label="What will you do next?" v={own ? "other" : v || ""} bad={own ? undefined : bad} set={(x) => { setOwn(x === "other"); set(x === "other" ? "" : x); }}>{NEXT.map((x) => <option key={x}>{x}</option>)}<option value="other">Something else</option></Choose>
+    {own && <><input className="in vs-extra" aria-label="Write the next step" placeholder="Write the next step" maxLength={160} aria-invalid={!!bad} value={v || ""} onChange={(x) => set(x.target.value)} />{bad && <span className="err" role="alert">{bad}</span>}</>}</div>;
+}
+/** What this person already has booked, so two schools don't get the same hour. */
+const useBooked = (skip?: string): Any[] => { const b = useBoot(), desk = useGet(...(b.me.depts.includes("SALES") || b.me.ceo ? ["/sales/desk"] : [null])).data as Any | undefined; return desk ? [...desk.late, ...desk.soon].filter((x: Any) => x.id !== skip).map((x: Any) => ({ on: x.next_on, time: x.next_time, school: x.school })).concat(desk.planned.map((x: Any) => ({ on: x.on_date, time: x.follow_up_time, school: x.school }))) : []; };
 
 /** Moving a sale on the pipeline asks the same three things a logged visit does, and saves them with the move. */
 export function MoveSheet({ deal, to, label, close, send }: { deal: Any; to: string; label: string; close: () => void; send: (v: Any) => Promise<any> }) {
-  const b = useBoot(), ahead = deal.next_on && deal.next_on >= iso(), [v, set] = useState<Any>({ next_step: deal.next_step || "", next_on: ahead ? deal.next_on : "", next_time: ahead ? String(deal.next_time || "").slice(0, 5) : "" }), [bad, setBad] = useState<ApiError | null>(null), [busy, wait] = useState(false), [own, setOwn] = useState(!!deal.next_step && !NEXT.includes(deal.next_step));
-  const desk = useGet("/sales/desk").data as Any | undefined, booked: Any[] = desk ? [...desk.late, ...desk.soon].filter((x: Any) => x.id !== deal.id).map((x: Any) => ({ on: x.next_on, time: x.next_time, school: x.school, what: x.next_step || "Follow up" })).concat(desk.planned.map((x: Any) => ({ on: x.on_date, time: x.follow_up_time, school: x.school, what: x.purpose }))) : [];
+  const b = useBoot(), ahead = deal.next_on && deal.next_on >= iso(), [v, set] = useState<Any>({ next_step: deal.next_step || "", next_on: ahead ? deal.next_on : "", next_time: ahead ? String(deal.next_time || "").slice(0, 5) : "" }), [bad, setBad] = useState<ApiError | null>(null), [busy, wait] = useState(false), booked = useBooked(deal.id);
   const put = (k: string) => (x: string) => { set((o) => ({ ...o, [k]: x })); setBad(null); }, err = (k: string) => (bad?.field === k ? bad.message : undefined);
   const save = async (e: FormEvent) => { e.preventDefault(); if (busy) return; wait(true); try { await send(v); toast(`Moved to ${label}`); refresh(); close(); } catch (x: any) { setBad(x); if (!x.field || !(x.field in v)) toast(x.message, true); } finally { wait(false); } };
   return <Modal title={`${deal.title}: ${label}`} close={close} cls="vs-dlg"><form onSubmit={save} noValidate>
     <div className="db vs">
-      <div className="vs-field"><label className="vs-label" htmlFor="mv-next">What will you do next?</label>
-        <select id="mv-next" className="in" aria-invalid={!!err("next_step")} value={own ? "other" : v.next_step} onChange={(x) => { const o = x.target.value === "other"; setOwn(o); put("next_step")(o ? "" : x.target.value); }}><option value="" disabled>Choose the next step</option>{NEXT.map((x) => <option key={x}>{x}</option>)}<option value="other">Something else</option></select>
-        {own && <input className="in" aria-label="Write the next step" placeholder="Write the next step" maxLength={160} value={v.next_step} onChange={(x) => put("next_step")(x.target.value)} />}
-        {err("next_step") && <span className="err" role="alert">{err("next_step")}</span>}</div>
+      <NextStep v={v.next_step} set={put("next_step")} bad={err("next_step")} />
       <When on={v.next_on} at={v.next_time} setOn={put("next_on")} setAt={put("next_time")} badOn={err("next_on")} badAt={err("next_time")} booked={booked} />
       {bad && !(bad.field && bad.field in v) && <p className="vs-count no" role="alert"><TriangleAlert aria-hidden />{bad.message}</p>}
     </div>
@@ -53,35 +50,25 @@ export function MoveSheet({ deal, to, label, close, send }: { deal: Any; to: str
   </form></Modal>;
 }
 
-/** Where the school stands: a bar for how far, a list to choose, and one tap to move it on a step. */
-function Track({ k, v, was, set }: { k: Any; v?: string; was?: string; set: (v: string) => void }) {
-  const all: Any[] = k.stages, path = all.filter((x) => !["on_hold", "lost"].includes(x.id)), off = all.filter((x) => ["on_hold", "lost"].includes(x.id)), at = path.findIndex((x) => x.id === v), next = at >= 0 ? path[at + 1] : undefined;
-  return <div className="vs-field"><label className="vs-label" htmlFor="vs-stage">Where does the school stand?</label>
-    <div className={"vs-bar" + (v === "lost" ? " lost" : v === "on_hold" ? " hold" : "")} aria-hidden>{path.map((x, n) => <i key={x.id} className={n <= at ? "done" : ""} />)}</div>
-    <div className="vs-stage"><select id="vs-stage" className="in" value={v || ""} onChange={(e) => set(e.target.value)}><option value="" disabled>Choose the stage</option>
-      <optgroup label="In order">{path.map((x, n) => <option key={x.id} value={x.id}>{n + 1}. {x.label}{was === x.id ? " (now)" : ""}</option>)}</optgroup><optgroup label="Set aside">{off.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup></select>
-      {next && <button type="button" className="btn" onClick={() => set(next.id)}>Move to {next.label}<ChevronRight aria-hidden /></button>}</div>
-  </div>;
-}
-
 const PRICED: Any = { proposal: "Needs an approved proposal.", negotiation: "Needs an approved proposal.", signed: "Needs an approved proposal and the signed agreement.", won: "Needs the signed agreement, the advance received by Finance and Spotlight registration." };
+
+/** The kind of contact the next step asked for, so logging it starts on the right one. */
+const asked = (step?: string) => (!step ? "Visit" : /whats ?app/i.test(step) ? "WhatsApp" : /^(send|share)/i.test(step) ? "Message" : /meet/i.test(step) ? "Meeting" : /visit|demo/i.test(step) ? "Visit" : "Call");
+/** What the server may refuse that sits under More details: those are opened when it does. */
+const HIDDEN = ["fee_range", "wants", "concerns", "spotlight", "board", "person_role", "owner_id"];
 
 export function LogForm({ close, deal, school, visit }: { close: () => void; deal?: Any; school?: { id: string; name: string }; visit?: Any }) {
   const b = useBoot(), k = b.kinds.deal, fixed = !!(deal || visit || school), top = useRef<HTMLDivElement>(null);
-  // the school is already known, so start at the top rather than in the notes box further down
-  useEffect(() => { const el = top.current; if (fixed && el) { el.querySelector<HTMLElement>("[role=radio]")?.focus({ preventScroll: true }); el.scrollTop = 0; } }, []);
-  const [v, set] = useState<Any>({ type: visit?.type || null, school_id: deal?.school_id || visit?.school_id || school?.id || null, new_school: false, board: "", files: [] });
-  const [e, err] = useState<ApiError | null>(null), [busy, wait] = useState(""), sid = v.new_school ? null : v.school_id;
-  const people = useGet(...(sid ? ["/r/", "contact", `?limit=12&school_id=${sid}`] : [null])), known: Any[] = people.data?.rows || [], [other, setOther] = useState(false), typing = v.new_school || other || (!!sid && people.data && !known.length);
+  const [v, set] = useState<Any>({ type: visit?.type || asked(deal?.next_step), school_id: deal?.school_id || visit?.school_id || school?.id || null, new_school: false, board: "", files: [] });
+  const [e, err] = useState<ApiError | null>(null), [busy, wait] = useState(""), [more, setMore] = useState(false), sid = v.new_school ? null : v.school_id;
+  const people = useGet(...(sid ? ["/r/", "contact", `?limit=12&school_id=${sid}`] : [null])), known: Any[] = people.data?.rows || [], [other, setOther] = useState(false), typing = v.new_school || other;
   const saved = useGet(...(sid ? ["/r/", "school", "/" + sid] : [null])), sc: Any | null = sid && saved.data?.row?.id === sid ? saved.data.row : null;
   const sales = useGet(...(sid && k && !deal ? ["/r/", "deal", `?limit=20&school_id=${sid}`] : [null])), open: Any[] = (sales.data?.rows || []).filter((x: Any) => !["won", "lost"].includes(x.stage) && (!visit?.deal_id || x.id === visit.deal_id));
   const cur: Any | null = v.new_school ? null : deal || open.find((x) => x.id === v.deal_id) || (open.length === 1 ? open[0] : null);
-  const stage: string | undefined = v.stage || cur?.stage || (v.new_school ? "lead" : undefined), waiting = !!stage && CLOSED.includes(stage), mine = b.me.ceo || b.me.heads?.includes("SALES");
-  const [ownStep, setOwnStep] = useState(false), desk = useGet(...(b.me.depts.includes("SALES") || b.me.ceo ? ["/sales/desk"] : [null])).data as Any | undefined;
-  const booked: Any[] = desk ? [...desk.late, ...desk.soon].map((x: Any) => ({ on: x.next_on, time: x.next_time, school: x.school, what: x.next_step || "Follow up" })).concat(desk.planned.map((x: Any) => ({ on: x.on_date, time: x.follow_up_time, school: x.school, what: x.purpose }))) : [];
-  const students = v.students ?? sc?.students ?? "", fee = v.fee_range ?? sc?.fee_range ?? "Not yet known", late = cur?.next_on && cur.next_on < iso(), soon = cur?.next_on && !late && cur.next_on <= plus(iso(), 2);
-  const put = (f: string) => (x: any) => { set((o: Any) => ({ ...o, [f]: x, ...(f === "school_id" || f === "new_school" ? { contact_id: null, deal_id: null, stage: undefined, students: undefined, fee_range: undefined } : {}) })); err(null); };
-  const bad = (f: string) => (e?.field === f ? e.message : undefined);
+  const stage: string | undefined = v.stage || cur?.stage || (v.new_school ? "lead" : undefined), waiting = !!stage && CLOSED.includes(stage), mine = b.me.ceo || b.me.heads?.includes("SALES"), booked = useBooked(cur?.id);
+  const students = v.students ?? sc?.students ?? "", fee = v.fee_range ?? sc?.fee_range ?? "Not yet known", late = cur?.next_on && cur.next_on < iso();
+  const put = (f: string) => (x: any) => { set((o: Any) => ({ ...o, [f]: x, ...(f === "school_id" || f === "new_school" ? { contact_id: null, deal_id: null, stage: undefined, students: undefined, fee_range: undefined } : {}) })); err(null); if (f === "school_id" || f === "new_school") setOther(false); };
+  const bad = (f: string) => (e?.field === f ? e.message : undefined), choice = (o: any[]) => o.map((x) => { const id = Array.isArray(x) ? x[0] : x; return <option key={id}>{id}</option>; });
   const F = (f: string, d: Any, auto = false) => <Field f={d} v={v[f]} set={put(f)} bad={bad(f)} auto={auto} />;
   const send = async (x: FormEvent) => {
     x.preventDefault(); if (busy) return; wait("busy"); err(null);
@@ -89,58 +76,67 @@ export function LogForm({ close, deal, school, visit }: { close: () => void; dea
       const r = await api("/sales/log", { ...v, contact_id: typing ? null : v.contact_id, person_name: typing ? v.person_name : null, school_id: v.new_school ? null : v.school_id,
         students: v.new_school ? v.students : v.students || undefined, deal_id: v.new_school ? null : cur?.id || visit?.deal_id || null, start_sale: !v.new_school && !cur && !!v.stage, visit_id: visit?.id, stage: cur && stage === cur.stage ? undefined : stage });
       wait("good"); await pause(260); close(); refresh(); toast(r.counted ? "Saved and counted" : "Saved. Add proof so it counts.");
-    } catch (z) { err(z as ApiError); wait(""); setTimeout(() => document.querySelector('.vs [aria-invalid="true"]')?.scrollIntoView({ block: "center" }), 60); }
+    } catch (z: any) { err(z as ApiError); wait(""); if (HIDDEN.includes(z.field)) setMore(true); setTimeout(() => top.current?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "center" }), 60); }
   };
-  const fees: string[] = b.kinds.school?.f.fee_range?.o.map((o: Any) => (Array.isArray(o) ? o[0] : o)) || [];
-  return <Modal title={deal?.school || visit?.school || school?.name || "Log a school visit or interaction"} cls="vs-dlg" close={close}><form onSubmit={send} noValidate>
+  const fees: any[] = b.kinds.school?.f.fee_range?.o || [], path = (k?.stages || []) as Any[], ready = v.new_school || v.school_id;
+  return <Modal title={deal?.school || visit?.school || school?.name || "Log a visit"} cls="vs-dlg" close={close}><form onSubmit={send} noValidate>
     <div className="db vs" ref={top}>
-      <Part title={v.new_school ? "School details" : "School"}>
-        {!fixed && <div className="vs-pick" role="radiogroup" aria-label="Is the school already in HQ?">{[[false, "Already in HQ"], [true, "New school"]].map(([is, l]) => <button type="button" role="radio" aria-checked={v.new_school === is} key={String(l)} onClick={() => { put("new_school")(is); setOther(false); }}>{l}</button>)}</div>}
-        {v.new_school ? <>
-          <div className="vs-grid"><div className="wide">{F("school_name", { t: "text", label: "School name", req: true }, true)}</div>{F("city", { t: "text", label: "Area or city", req: true })}{F("students", { t: "int", label: "Estimated students", req: true })}
-            {F("fee_range", { t: "select", label: "Annual fee per student", o: fees.map((x) => [x, x]) })}{mine && F("owner_id", { t: "ref", ref: "person", label: "Assigned salesperson" })}</div>
-          <Pills label="Board" opt v={v.board || null} set={(x) => put("board")(x || "")} o={(b.kinds.school?.f.board.o || []).map((o: Any) => { const id = Array.isArray(o) ? o[0] : o; return [id, id]; })} />
-        </> : <>
-          {!fixed && F("school_id", { t: "ref", ref: "school", label: "Which school?", req: true })}
-          {sc && <><p className="vs-known"><b>{sc.name}</b><span>{[sc.city, sc.contact_name && `${sc.contact_name}${sc.contact_role ? `, ${sc.contact_role}` : ""}`, sc.phone, saved.data.names?.[sc.owner_id] && `with ${saved.data.names[sc.owner_id]}`].filter(Boolean).join(" · ")}</span></p>
-            <div className="vs-grid"><Field f={{ t: "int", label: "Estimated students", req: true }} v={students} set={put("students")} bad={bad("students")} /><Field f={{ t: "select", label: "Annual fee per student", req: true, o: fees.map((x) => [x, x]) }} v={fee} set={put("fee_range")} bad={bad("fee_range")} /></div></>}
-        </>}
-      </Part>
-      {(v.new_school || v.school_id) && <Part title="Contact person">
-          {!!known.length && !v.new_school && <div className="vs-chips" role="radiogroup" aria-label="Who you were in touch with">{known.map((p) => <button type="button" role="radio" aria-checked={!other && v.contact_id === p.id} key={p.id} onClick={() => { setOther(false); put("contact_id")(p.id); }}>{p.name}{p.role && <small>{p.role}</small>}</button>)}<button type="button" role="radio" aria-checked={other} onClick={() => setOther(true)}>Someone new</button></div>}
-          {typing && <div className="vs-grid">{F("person_name", { t: "text", label: "Contact person", req: v.new_school })}{F("person_role", { t: "text", label: "Designation, such as Principal" })}{F("phone", { t: "text", label: "Mobile number" })}</div>}
-      </Part>}
-      <Part title={v.new_school ? "Mode of contact" : "Contact and stage"}>
-        <div className="vs-field"><span className="vs-label" id="vs-mode">How were you in touch?</span>
-          <div className="vs-modes" role="radiogroup" aria-labelledby="vs-mode" aria-invalid={!!bad("type")}>{(visit?.type && !MODES.includes(visit.type) ? [...MODES, visit.type] : MODES).map((t) => { const I = MODE_ICON[t] || MessageSquare; return <button type="button" role="radio" aria-checked={v.type === t} key={t} onClick={() => put("type")(t)}><I aria-hidden />{t}</button>; })}</div>
-          {bad("type") && <span className="err" role="alert">{bad("type")}</span>}</div>
-        {k && !v.new_school && v.school_id && <>
-          {open.length > 1 && !deal && <Pills label="Which sale?" v={cur?.id} set={(x) => set((o) => ({ ...o, deal_id: x, stage: undefined }))} o={open.map((x) => [x.id, x.title])} />}
-          <Track k={k} v={stage} was={cur?.stage} set={put("stage")} />
-          {bad("stage") && <span className="err" role="alert">{bad("stage")}</span>}
+      {!fixed && !v.new_school && <div className="vs-school">{F("school_id", { t: "ref", ref: "school", label: "School", req: true })}<button type="button" className="btn" onClick={() => put("new_school")(true)}><Plus aria-hidden />New school</button></div>}
+      {v.new_school && <div className="vs-new"><header><b>New school</b><button type="button" className="btn q s" onClick={() => put("new_school")(false)}><Search aria-hidden />Find an existing one</button></header>
+        {F("school_name", { t: "text", label: "School name", req: true }, true)}
+        <div className="vs-two">{F("city", { t: "text", label: "Area or city", req: true })}{F("students", { t: "int", label: "Students, about", req: true })}</div>
+        <div className="vs-two">{F("person_name", { t: "text", label: "Who you met", req: true })}{F("phone", { t: "tel", label: "Mobile number" })}</div></div>}
+      {ready && <>
+        <div className="vs-two"><Choose label="How were you in touch?" v={v.type || ""} bad={bad("type")} set={put("type")}>{(visit?.type && !MODES.includes(visit.type) ? [...MODES, visit.type] : MODES).map((x: string) => <option key={x}>{x}</option>)}</Choose>
+          {!v.new_school && <Choose label="Spoke to" opt none="Not noted" v={other ? "new" : v.contact_id || ""} bad={bad("contact_id")} set={(x) => { setOther(x === "new"); put("contact_id")(x === "new" ? null : x || null); }}>{known.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role ? `, ${p.role}` : ""}</option>)}<option value="new">Someone new</option></Choose>}</div>
+        {other && !v.new_school && <div className="vs-two">{F("person_name", { t: "text", label: "Their name", req: true }, true)}{F("phone", { t: "tel", label: "Mobile number" })}</div>}
+        {F("outcome", { t: "long", label: "What was discussed?", req: true })}
+        {k && !v.new_school && <>
+          {open.length > 1 && !deal && <Choose label="Which sale?" v={cur?.id || ""} set={(x) => set((o: Any) => ({ ...o, deal_id: x, stage: undefined }))}>{open.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Choose>}
+          <Choose label="Where does the school stand?" v={stage || ""} bad={bad("stage")} set={put("stage")}>{path.map((x) => <option key={x.id} value={x.id}>{x.label}{cur?.stage === x.id ? " (now)" : ""}</option>)}</Choose>
           {stage && stage !== cur?.stage && PRICED[stage] && <p className="vs-count no"><TriangleAlert aria-hidden />{PRICED[stage]}</p>}
           {stage === "on_hold" && F("hold_reason", { t: "text", label: "Why is it on hold?", req: true })}
           {stage === "lost" && F("lost_reason", { ...k.f.lost_reason, label: "Why was it lost?", req: true })}
-          {k.f.spotlight && <div className="vs-field"><span className="vs-label" id="vs-spot">Spotlight registration <span className="faint">(optional)</span></span><div className="vs-pick" role="radiogroup" aria-labelledby="vs-spot">{k.f.spotlight.o.map((o: Any) => { const x = Array.isArray(o) ? o[0] : o, on = (v.spotlight || cur?.spotlight) === x; return <button type="button" role="radio" aria-checked={on} key={x} onClick={() => put("spotlight")(on ? null : x)}>{x}</button>; })}</div></div>}
         </>}
-      </Part>
-      <Part title="What was said">{F("outcome", { t: "long", label: "What was discussed", req: true })}<div className="vs-grid">{F("wants", { t: "text", label: "What the school needs" })}{F("concerns", { t: "text", label: "Concerns or objections" })}</div></Part>
-      <Part title="Next step" note={late ? <span className="vs-due late">Overdue since {day(cur.next_on)}</span> : soon ? <span className="vs-due soon">Follow-up due {day(cur.next_on)}</span> : undefined}>
-        {!waiting && <>
-          <div className="vs-field"><label className="vs-label" htmlFor="vs-next">What will you do?</label>
-            <select id="vs-next" className="in" aria-invalid={!!bad("next_step")} value={ownStep || (v.next_step && !NEXT.includes(v.next_step)) ? "other" : v.next_step || ""} onChange={(x) => { const own = x.target.value === "other"; setOwnStep(own); put("next_step")(own ? "" : x.target.value); }}><option value="" disabled>Choose the next step</option>{NEXT.map((x) => <option key={x}>{x}</option>)}<option value="other">Something else</option></select>
-            {ownStep && <input className="in" autoFocus aria-label="Write the next step" placeholder="Write the next step" maxLength={160} value={v.next_step || ""} onChange={(x) => put("next_step")(x.target.value)} />}
-            {bad("next_step") && <span className="err" role="alert">{bad("next_step")}</span>}</div>
+        {!waiting && <div className="vs-next">{late && <p className="vs-due late">This follow-up was due {day(cur!.next_on)}</p>}
+          <NextStep v={v.next_step} set={put("next_step")} bad={bad("next_step")} />
           <When on={v.follow_up_on} at={v.follow_up_time} setOn={put("follow_up_on")} setAt={put("follow_up_time")} badOn={bad("follow_up_on")} badAt={bad("follow_up_time")} booked={booked} />
-          {v.follow_up_on && v.follow_up_time && <p className="vs-sum" role="status"><BellRing aria-hidden /><span><b>{v.next_step || "Follow up"}</b>{weekday(v.follow_up_on, { weekday: "long", day: "numeric", month: "long" })} at {hour(v.follow_up_time)}. HQ reminds you 15 minutes before.</span></p>}
-        </>}
-        <div className="vs-field"><span className="vs-label">Proof or attachment <span className="faint">(optional, {(PROOF[v.type] || "a photo or screenshot").replace(/^A/, "a")})</span></span>
+          {v.follow_up_on && v.follow_up_time && <p className="vs-sum" role="status"><BellRing aria-hidden />HQ reminds you 15 minutes before.</p>}</div>}
+        <div className="vs-field"><span className="vs-label">Proof <span className="faint">({(PROOF[v.type] || "a photo or screenshot").replace(/^A/, "a")})</span></span>
           <FileField set={put("files")} label="Take a photo or choose a file" />
-          <p className={"vs-count " + (v.files.length ? "yes" : "no")} role="status">{v.files.length ? <><ShieldCheck aria-hidden />This will count towards your targets.</> : <><TriangleAlert aria-hidden />Without proof it is saved, but not counted.</>}</p></div>
-      </Part>
+          <p className={"vs-count " + (v.files?.length ? "yes" : "no")} role="status">{v.files?.length ? <><ShieldCheck aria-hidden />This will count towards your targets.</> : <><TriangleAlert aria-hidden />Without proof it is saved, but not counted.</>}</p></div>
+        <div className="vs-more"><button type="button" aria-expanded={more} onClick={() => setMore(!more)}>More details<ChevronDown aria-hidden /></button>
+          {more && <div className="vs">
+            <div className="vs-two">{!v.new_school && <Field f={{ t: "int", label: "Students, about" }} v={students} set={put("students")} bad={bad("students")} />}<Choose label="Annual fee per student" v={fee} bad={bad("fee_range")} set={put("fee_range")}>{choice(fees)}</Choose>
+              {v.new_school && <Choose label="Board" opt none="Not known" v={v.board || ""} bad={bad("board")} set={put("board")}>{choice(b.kinds.school?.f.board.o || [])}</Choose>}</div>
+            {typing && F("person_role", { t: "text", label: "Their role, such as Principal" })}
+            {F("wants", { t: "text", label: "What the school needs" })}{F("concerns", { t: "text", label: "Concerns or objections" })}
+            {k?.f.spotlight && !v.new_school && <Choose label="Spotlight registration" opt none="Not set" v={v.spotlight || cur?.spotlight || ""} bad={bad("spotlight")} set={(x) => put("spotlight")(x || null)}>{choice(k.f.spotlight.o)}</Choose>}
+            {v.new_school && mine && F("owner_id", { t: "person", label: "Assigned salesperson" })}
+          </div>}</div>
+      </>}
     </div>
-    <div className="df">{e ? <span className="err grow" role="alert">{e.message}</span> : <span className="grow" />}<button type="button" className="btn q x-cancel" onClick={close}>Cancel</button><button className="btn p" disabled={!!busy}>{busy === "good" ? <Check aria-hidden /> : busy ? "Saving" : "Save"}</button></div>
+    <div className="df">{e ? <span className="err grow" role="alert">{e.message}</span> : null}<button type="button" className="btn q x-cancel" onClick={close}>Cancel</button><button className="btn p" disabled={!!busy || !ready}>{busy === "good" ? <Check aria-hidden /> : busy ? "Saving" : "Save"}</button></div>
   </form></Modal>;
+}
+
+const WHY = ["First meeting", "Give a demo", "Discuss the proposal", "Follow up", "Collect a payment", "Get the agreement signed"];
+/** Books a visit, meeting, demo or call for later. Five answers, four of them from lists. */
+export function PlanForm({ close, init = {} }: { close: () => void; init?: Any }) {
+  const b = useBoot(), [v, set] = useState<Any>({ type: "Visit", owner_id: b.me.id, ...init }), [own, setOwn] = useState(!!init.purpose && !WHY.includes(init.purpose)), [e, err] = useState<ApiError | null>(null), [busy, wait] = useState(false), booked = useBooked();
+  const sales = useGet(...(v.school_id && b.kinds.deal ? ["/r/", "deal", `?limit=20&school_id=${v.school_id}`] : [null])), open: Any[] = (sales.data?.rows || []).filter((x: Any) => !["won", "lost"].includes(x.stage)), lead = b.assign.length > 1 && (b.me.ceo || b.me.heads.includes("SALES"));
+  const put = (k: string) => (x: any) => { set((o: Any) => ({ ...o, [k]: x })); if (e?.field === k) err(null); }, bad = (k: string) => (e?.field === k ? e.message : undefined);
+  const send = async (x: FormEvent) => { x.preventDefault(); if (busy) return;
+    const miss = ([["school_id", "Choose the school."], ["purpose", "Say what it is for."], ["on_date", "Choose the day."]] as const).find(([k]) => !String(v[k] || "").trim()); if (miss) return err(new ApiError(400, miss[1], miss[0]));
+    wait(true); try { await api("/r/visit", { ...v, follow_up_time: v.follow_up_time || null, deal_id: v.deal_id || (open.length === 1 ? open[0].id : null) }); toast(`${v.type} planned`); refresh(); close(); } catch (z) { err(z as ApiError); wait(false); } };
+  return <Modal title="Plan a visit" cls="vs-dlg" close={close}><form onSubmit={send} noValidate><div className="db vs">
+    <Field f={{ t: "ref", ref: "school", label: "School", req: true }} v={v.school_id} set={put("school_id")} bad={bad("school_id")} />
+    <div className="vs-two"><Choose label="What kind?" v={v.type} bad={bad("type")} set={put("type")}>{["Visit", "Meeting", "Demo", "Call"].map((x) => <option key={x}>{x}</option>)}</Choose>
+      <div><Choose label="What is it for?" v={own ? "other" : v.purpose || ""} bad={own ? undefined : bad("purpose")} set={(x) => { setOwn(x === "other"); put("purpose")(x === "other" ? "" : x); }}>{WHY.map((x) => <option key={x}>{x}</option>)}<option value="other">Something else</option></Choose>{own && <><input className="in vs-extra" aria-label="Write what it is for" placeholder="Write what it is for" aria-invalid={!!bad("purpose")} value={v.purpose || ""} onChange={(x) => put("purpose")(x.target.value)} />{bad("purpose") && <span className="err" role="alert">{bad("purpose")}</span>}</>}</div></div>
+    <When optTime on={v.on_date} at={v.follow_up_time} setOn={put("on_date")} setAt={put("follow_up_time")} badOn={bad("on_date")} badAt={bad("follow_up_time")} booked={booked} />
+    {open.length > 1 && <Choose label="Which sale?" opt none="Not linked" v={v.deal_id || ""} set={(x) => put("deal_id")(x || null)}>{open.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Choose>}
+    {lead && <Choose label="Who will go?" v={v.owner_id || ""} bad={bad("owner_id")} set={put("owner_id")}>{b.assign.map((p: Any) => <option key={p.id} value={p.id}>{p.name}</option>)}</Choose>}
+  </div><div className="df">{e && !["school_id", "purpose", "on_date"].includes(e.field || "") ? <span className="err grow" role="alert">{e.message}</span> : null}<button type="button" className="btn q x-cancel" onClick={close}>Cancel</button><button className="btn p" disabled={busy}>{busy ? "Saving" : "Plan it"}</button></div></form></Modal>;
 }
 
 /** Adds the missing proof to a visit already saved: one tap opens the camera or files. */

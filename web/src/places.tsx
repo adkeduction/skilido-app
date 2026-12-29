@@ -33,7 +33,7 @@ export function SalesResults() { const q = useGet("/sales"), life = useGet("/lif
     <button type="button" className={"k1" + (late ? " hot" : "")} onClick={() => go("/w/SALES/deal?view=list&show=late")}><i><AlarmClock aria-hidden /></i><b className="num">{late}</b><span>Overdue follow-ups</span></button>
     <button type="button" className="k1" onClick={() => go("/w/SALES/deal")}><i><Layers aria-hidden /></i><b className="num">{big(d.forecast.open)}</b><span>In {s(d.forecast.n, "open deal")}</span></button>
     <div className="k1"><i className={rate == null ? "" : rate < 30 ? "bad" : rate < 60 ? "warn" : "ok"}><Trophy aria-hidden /></i><b className="num">{rate == null ? "–" : `${rate}%`}</b><span>Win rate this year</span></div>
-    <button type="button" className="k1 sun" onClick={() => go("/w/SALES/incentive")}><i><Wallet aria-hidden /></i><b className="num">{big(earned)}</b><span>Incentive earned{got ? `, ${big(got)} paid` : ""}</span></button>
+    <button type="button" className="k1 sun" onClick={() => go("/w/SALES/incentive")}><i><Wallet aria-hidden /></i><b className="num">{big(earned)}</b><span>Commission earned{got ? `, ${big(got)} paid` : ""}</span></button>
   </div>
   {!!waits && <button type="button" className="ks-note" onClick={() => go("/w/SALES/proposal")}><b>{s(waits, "discount is", "discounts are")} waiting for approval</b><span>Open</span></button>}
   <Sect title="Open deals by stage" n={s(live.reduce((a, x) => a + x.n, 0), "deal")}><div className="list pad"><Rank unit="count" rows={held.map((x) => ({ id: x.k, label: L[x.k], v: x.n, sub: x.v ? big(x.v) : undefined }))} go={(x) => () => go(`/w/SALES/deal?view=list&show=${x.id}`)} /></div></Sect>

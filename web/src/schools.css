@@ -1,0 +1,17 @@
+/* Schools on a phone: one card for each, the whole card opens the school. */
+.sc-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:10px}.sc-bar>*{min-width:0}.sc-bar .btn.on{background:var(--accent-soft);color:var(--accent-ink)}
+.sc-bar .in,.sc-sift .in{width:100%;border-color:transparent;box-shadow:var(--card)}
+.sc-sift{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+.scs{list-style:none;margin:6px 0 14px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.sc{position:relative;border-radius:24px;background:#fff;box-shadow:var(--card);transition:transform .16s}.sc:has(>button:active){transform:scale(.985)}
+.sc>button{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;padding:16px;text-align:left;color:inherit;border-radius:24px}
+.sc-top{display:flex;align-items:flex-start;gap:12px}.sc-top .grow{min-width:0}.sc-top .grow b,.sc-top .grow span{display:block}.sc-top .grow b{font-size:16.5px;font-weight:660;line-height:1.25;letter-spacing:-.012em;overflow-wrap:anywhere}.sc-top .grow span{margin-top:2px;font-size:13.5px;color:var(--ink2)}
+.sc-facts{display:flex;flex-wrap:wrap;gap:10px 22px;padding-right:52px}.sc-facts>span{min-width:0}.sc-facts small{display:block;font-size:12.5px;color:var(--ink3)}.sc-facts b{font-weight:620;font-size:14.5px}.sc:not(:has(>a)) .sc-facts{padding-right:0}
+.sc-pay{display:grid;gap:8px}.sc-pay>span{font-size:13.5px;color:var(--ink2)}.sc-pay b{color:var(--ink);font-weight:660}.sc-pay em{float:right;font-style:normal;font-weight:600;color:var(--ink2)}.sc-pay em.bad{color:var(--bad)}
+.sc-pay>i{display:flex;gap:2px;height:8px;border-radius:99px;background:var(--fill2);overflow:hidden}.sc-pay>i>i{height:100%;border-radius:99px;background:#2f9d68}.sc-pay>i>.late{background:#d8432f}
+.sc-why{display:block;padding:9px 12px;border-radius:12px;background:var(--fill);font-size:13.5px;font-weight:560;min-width:0}.sc-why .trunc{white-space:normal}
+.sc>a{position:absolute;right:16px;top:72px;border-radius:50%!important;background:var(--accent-soft);color:var(--accent-ink)}
+.sc-g{padding:10px 4px 0;font-weight:640}
+@media (prefers-reduced-motion:reduce){.sc{transition:none}}
+.app .sc-why :is(.why,.trunc){display:flex;align-items:center;gap:8px;min-height:0;margin:0}.app .sc-why br{display:none}
+.sc-bar>:only-child{grid-column:1/-1}

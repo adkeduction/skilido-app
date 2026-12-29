@@ -31,7 +31,7 @@ export async function accrue(c: Ctx, incentiveId: string, why = ""): Promise<num
   const fix = due() - earned;
   if (fix) { added += fix; await c.q("insert into incentive_line(incentive_id,base,amount,earned_on,due_on,note) values($1,0,$2,$3,$4,$5)", [x.id, fix, today(), dueOn(today()), why || "Correction to the confirmed value"]); }
   if (fresh.length || fix) c.touched.add("incentive");
-  if (added > 0) await notify(c, x.person_id, `Incentive earned: ${inr(added)}`, { detail: (await c.one("select name from school where id=$1", [x.school_id]))!.name, href: "/w/SALES/incentive", self: true });
+  if (added > 0) await notify(c, x.person_id, `Commission earned: ${inr(added)}`, { detail: (await c.one("select name from school where id=$1", [x.school_id]))!.name, href: "/w/SALES/incentive", self: true });
   return added;
 }
 
@@ -41,7 +41,7 @@ export async function onReceipt(c: Ctx, dealId: string) {
   const x = await c.one("select id, stage from incentive where deal_id=$1", [dealId]);
   if (x) { await accrue(c, x.id); return; }
   const d = await c.one("select s.name from deal d join school s on s.id=d.school_id where d.id=$1 and d.stage='won'", [dealId]);
-  if (d) await notify(c, await headOf(c, "FIN"), `Confirm the incentive for ${d.name}`, { detail: "A payment is in and nobody's share is approved yet.", href: "/w/FIN/incentive", level: "act", key: `incentive:${dealId}` });
+  if (d) await notify(c, await headOf(c, "FIN"), `Confirm the commission for ${d.name}`, { detail: "A payment is in and nobody's share is approved yet.", href: "/w/FIN/incentive", level: "act", key: `incentive:${dealId}` });
   c.touched.add("incentive");
 }
 
@@ -51,22 +51,22 @@ const ONBOARDED = "(s.stage in ('live','at_risk') or exists(select 1 from launch
 export async function decide(c: Ctx, b: Row) {
   manage(c); const dealId = isId(b.deal_id) ? b.deal_id : null;
   const d = await c.one(`select d.*, s.name school, ${ONBOARDED} onboarded from deal d join school s on s.id=d.school_id where d.id=$1 for update of d`, [dealId]);
-  if (!d) throw missing(); if (d.stage !== "won") throw bad("Only a won sale can earn an incentive.");
+  if (!d) throw missing(); if (d.stage !== "won") throw bad("Only a won sale can earn a commission.");
   const was = await c.one("select * from incentive where deal_id=$1 for update", [d.id]), yes = b.yes !== false, note = String(b.note || "").trim().slice(0, 300);
   if (yes && !d.onboarded) throw bad("This school is still onboarding. Approve once onboarding is complete.");
   const person = isId(b.person_id) ? b.person_id : was?.person_id || d.owner_id;
   const who = person && (await c.one("select name from person where id=$1 and status='active' and ('SALES'=any(depts) or id=$2)", [person, d.owner_id])); if (!who) throw bad("Choose the salesperson who won this school.", "person_id");
-  if (!c.sys && person === c.me.id) throw denied("Someone else has to approve your own incentive.");
+  if (!c.sys && person === c.me.id) throw denied("Someone else has to approve your own commission.");
   const value = rupees(b.value ?? was?.value ?? d.value, "The deal value", "value");
   const changed = was ? person !== was.person_id || value !== Number(was.value) : person !== d.owner_id || value !== Number(d.value);
-  if ((changed || !yes) && note.length < 5) throw bad(yes ? "Say why the salesperson or the value is different from the sale." : "Say why no incentive is due.", "note");
-  if (was && (await c.one("select 1 from incentive_line where incentive_id=$1 and payout_id is not null", [was.id])) && (person !== was.person_id || !yes)) throw bad("Part of this incentive is already paid, so only the value can be corrected.");
+  if ((changed || !yes) && note.length < 5) throw bad(yes ? "Say why the salesperson or the value is different from the sale." : "Say why no commission is due.", "note");
+  if (was && (await c.one("select 1 from incentive_line where incentive_id=$1 and payout_id is not null", [was.id])) && (person !== was.person_id || !yes)) throw bad("Part of this commission is already paid, so only the value can be corrected.");
   const stage = yes ? "approved" : "refused", rate = was?.rate ?? (await setting<number>(c, "incentive_rate")) ?? RATE;
   let id: string;
   if (was) { id = was.id; if (!yes) await c.q("delete from incentive_line where incentive_id=$1", [id]); await c.q("update incentive set person_id=$2, value=$3, stage=$4, note=$5, decided_by=$6, decided_at=hq_now() where id=$1", [id, person, value, stage, note, c.me.id]); }
   else id = (await c.one("insert into incentive(deal_id,school_id,person_id,value,rate,stage,note,decided_by,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id", [d.id, d.school_id, person, value, rate, stage, note, c.me.id, c.sample]))!.id;
-  await audit(c, yes ? (was ? "changed incentive" : "approved incentive") : "refused incentive", "incentive", id, d.school, { salesperson: who.name, value, rate: Number(rate), was: was ? { person: was.person_id, value: Number(was.value), stage: was.stage } : null, note });
-  if (yes) { if (!was || was.stage !== "approved") await notify(c, person, `Incentive approved for ${d.school}`, { detail: `${Number(rate)}% of what the school pays, up to ${inr(share(value, Number(rate)))}`, href: "/w/SALES/incentive" }); await accrue(c, id, note); }
+  await audit(c, yes ? (was ? "changed commission" : "approved commission") : "refused commission", "incentive", id, d.school, { salesperson: who.name, value, rate: Number(rate), was: was ? { person: was.person_id, value: Number(was.value), stage: was.stage } : null, note });
+  if (yes) { if (!was || was.stage !== "approved") await notify(c, person, `Commission approved for ${d.school}`, { detail: `${Number(rate)}% of what the school pays, up to ${inr(share(value, Number(rate)))}`, href: "/w/SALES/incentive" }); await accrue(c, id, note); }
   c.touched.add("incentive"); return { id };
 }
 
@@ -97,7 +97,7 @@ export async function splitTerms(c: Ctx, b: Row) {
 /** Pays a person everything due on or before one 10th, corrections included. */
 export async function pay(c: Ctx, b: Row) {
   manage(c); const person = isId(b.person_id) ? b.person_id : null, p = await c.one("select name from person where id=$1 for update", [person]); if (!p) throw missing();
-  if (person === c.me.id) throw denied("Someone else has to pay your own incentive.");
+  if (person === c.me.id) throw denied("Someone else has to pay your own commission.");
   if (!isDate(b.due_on)) throw bad("Choose which payout this is.", "due_on");
   const on = isDate(b.on_date) ? b.on_date : today(); if (on < b.due_on) throw bad(`This payout is due on ${nice(b.due_on)}. It can be paid from that day.`, "on_date");
   await c.q("select 1 from incentive where person_id=$1 for update", [person]);   // an approval or correction can't change while this is being paid
@@ -109,17 +109,17 @@ export async function pay(c: Ctx, b: Row) {
   const twice = await usedRef(c, ref, "out"); if (twice) throw bad(twice, "reference");
   if (!Array.isArray(b.proof) || !b.proof.length) throw bad("Attach the payment proof: the bank advice or UPI screenshot.", "proof");
   const id = (await c.one("select gen_random_uuid() id"))!.id;
-  const j = await post(c, on, `Sales incentive paid to ${p.name}`, "incentive", id, [{ account: "6050", debit: gross, dept: "SALES" }, { account: "1000", credit: gross - tds }, { account: "2300", credit: tds }]);
+  const j = await post(c, on, `Sales commission paid to ${p.name}`, "incentive", id, [{ account: "6050", debit: gross, dept: "SALES" }, { account: "1000", credit: gross - tds }, { account: "2300", credit: tds }]);
   await c.q("insert into incentive_payout(id,person_id,on_date,gross,tds,reference,journal_id,by_id,sample) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [id, person, on, gross, tds, ref, j, c.me.id, c.sample]);
   await c.q("update incentive_line set payout_id=$2 where id=any($1::bigint[])", [lines.map((l) => l.id), id]);
   await attach(c, b.proof, "incentive", id);
-  await audit(c, "paid incentive", "incentive", id, p.name, { gross, tds, reference: ref, due_on: b.due_on });
-  await notify(c, person, `${inr(gross - tds)} incentive paid`, { detail: `Reference ${ref}`, href: "/w/SALES/incentive" }); c.touched.add("incentive"); return { id };
+  await audit(c, "paid commission", "incentive", id, p.name, { gross, tds, reference: ref, due_on: b.due_on });
+  await notify(c, person, `${inr(gross - tds)} commission paid`, { detail: `Reference ${ref}`, href: "/w/SALES/incentive" }); c.touched.add("incentive"); return { id };
 }
 
 /** Everything the two screens show. Finance and the CEO see all; a salesperson sees their own; the head of Sales sees the team. */
 export async function view(q: Q, me: Me) {
-  const all = seesMoney(me); if (!all && !me.depts.includes("SALES")) throw denied("Incentives are for Sales and Finance.");
+  const all = seesMoney(me); if (!all && !me.depts.includes("SALES")) throw denied("Commissions are for Sales and Finance.");
   const team = [me.id, ...(me.heads.includes("SALES") ? me.reports : [])], only = all ? null : team;
   const deals = await q.q(`select d.id deal_id, d.value contract, d.owner_id, d.closed_at::date won_on, s.id school_id, s.name school, s.city, s.contact_name, s.phone, ${ONBOARDED} onboarded,
       x.id, x.stage decision, x.value confirmed, x.rate, x.note, x.decided_at, coalesce(x.person_id, d.owner_id) person_id, p.name person, o.name owner, b.name decided_by
