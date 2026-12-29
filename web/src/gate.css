@@ -10,6 +10,7 @@
 .door p{margin:0;color:var(--ink2);overflow-wrap:anywhere}
 .door p b{color:var(--ink);font-weight:600}
 .door .small{font-size:13px}
+.door [aria-live]:empty{margin-top:-14px}
 .door .btn{justify-content:center;min-height:48px;width:100%}
 .door .in{min-height:48px;font-size:16px}
 .door .btn.go{gap:10px;min-height:54px;border-radius:14px;font-size:16px}

@@ -105,7 +105,7 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
 .app.chatting>.main{padding:0}.app .full{overflow:hidden}
 .app .st-board{background:var(--navy);border-radius:var(--r)}.app .viewing{background:var(--navy);border-radius:99px}
 .app .ol li,.app .od-list li{border-radius:18px;padding:15px 18px 15px 22px}.app .sv-filters button{border-radius:18px;box-shadow:var(--card)}.app .sv-filters button[aria-pressed=true]{background:var(--navy)}
-.gate{background:var(--navy)}.gate>div{background:#fff;border-radius:28px;padding:32px}.gate .list{box-shadow:none;max-height:56dvh;overflow:auto;margin-inline:-12px}
+.gate{background:var(--navy)}.gate:not(.art)>div{background:#fff;border-radius:28px;padding:32px}.gate .list{box-shadow:none;max-height:56dvh;overflow:auto;margin-inline:-12px}
 
 @media (min-width:901px) and (max-width:1320px){.climb{display:none}.app .top1.lead .tb>:not(.climb){padding-right:0}}
 @media (max-width:1180px){:root{--side:214px}.app .tv strong{font-size:31px}.app .tb{padding:18px 18px 16px}.app .tf{margin-inline:18px}.app .kv{font-size:28px}.app .tabs a{padding-inline:16px}}
@@ -143,7 +143,7 @@ table,.num,.due,.count{font-variant-numeric:tabular-nums}
   .app .board{grid-auto-columns:84%;scroll-snap-type:x mandatory;margin-inline:-16px;padding-inline:16px;scroll-padding:16px}.app .col{scroll-snap-align:start;max-height:none}
   .app .panel,.app .panel.wide{border-radius:28px 28px 0 0}.app .toasts{bottom:calc(98px + env(safe-area-inset-bottom))}.app .viewing{bottom:calc(92px + env(safe-area-inset-bottom))}
   .app.chatting>.main{padding:0}.app .full{height:calc(100dvh - 58px)}.app.talking .full{height:100dvh}
-  .gate{padding:16px}.gate>div{padding:26px 22px}
+  .gate{padding:16px}.gate:not(.art)>div{padding:26px 22px}
 }
 /* rows become cards: name and state on top, the rest under it with its heading. Sorting stays, as a line of choices */
 @media (max-width:700px){
