@@ -11,9 +11,12 @@ const ask = (req, env) => { const h = new Headers(); for (const k of ["accept", 
 async function gate(req, env) {
   if (!env.GATE) return null;
   if (!env.PASSCODE) return new Response("The test HQ is not set up yet.", { status: 503 });
+  // once the passcode has been given, the device is remembered for a year and is not asked again
+  const pass = "__Host-gate=" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gate:" + env.PASSCODE)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  if ((req.headers.get("cookie") || "").split("; ").includes(pass)) return null;
   const given = (req.headers.get("authorization") || "").replace(/^Basic /, ""), hash = (s) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   let typed = ""; try { typed = atob(given).split(":").slice(1).join(":"); } catch {}
-  const [a, b] = await Promise.all([hash(typed), hash(env.PASSCODE)]); if (typed && crypto.subtle.timingSafeEqual(a, b)) return null;
+  const [a, b] = await Promise.all([hash(typed), hash(env.PASSCODE)]); if (typed && crypto.subtle.timingSafeEqual(a, b)) return req.method === "GET" && (req.headers.get("accept") || "").includes("text/html") ? new Response(null, { status: 302, headers: { Location: req.url, "Set-Cookie": pass + "; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax", "Cache-Control": "no-store" } }) : null;
   if (typed && env.SIGNIN && !(await env.SIGNIN.limit({ key: "gate:" + (req.headers.get("cf-connecting-ip") || "?") })).success) return new Response("Too many tries. Wait a minute.", { status: 429 });
   return new Response("Passcode needed.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Skilido HQ test", charset="UTF-8"', "Cache-Control": "no-store" } });
 }

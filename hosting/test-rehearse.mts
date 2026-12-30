@@ -10,6 +10,7 @@ const h = await hosted({ db, area: "hq_demo", login: "hq_demo_app", later: () =>
 const start = (await (await call("/api/start")).json()) as any; ok("the demo sign-in shows invented people", start.demo === true && start.people.length > 5);
 const as = await call("/api/as", { method: "POST", headers: { "content-type": "application/json", "x-hq": "1" }, body: JSON.stringify({ id: start.people[0].id }) }), cookie = (as.headers.get("set-cookie") || "").split(";")[0];
 let bad = 0; for (const p of ["/api/boot", "/api/chat", "/api/today"]) if ((await call(p, { headers: { cookie } })).status !== 200) bad++; ok("pages open as that person", !bad);
+const me = ((await (await call("/api/boot", { headers: { cookie } })).json()) as any).me; ok("the first person on the list has every access", me.superAdmin && me.ceo);
 ok("timed jobs run under the demo login", (await call("/api/tick", { method: "POST", headers: { "x-hq": "1" } })).status === 200);
 ok("no address but example ones", Number((await db.one("select count(*)::int n from person where email is not null and email !~* '@(example\\.(com|org|net)|[^@]*\\.invalid)$'"))!.n) === 0);
 ok("every demo table belongs to the demo login", Number((await db.one("select count(*)::int n from pg_tables where schemaname='hq_demo' and tableowner<>'hq_demo_app'"))!.n) === 0);
