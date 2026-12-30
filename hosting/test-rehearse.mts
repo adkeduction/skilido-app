@@ -12,6 +12,9 @@ const as = await call("/api/as", { method: "POST", headers: { "content-type": "a
 let bad = 0; for (const p of ["/api/boot", "/api/chat", "/api/today"]) if ((await call(p, { headers: { cookie } })).status !== 200) bad++; ok("pages open as that person", !bad);
 const me = ((await (await call("/api/boot", { headers: { cookie } })).json()) as any).me; ok("the first person on the list has every access", me.superAdmin && me.ceo);
 ok("timed jobs run under the demo login", (await call("/api/tick", { method: "POST", headers: { "x-hq": "1" } })).status === 200);
+const { mirrorPeople } = await import("../server/mirror.ts"), live = await openDb(); await live.exec("create table person(id uuid primary key default gen_random_uuid(), name text, username text, title text default '', depts text[] default '{}', status text default 'active', email text, created_at timestamptz default now())");
+const have = (await db.q("select name from person limit 2")).map((r) => r.name); for (const n of [...have, "Brand Newperson"]) await live.q("insert into person(name,username,email) values($1,$2,'real@skilido.com')", [n, "newperson" + Math.random().toString(36).slice(2, 7)]);
+ok("a new live person is copied, those already there are not", (await mirrorPeople(live, db)) === 1); ok("copying again adds nobody", (await mirrorPeople(live, db)) === 0);
 ok("no address but example ones", Number((await db.one("select count(*)::int n from person where email is not null and email !~* '@(example\\.(com|org|net)|[^@]*\\.invalid)$'"))!.n) === 0);
 ok("every demo table belongs to the demo login", Number((await db.one("select count(*)::int n from pg_tables where schemaname='hq_demo' and tableowner<>'hq_demo_app'"))!.n) === 0);
 await db.close();

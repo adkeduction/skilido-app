@@ -17,7 +17,7 @@ set -a; . "./$ENV"; set +a
 if has "coalesce(obj_description(to_regnamespace('hq_demo')),'')='loaded'"; then echo "1-3/5 The demo records are already loaded."
 else
 # the records are made once and kept, so that running this again after a failure loads the same ones
-if [ -f "$SQL/3-check.sql" ]; then echo "1/5 Using the invented records made earlier"; else echo "1/5 Making invented records"; rm -f "$SQL"/*.sql; HQ_SCHEMA=hq_demo HQ_ROLE=hq_demo_app HQ_FILE_KEY="$HQ_DEMO_FILE_KEY" node hosting/sample-sql.mts "$SQL"; fi
+if [ -f "$SQL/3-check.sql" ]; then echo "1/5 Using the invented records made earlier"; else echo "1/5 Making invented records"; rm -f "$SQL"/*.sql; HQ_FROM=../skilido-hq/data/backups/cutover-hq HQ_OLD_FILE_KEY="$(cat ../skilido-hq/data/hosted.key)" HQ_SCHEMA=hq_demo HQ_ROLE=hq_demo_app HQ_FILE_KEY="$HQ_DEMO_FILE_KEY" node hosting/sample-sql.mts "$SQL"; fi
 cat > "$TMP/role.sql" <<SQL
 begin;
 do \$\$ begin if not exists (select 1 from pg_roles where rolname='hq_demo_app') then create role hq_demo_app login password '$HQ_DEMO_DB_PASSWORD' connection limit 8; else alter role hq_demo_app password '$HQ_DEMO_DB_PASSWORD'; end if; end \$\$;
