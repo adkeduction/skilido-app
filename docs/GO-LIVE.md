@@ -189,3 +189,10 @@ renamed aside while the trial runs (`hq` to `hq_real`) and are not changed.
 To go back to the real records: run `data/backups/trial/swap-out.sql`, then redeploy the `hq` function. Everything entered
 during the trial stays in `hq_trial_done` and does not come across. Everyone signs in with a new code after each swap.
 Never run `swap-in.sql` twice, and never run the go-live or sample SQL while the trial is on.
+
+## Real records, 30 Dec 2026 (replaces every "go back" and "swap" step above)
+
+The main HQ runs on the real records in schema `hq`, switched by `hosting/cutover/real-in.sql`. The trial is kept as
+`hq_trial_20261230`. **Do not run any older go-back, go-live or swap SQL**: they would put invented or sample records live.
+The old files are renamed `*.do-not-run`. The only undo is `hosting/cutover/real-out.sql`, and only in the first hour:
+anything real entered since would be hidden. After that, fix forward.
