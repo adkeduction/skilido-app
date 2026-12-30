@@ -23,7 +23,7 @@ test("With automatic reminders on, a late invoice's reminder is actually sent, o
 test("A school near its renewal date gets one renewal deal, with the last seller", async () => {
   day("2026-09-27"); const a = await deal(w, "fellow1", "Renewing School"); await win(w, "fellow1", a.deal); await w.db.q("update school set stage='live', renewal_on='2026-11-01' where id=$1", [a.school]); await runJobs(w.db); await runJobs(w.db); const r = await w.db.q("select owner_id, value, stage from deal where title='Renewal: Renewing School'"); assert.deepEqual(r, [{ owner_id: W.fellow1.id, value: LAKH, stage: "qualified" }]);
 });
-test("Tax filings for the month are added once, with the right due dates", async () => { day("2026-10-01"); await runJobs(w.db); await runJobs(w.db); assert.deepEqual((await w.db.q("select name, period, due_on from filing where period='2026-09' order by due_on")).map((f) => [f.name, f.due_on]), [["TDS payment", "2026-10-07"], ["GSTR-1", "2026-10-11"], ["GSTR-3B", "2026-10-20"]]); });
+test("HQ adds no tax filings by itself; people enter their own", async () => { day("2026-10-01"); await runJobs(w.db); await runJobs(w.db); assert.equal((await w.db.q("select 1 from filing where period='2026-09'")).length, 0); });
 test("Late work a head does themselves is told to them once, not once as owner and again as head", async () => {
   day("2026-09-15"); const a = await deal(w, "fellow1", "Head Does It"); await win(w, "fellow1", a.deal); await W.dileep.post("/delivery/plan", { school_id: a.school });
   await w.db.q("update delivery set stage='planned', planned_on='2026-09-01', owner_id=(select head_id from department where code=delivery.dept) where school_id=$1", [a.school]);
