@@ -34,7 +34,7 @@ if has "to_regclass('hq_demo.migration') is null"; then run "$PWD/$SQL/1-tables.
 for f in "$PWD/$SQL"/2-rows-*.sql "$PWD/$SQL/3-check.sql"; do echo "  $(basename "$f")"; run "$f"; done
 echo "comment on schema hq_demo is 'loaded'" > "$TMP/done.sql"; run "$TMP/done.sql"
 fi
-echo "4/5 Setting the test server's keys"; supabase secrets set --env-file "$ENV" --project-ref $REF > /dev/null
+echo "4/5 Setting the test server's keys"; supabase secrets set --yes --env-file "$ENV" --remote=$REF > /dev/null
 printf '%s' "$HQ_DEMO_RELAY_KEY" | npx wrangler secret put RELAY_KEY -c hosting/wrangler.test.jsonc > /dev/null
 echo "5/5 Setting the passcode"
 # long and random, so it can't be guessed; kept in its own file, which is never sent to Supabase
