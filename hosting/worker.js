@@ -7,6 +7,16 @@ async function backend(env, path, init) {
   const { body, live } = await r.json(), h = new Headers(r.headers); h.delete("x-hq-live"); h.delete("content-length"); h.delete("content-encoding"); return { r: new Response(JSON.stringify(body), { status: r.status, headers: h }), live };
 }
 const ask = (req, env) => { const h = new Headers(); for (const k of ["accept", "content-type", "cookie", "x-hq", "user-agent"]) if (req.headers.get(k)) h.set(k, req.headers.get(k)); h.set("x-hq-relay", "1"); const from = req.headers.get("cf-connecting-ip"); if (env.RELAY_KEY) { h.set("x-hq-key", env.RELAY_KEY); if (from) h.set("x-hq-ip", from); } h.set("x-region", "ap-south-1"); return h; };
+/** The test HQ asks for a passcode before anything is shown. With no passcode set it stays shut. The live HQ has no gate. */
+async function gate(req, env) {
+  if (!env.GATE) return null;
+  if (!env.PASSCODE) return new Response("The test HQ is not set up yet.", { status: 503 });
+  const given = (req.headers.get("authorization") || "").replace(/^Basic /, ""), hash = (s) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  let typed = ""; try { typed = atob(given).split(":").slice(1).join(":"); } catch {}
+  const [a, b] = await Promise.all([hash(typed), hash(env.PASSCODE)]); if (typed && crypto.subtle.timingSafeEqual(a, b)) return null;
+  if (typed && env.SIGNIN && !(await env.SIGNIN.limit({ key: "gate:" + (req.headers.get("cf-connecting-ip") || "?") })).success) return new Response("Too many tries. Wait a minute.", { status: 429 });
+  return new Response("Passcode needed.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Skilido HQ test", charset="UTF-8"', "Cache-Control": "no-store" } });
+}
 /** Sealed files in R2. Only the HQ function, which holds the shared key, can reach them. */
 async function files(req, env, key) {
   const no = (status) => new Response(null, { status }); if (!env.FILES || !env.RELAY_KEY || req.headers.get("x-hq-key") !== env.RELAY_KEY || !/^[0-9a-f-]{36}$/.test(key)) return no(404);
@@ -27,6 +37,7 @@ async function applyPage(req, env, u) {
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url); if (u.pathname.startsWith("/_files/")) return files(req, env, u.pathname.slice(8));
+    const shut = await gate(req, env); if (shut) return shut;
     if (u.pathname.startsWith("/apply/")) return applyPage(req, env, u);
     // While a release rolls out, a server may not have a new file yet. The home page must never be saved in its place, or that browser stays broken.
     if (/^\/(static|assets)\//.test(u.pathname)) { const f = await env.ASSETS.fetch(req); return (f.headers.get("content-type") || "").startsWith("text/html") ? new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } }) : f; }

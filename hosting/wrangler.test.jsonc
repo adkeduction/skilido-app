@@ -1,0 +1,18 @@
+// test.skilido.com: the test HQ, on invented records, behind a passcode. Build first: npm run build && node hosting/build.mjs.
+// Then: npx wrangler deploy -c hosting/wrangler.test.jsonc
+{
+  "name": "skilido-hq-test",
+  "main": "./worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "skilido-hq-test-files" }],
+  "ratelimits": [{ "name": "SIGNIN", "namespace_id": "4602", "simple": { "limit": 30, "period": 60 } }],
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+  "vars": { "API": "https://qpcdaelthbydyldpetrx.supabase.co/functions/v1/hq-demo", "GATE": "passcode" },
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "test.skilido.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

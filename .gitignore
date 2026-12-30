@@ -4,3 +4,4 @@ data
 .env
 hosting/site
 hosting/supabase/functions/hq/hq.js
+hosting/supabase/functions/hq-demo/hq.js
