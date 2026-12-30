@@ -2,8 +2,9 @@
 // A database marked as sample data opens with the one-click sample sign-in; any other asks for a name and password, and never gets sample records.
 import { AsyncLocalStorage } from "node:async_hooks"; import { openDb, type Db } from "./db.ts"; import { makeApi } from "./api.ts"; import { useBlobs, useFileKey } from "./files.ts"; import { act, ceoId, listen, loadMe, setting, type Send } from "./ctx.ts"; import { deliver } from "./push.ts"; import { deliverMail } from "./hiremail.ts"; import { publishDue } from "./announce.ts"; import { runJobs } from "./jobs.ts"; import { addOpsSamples } from "./sample.ts";
 type Live = { topics: string[]; people: string[]; sends: Send[] }; const inRequest = new AsyncLocalStorage<Live[]>(), FULL = 150_000_000;
-export async function hosted(o: { url?: string; /** Tests bring their own. */ db?: Db; ssl?: any; /** The database area this server works in. */ area?: string; later: (p: Promise<any>) => void }) {
+export async function hosted(o: { url?: string; /** Tests bring their own. */ db?: Db; ssl?: any; /** The database area this server works in. */ area?: string; /** If given, the server starts only when signed in to the database as this, with no way into the live area. */ login?: string; later: (p: Promise<any>) => void }) {
   const db: Db = o.db || await openDb({ inside: { connectionString: o.url, max: 2, idleTimeoutMillis: 5_000, connectionTimeoutMillis: 25_000, options: `-c search_path=${o.area || "hq"},extensions`, application_name: "skilido-hq", ...(o.ssl === undefined ? {} : { ssl: o.ssl }) } });
+  if (o.login) { const w = (await db.one("select current_user u, coalesce(has_schema_privilege(to_regnamespace('hq')::oid, 'usage'), false) h"))!; if (w.u !== o.login || w.h) throw new Error("This server's database login is wrong, so it won't start."); }
   const sample = (await setting(db, "sample_only")) === true; if (!process.env.HQ_FILE_KEY) throw new Error("HQ_FILE_KEY is missing."); await useFileKey(db, "");
   // Files go to Cloudflare R2 through our own worker, which only answers to the shared key.
   const blob = process.env.HQ_BLOB_URL, key = process.env.HQ_RELAY_KEY;

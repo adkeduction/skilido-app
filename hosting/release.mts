@@ -10,7 +10,7 @@ const remote = (sql: string, write = false): any[] => { const t = execFileSync("
 const done = () => new Set(remote(`select name from ${area}.migration`).map((r) => r.name)), pending = (had: Set<string>) => files.filter((f) => !had.has(f));
 // Every table only the HQ server may touch, as db/004_lockdown.sql does for the first ones.
 const LOCK = "do $$ declare t record; begin for t in select tablename from pg_tables where schemaname = 'AREA' loop execute format('alter table AREA.%I enable row level security', t.tablename); end loop; end $$;";
-const script = (todo: string[], at = area) => `begin;\nset local search_path = ${at}, extensions;\n${todo.map((f) => `-- ${f}\n${readFileSync(path.join(dir, f), "utf8")}\ninsert into ${at}.migration(name) values('${f}');`).join("\n")}\n${LOCK.replaceAll("AREA", at)}\ncommit;`;
+const script = (todo: string[], at = area) => `begin;\n${at === "hq_demo" ? "set local role hq_demo_app;\n" : ""}set local search_path = ${at}, extensions;\n${todo.map((f) => `-- ${f}\n${readFileSync(path.join(dir, f), "utf8")}\ninsert into ${at}.migration(name) values('${f}');`).join("\n")}\n${LOCK.replaceAll("AREA", at)}\ncommit;`;
 
 if (mode === "plan") { const todo = pending(done()); console.log(todo.length ? `New: ${todo.join(", ")}` : "Nothing new."); }
 else if (mode === "rehearse") {
